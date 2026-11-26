@@ -29,6 +29,20 @@ router.get(
 );
 
 router.get(
+  "/organization/dashboard",
+  requirePermission("organization.dashboard.view"),
+  validateQuery(kpiQuerySchema),
+  asyncHandler(kpiController.getOrganizationDashboard),
+);
+
+router.get(
+  "/organization/detail",
+  requirePermission("organization.dashboard.view"),
+  validateQuery(kpiQuerySchema),
+  asyncHandler(kpiController.getOrganizationDetail),
+);
+
+router.get(
   "/department/overview",
   requirePermission("department.dashboard.view"),
   validateQuery(kpiQuerySchema),

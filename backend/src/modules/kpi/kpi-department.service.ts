@@ -13,7 +13,9 @@ import {
   KPI_TARGETS,
   addDays,
   bucketsOf,
+  countReopened,
   diffDays,
+  findReopenedTaskIds,
   getMyKpi,
   rangeOf,
   round,
@@ -122,6 +124,10 @@ export async function getDepartmentKpi(
       (item) => item.dueIso >= bucket.from && item.dueIso <= bucket.to,
     );
 
+  const now = summarize(current);
+  const before = summarize(previous);
+  const reopenedIds = await findReopenedTaskIds(now.active);
+
   const memberStats = members.map((member) => {
     const mine = assignedTo(current, member.id);
     const stats = summarize(mine);
@@ -136,7 +142,7 @@ export async function getDepartmentKpi(
       assigned: stats.active.length,
       done: stats.done.length,
       late: stats.late.length,
-      reopened: null,
+      reopened: countReopened(stats.active, reopenedIds),
       completionRate: stats.completionRate,
       onTimeRate: stats.onTimeRate,
       avgDelayDays: stats.avgDelayDays,
@@ -145,9 +151,6 @@ export async function getDepartmentKpi(
       trend: buckets.map((bucket) => summarize(inBucket(mine, bucket)).score),
     };
   });
-
-  const now = summarize(current);
-  const before = summarize(previous);
 
   const needSupport = memberStats
     .filter((member) => member.score !== null && member.score < SUPPORT_THRESHOLD)
@@ -175,7 +178,7 @@ export async function getDepartmentKpi(
       assigned: now.active.length,
       done: now.done.length,
       late: now.late.length,
-      reopened: null,
+      reopened: countReopened(now.active, reopenedIds),
       completionRate: now.completionRate,
       onTimeRate: now.onTimeRate,
       score: now.score,
@@ -271,6 +274,7 @@ export async function getDepartmentOverview(
 
   const now = summarize(current);
   const before = summarize(previous);
+  const reopenedIds = await findReopenedTaskIds(now.active);
 
   const openById = new Map<number, DepartmentFacts>();
   for (const item of [...current.filter(isOpen), ...unfinished]) {
@@ -294,7 +298,7 @@ export async function getDepartmentOverview(
       assigned: stats.active.length,
       done: stats.done.length,
       late: stats.late.length,
-      reopened: null,
+      reopened: countReopened(stats.active, reopenedIds),
       completionRate: stats.completionRate,
       onTimeRate: stats.onTimeRate,
       score: stats.score,
@@ -381,7 +385,7 @@ export async function getDepartmentOverview(
       done: now.done.length,
       onTime: now.onTime.length,
       late: now.late.length,
-      reopened: null,
+      reopened: countReopened(now.active, reopenedIds),
     },
     status: {
       todo: countByCategory(WorkflowStatusCategory.TODO),

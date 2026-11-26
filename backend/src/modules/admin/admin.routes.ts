@@ -1,6 +1,7 @@
 import { Router } from "express";
 import * as adminController from "@/modules/admin/admin.controller";
 import {
+  adminAuditLogListQuerySchema,
   adminCommentListQuerySchema,
   adminGroupListQuerySchema,
   adminGroupMembersQuerySchema,
@@ -29,6 +30,16 @@ const router = Router();
 router.use(authMiddleware, requirePermission("admin.access"));
 
 router.get("/dashboard", asyncHandler(adminController.getDashboard));
+
+router.get(
+  "/audit-logs/summary",
+  asyncHandler(adminController.getAuditLogSummary),
+);
+router.get(
+  "/audit-logs",
+  validateQuery(adminAuditLogListQuerySchema),
+  asyncHandler(adminController.listAuditLogs),
+);
 
 router.get(
   "/users",

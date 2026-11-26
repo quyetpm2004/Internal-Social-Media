@@ -279,12 +279,13 @@ export function updateDepartmentTask(
 }
 
 export function updateTaskStatus(
+  tx: Prisma.TransactionClient,
   taskId: number,
   statusId: number,
   updatedById: number,
   completedAt: Date | null,
 ) {
-  return prisma.task.update({
+  return tx.task.update({
     where: { id: taskId },
     data: { statusId, updatedById, completedAt },
     select: { id: true },

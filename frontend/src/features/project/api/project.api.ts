@@ -45,6 +45,7 @@ import type {
   TaskAttachmentGroups,
   TaskComment,
   TaskDetail,
+  TaskHistoryItem,
   TaskListParams,
   TaskListResponse,
 } from "@/features/project/types/task.type";
@@ -152,11 +153,7 @@ export const projectApi = {
     );
   },
 
-  updateRole(
-    projectId: number,
-    roleId: number,
-    data: SaveProjectRolePayload,
-  ) {
+  updateRole(projectId: number, roleId: number, data: SaveProjectRolePayload) {
     return axiosClient.patch<ApiResponse<ProjectMemberRole>>(
       `/projects/${projectId}/roles/${roleId}`,
       data,
@@ -445,7 +442,11 @@ export const projectApi = {
     );
   },
 
-  deleteTaskDependency(projectId: number, taskId: number, dependencyId: number) {
+  deleteTaskDependency(
+    projectId: number,
+    taskId: number,
+    dependencyId: number,
+  ) {
     return axiosClient.delete<ApiResponse<TaskDependencyView>>(
       `/projects/${projectId}/tasks/${taskId}/dependencies/${dependencyId}`,
     );
@@ -533,6 +534,12 @@ export const projectApi = {
   deleteMilestone(projectId: number, milestoneId: number) {
     return axiosClient.delete<ApiResponse<{ id: number }>>(
       `/projects/${projectId}/milestones/${milestoneId}`,
+    );
+  },
+
+  getTaskHistory(projectId: number, taskId: number) {
+    return axiosClient.get<ApiResponse<TaskHistoryItem[]>>(
+      `/projects/${projectId}/tasks/${taskId}/history`,
     );
   },
 };

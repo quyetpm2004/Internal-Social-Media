@@ -27,7 +27,11 @@ import {
   priorityBadgeClass,
   taskStatusColor,
 } from "@/features/project/components/tasks/task-display";
-import type { TaskAttachmentGroups } from "@/features/project/types/task.type";
+import TaskHistoryPanel from "@/features/project/components/tasks/TaskHistoryPanel";
+import type {
+  TaskAttachmentGroups,
+  TaskHistoryItem,
+} from "@/features/project/types/task.type";
 import { formatProjectDate } from "@/features/project/utils/project-date";
 import { formatFileSize } from "@/features/project/utils/upload-task-file";
 import { toastApiError } from "@/features/project-template/utils/api-error";
@@ -114,9 +118,20 @@ export default function DepartmentTaskDetailView({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState<{
+    taskId: number;
+    stamp: string;
+    events: TaskHistoryItem[];
+  } | null>(null);
 
   const taskId = task?.id ?? null;
   const stamp = task?.updatedAt ?? "";
+  const history =
+    historyLoaded &&
+    historyLoaded.taskId === taskId &&
+    historyLoaded.stamp === stamp
+      ? historyLoaded.events
+      : null;
   const attachmentGroups =
     loaded && loaded.taskId === taskId && loaded.stamp === stamp
       ? loaded.groups
@@ -139,6 +154,26 @@ export default function DepartmentTaskDetailView({
       cancelled = true;
     };
   }, [tab, taskId, stamp, attachmentGroups]);
+
+  useEffect(() => {
+    if (tab !== "history" || taskId === null || history) return;
+    let cancelled = false;
+    departmentTaskApi
+      .getTaskHistory(taskId)
+      .then((response) => {
+        if (!cancelled) {
+          setHistoryLoaded({ taskId, stamp, events: response.data });
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setHistoryLoaded({ taskId, stamp, events: [] });
+        toastApiError(error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, taskId, stamp, history]);
 
   const changeStatus = async (nextStatusId: number) => {
     if (!task || nextStatusId === task.statusId || statusSaving) return;
@@ -295,29 +330,7 @@ export default function DepartmentTaskDetailView({
           )}
 
           {tab === "history" && (
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-start justify-between gap-4">
-                <span className="text-slate-700">
-                  {t("pages.projects.tasks.detail.historyCreated")}
-                </span>
-                <span className="shrink-0 text-xs text-slate-400">
-                  {formatTaskDateTime(task.createdAt, i18n.language)}
-                </span>
-              </li>
-              {task.updatedAt !== task.createdAt && (
-                <li className="flex items-start justify-between gap-4">
-                  <span className="text-slate-700">
-                    {t("pages.projects.tasks.detail.historyUpdated")}
-                  </span>
-                  <span className="shrink-0 text-xs text-slate-400">
-                    {formatTaskDateTime(task.updatedAt, i18n.language)}
-                  </span>
-                </li>
-              )}
-              <li className="pt-2 text-xs text-slate-400">
-                {t("pages.projects.tasks.detail.historyHint")}
-              </li>
-            </ul>
+            <TaskHistoryPanel events={history ?? []} loading={history === null} />
           )}
 
           {tab === "attachments" && (

@@ -2,6 +2,7 @@ import * as projectRepository from "@/modules/project/project.repository";
 import prisma from "@/shared/utils/prisma";
 import { Role, Status } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
+import { AUDIT_ACTIONS, recordEvent } from "@/shared/audit";
 import {
   assertCan,
   assertProjectManager,
@@ -70,14 +71,29 @@ export async function createProjectFromTemplate(
   }
 
   const projectId = await prisma.$transaction(
-    (tx) =>
-      projectRepository.createProjectFromTemplate(
+    async (tx) => {
+      const createdId = await projectRepository.createProjectFromTemplate(
         tx,
         input,
         actor.id,
         template,
         { departmentId, projectManagerId: input.projectManagerId },
-      ),
+      );
+      await recordEvent(tx, {
+        action: AUDIT_ACTIONS.PROJECT_CREATED,
+        actorId: actor.id,
+        entityType: "project",
+        entityId: createdId,
+        projectId: createdId,
+        departmentId,
+        data: {
+          name: input.name,
+          templateId: input.templateId,
+          projectManagerId: input.projectManagerId,
+        },
+      });
+      return createdId;
+    },
     { timeout: 15000 },
   );
 
@@ -170,7 +186,14 @@ export async function updateProject(
   const actor = await loadActor(userId);
   await assertProjectManager(id, actor, "Bạn không có quyền sửa dự án");
 
-  await projectRepository.updateProject(id, input, userId);
+  await projectRepository.updateProject(id, input, userId, {
+    action: AUDIT_ACTIONS.PROJECT_UPDATED,
+    actorId: userId,
+    entityType: "project",
+    entityId: id,
+    projectId: id,
+    data: { changes: input },
+  });
   return loadProjectDetail(id, actor);
 }
 
@@ -207,6 +230,14 @@ export async function reassignProjectManager(
     projectId,
     input.userId,
     fallbackRole.id,
+    {
+      action: AUDIT_ACTIONS.PROJECT_MANAGER_REASSIGNED,
+      actorId: userId,
+      entityType: "project",
+      entityId: projectId,
+      projectId,
+      data: { newManagerId: input.userId },
+    },
   );
   return loadProjectDetail(projectId, actor);
 }

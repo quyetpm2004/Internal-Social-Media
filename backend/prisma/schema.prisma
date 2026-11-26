@@ -242,6 +242,9 @@ model User {
 
   createdTasks Task[]       @relation("TaskCreator")
   updatedTasks Task[]       @relation("TaskUpdater")
+  proposedTasks         TaskProposal[] @relation("TaskProposalProposer")
+  assignedTaskProposals TaskProposal[] @relation("TaskProposalAssignee")
+  reviewedTaskProposals TaskProposal[] @relation("TaskProposalReviewer")
   createdProjectPhases ProjectPhase[]     @relation("ProjectPhaseCreator")
   createdProjectMilestones ProjectMilestone[] @relation("ProjectMilestoneCreator")
   taskMembers  TaskMember[]
@@ -978,6 +981,7 @@ model Project {
   taskTypes ProjectTaskType[]
   members    ProjectMember[]
   tasks      Task[]
+  taskProposals TaskProposal[]
   phases     ProjectPhase[]
   milestones ProjectMilestone[]
 
@@ -1068,6 +1072,7 @@ model ProjectTaskType {
   project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   workflow Workflow? @relation(fields: [workflowId], references: [id], onDelete: Restrict)
   tasks    Task[]
+  taskProposals TaskProposal[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1177,6 +1182,7 @@ model Task {
   status    WorkflowStatus @relation(fields: [statusId], references: [id], onDelete: Restrict)
   phase    ProjectPhase?         @relation(fields: [phaseId], references: [id], onDelete: SetNull)
   members     TaskMember[]
+  proposal    TaskProposal?
   milestoneTasks ProjectMilestoneTask[]
   comments    TaskComment[]
   attachments TaskAttachment[]
@@ -1202,6 +1208,51 @@ model Task {
   @@index([projectId, completedAt])
   @@index([departmentId, completedAt])
   @@map("tasks")
+}
+
+enum TaskProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model TaskProposal {
+  id                 Int                @id @default(autoincrement())
+  projectId          Int                @map("project_id")
+  proposerId         Int                @map("proposer_id")
+  title              String             @db.VarChar(200)
+  description        String?            @db.Text
+  priority           ProjectPriority    @default(MEDIUM)
+  estimatedMinutes   Int?               @map("estimated_minutes")
+  startDate          DateTime?          @map("start_date") @db.Date
+  dueDate            DateTime?          @map("due_date") @db.Date
+  taskTypeId         Int?               @map("task_type_id")
+  phaseId            Int?               @map("phase_id")
+  proposedAssigneeId Int?               @map("proposed_assignee_id")
+  status             TaskProposalStatus @default(PENDING)
+  reviewedById       Int?               @map("reviewed_by_id")
+  reviewedAt         DateTime?          @map("reviewed_at")
+  rejectReason       String?            @map("reject_reason") @db.Text
+  taskId             Int?               @unique @map("task_id")
+
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  proposer         User             @relation("TaskProposalProposer", fields: [proposerId], references: [id], onDelete: Restrict)
+  proposedAssignee User?            @relation("TaskProposalAssignee", fields: [proposedAssigneeId], references: [id], onDelete: SetNull)
+  reviewedBy       User?            @relation("TaskProposalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  taskType         ProjectTaskType? @relation(fields: [taskTypeId], references: [id], onDelete: SetNull)
+  phase            ProjectPhase?    @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  task             Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([projectId, status])
+  @@index([proposerId])
+  @@index([proposedAssigneeId])
+  @@index([reviewedById])
+  @@index([taskTypeId])
+  @@index([phaseId])
+  @@map("task_proposals")
 }
 
 enum TaskDependencyType {
@@ -1281,6 +1332,7 @@ model ProjectPhase {
   project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdBy  User               @relation("ProjectPhaseCreator", fields: [createdById], references: [id], onDelete: Restrict)
   tasks      Task[]
+  taskProposals TaskProposal[]
   milestones ProjectMilestone[]
 
   createdAt DateTime @default(now()) @map("created_at")
@@ -1402,4 +1454,21 @@ model TaskCommentAttachment {
   @@index([commentId])
   @@index([uploadedById, status])
   @@map("task_comment_attachments")
+}
+
+model AuditOutbox {
+  id BigInt @id @default(autoincrement())
+  eventId String @unique @map("event_id") @db.VarChar(36)
+  action String @db.VarChar(64)
+  payload Json 
+  occurredAt DateTime @map("occurred_at")
+  createdAt DateTime @map("created_at") @default(now())
+  processedAt DateTime? @map("processed_at") 
+  attempts Int @default(0)
+  lastError String? @map("last_error") @db.Text
+  failedAt DateTime? @map("failed_at") 
+
+  @@index([processedAt, failedAt, id])
+
+  @@map("audit_outbox")
 }

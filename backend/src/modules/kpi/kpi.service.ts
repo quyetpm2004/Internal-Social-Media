@@ -1,6 +1,7 @@
 import { ProjectPriority, WorkflowStatusCategory } from "@prisma/client";
 import type { KpiPeriod } from "@/modules/kpi/kpi.schema";
 import * as kpiRepository from "@/modules/kpi/kpi.repository";
+import { listReopenedTaskIds } from "@/shared/audit/audit-history.repository";
 import type { KpiTaskRow } from "@/modules/kpi/kpi.repository";
 
 /** Mục tiêu KPI mặc định. TODO: cho phép cấu hình theo tổ chức / vai trò. */
@@ -182,6 +183,50 @@ export function summarize(facts: TaskFacts[]) {
   };
 }
 
+export type ReopenByTypeRow = { name: string; reopened: number; total: number };
+
+export async function findReopenedTaskIds(items: TaskFacts[]) {
+  try {
+    return new Set(
+      await listReopenedTaskIds(items.map((item) => item.row.id)),
+    );
+  } catch (error) {
+    console.error("Failed to load reopened tasks:", error);
+    return new Set<number>();
+  }
+}
+
+export function countReopened(items: TaskFacts[], reopenedIds: Set<number>) {
+  return items.filter((item) => reopenedIds.has(item.row.id)).length;
+}
+
+export function buildReopenByType(
+  active: TaskFacts[],
+  reopenedIds: Set<number>,
+): ReopenByTypeRow[] {
+  const typed = active.filter((item) => item.row.taskType !== null);
+
+  const groups = new Map<number, ReopenByTypeRow>();
+  for (const item of typed) {
+    const type = item.row.taskType!;
+    const group = groups.get(type.id) ?? {
+      name: type.name,
+      reopened: 0,
+      total: 0,
+    };
+    group.total += 1;
+    if (reopenedIds.has(item.row.id)) group.reopened += 1;
+    groups.set(type.id, group);
+  }
+
+  return [...groups.values()].sort(
+    (a, b) =>
+      b.reopened / b.total - a.reopened / a.total ||
+      b.total - a.total ||
+      a.name.localeCompare(b.name),
+  );
+}
+
 export async function getMyKpi(userId: number, period: KpiPeriod) {
   const todayIso = vietnamIso(new Date());
   const range = rangeOf(period, todayIso);
@@ -261,17 +306,8 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
     };
   });
 
-  const effortByProject = [...projectGroups.entries()].map(([id, group]) => ({
-    projectId: id,
-    name: group.name,
-    estimatedHours: round(
-      group.items.reduce(
-        (sum, item) => sum + (item.row.estimatedMinutes ?? 0),
-        0,
-      ) / 60,
-    ),
-    actualHours: null,
-  }));
+  const reopenedIds = await findReopenedTaskIds(now.active);
+  const reopenByType = buildReopenByType(now.active, reopenedIds);
 
   const attention = now.active
     .filter((item) => !item.done && item.lateDays > 0)
@@ -300,7 +336,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
       done: now.done.length,
       onTime: now.onTime.length,
       late: now.late.length,
-      reopened: null,
+      reopened: countReopened(now.active, reopenedIds),
     },
     metrics: {
       completionRate: {
@@ -320,8 +356,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
       cancelled: countByCategory(WorkflowStatusCategory.CANCELLED),
     },
     delayBuckets,
-    effortByProject,
-    reopenByType: [] as { name: string; reopened: number; total: number }[], // TODO(kpi-log)
+    reopenByType,
     priority,
     projects,
     attention,

@@ -52,7 +52,6 @@ const METRIC_IDS: KpiMetricId[] = [
   "completionRate",
   "onTimeRate",
   "avgDelayDays",
-  "effortVariance",
   "reopenRate",
 ];
 
@@ -114,7 +113,6 @@ function trendLabel(period: KpiPeriod, from: string) {
   return period === "quarter" ? `Th ${month}` : `${day}/${month}`;
 }
 
-/** Vùng giữ chỗ cho các phần chưa có dữ liệu log (effort thực tế, mở lại task). */
 function PendingHint({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center">
@@ -297,9 +295,6 @@ export default function KpiPage() {
     tone: attentionTones[item.kind],
   }));
 
-  const hasActualEffort = data.effortByProject.some(
-    (item) => item.actualHours !== null,
-  );
   const hasReopenTrend = data.trend.some((point) => point.reopenRate !== null);
   const trendSeries = [
     {
@@ -400,7 +395,6 @@ export default function KpiPage() {
               const label = t(`pages.kpi.metrics.${id}.short`);
               const targetLabel = t(`pages.kpi.targetOf.${id}`, { target });
 
-              // TODO(kpi-log): effortVariance và reopenRate đang null cho tới khi có log.
               if (value === null) {
                 return (
                   <div key={id}>
@@ -461,27 +455,17 @@ export default function KpiPage() {
         </DashboardCard>
       </section>
 
-      <section className="grid gap-4 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {/* TODO(kpi-log): khi có actualHours, vẽ GroupedBars (dự kiến vs thực tế) thay cho placeholder. */}
-        <DashboardCard title={t("pages.kpi.effortCompare")}>
-          {hasActualEffort ? null : (
-            <PendingHint message={t("pages.kpi.pendingEffort")} />
+      <section className="grid gap-4 @4xl:grid-cols-2">
+        <DashboardCard title={t("pages.kpi.reopenByType")}>
+          {reopenRows.length > 0 ? (
+            <MeterList rows={reopenRows} />
+          ) : (
+            <PendingHint message={t("pages.kpi.pendingReopen")} />
           )}
         </DashboardCard>
-
-        <div className="grid gap-4">
-          {/* TODO(kpi-log): reopenByType do backend trả về khi có lịch sử mở lại. */}
-          <DashboardCard title={t("pages.kpi.reopenByType")}>
-            {reopenRows.length > 0 ? (
-              <MeterList rows={reopenRows} />
-            ) : (
-              <PendingHint message={t("pages.kpi.pendingReopen")} />
-            )}
-          </DashboardCard>
-          <DashboardCard title={t("pages.kpi.byPriority")}>
-            <MeterList rows={priorityRows} />
-          </DashboardCard>
-        </div>
+        <DashboardCard title={t("pages.kpi.byPriority")}>
+          <MeterList rows={priorityRows} />
+        </DashboardCard>
       </section>
 
       <section className="grid gap-4 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -500,9 +484,6 @@ export default function KpiPage() {
                   {t("pages.kpi.table.delay")}
                 </TableHead>
                 <TableHead className="text-right">
-                  {t("pages.kpi.table.effort")}
-                </TableHead>
-                <TableHead className="text-right">
                   {t("pages.kpi.table.reopen")}
                 </TableHead>
                 <TableHead className="text-right">
@@ -514,7 +495,7 @@ export default function KpiPage() {
               {data.projects.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={7}
+                    colSpan={6}
                     className="py-6 text-center text-slate-400"
                   >
                     {t("pages.kpi.noProjects")}
@@ -536,18 +517,6 @@ export default function KpiPage() {
                     {row.avgDelayDays === null
                       ? EMPTY
                       : row.avgDelayDays.toFixed(1)}
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "text-right",
-                      row.effortVariance !== null && row.effortVariance > 10
-                        ? "text-rose-600"
-                        : "text-slate-600",
-                    )}
-                  >
-                    {row.effortVariance === null
-                      ? EMPTY
-                      : formatMetric("effortVariance", row.effortVariance)}
                   </TableCell>
                   <TableCell className="text-right text-slate-600">
                     {row.reopenRate === null ? EMPTY : `${row.reopenRate}%`}

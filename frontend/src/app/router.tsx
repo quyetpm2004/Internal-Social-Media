@@ -32,6 +32,7 @@ import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
 import AdminPostsPage from "@/features/admin/pages/AdminPostsPage";
 import AdminPendingPostsPage from "@/features/admin/pages/AdminPendingPostsPage";
 import AdminCommentsPage from "@/features/admin/pages/AdminCommentsPage";
+import AdminAuditLogsPage from "@/features/admin/pages/AdminAuditLogsPage";
 import AdminPostDetailPage from "@/features/admin/pages/AdminPostDetailPage";
 import AdminGroupsPage from "@/features/admin/pages/AdminGroupsPage";
 import AdminGroupDetailPage from "@/features/admin/pages/AdminGroupDetailPage";
@@ -281,6 +282,7 @@ export const router = createBrowserRouter([
               { path: "posts", element: <AdminPostsPage /> },
               { path: "pending-posts", element: <AdminPendingPostsPage /> },
               { path: "comments", element: <AdminCommentsPage /> },
+              { path: "audit-logs", element: <AdminAuditLogsPage /> },
               { path: "posts/:postId", element: <AdminPostDetailPage /> },
               { path: "groups", element: <AdminGroupsPage /> },
               { path: "groups/:groupId", element: <AdminGroupDetailPage /> },

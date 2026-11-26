@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowLeft, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Loader2, Search } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -9,10 +9,10 @@ import OverviewPanel from "@/features/work/components/overview/OverviewPanel";
 import PeriodSwitch from "@/features/work/components/overview/PeriodSwitch";
 import ProjectHealthChart from "@/features/work/components/overview/ProjectHealthChart";
 import RiskGauge from "@/features/work/components/overview/RiskGauge";
+import { toastApiError } from "@/features/project-template/utils/api-error";
+import { orgOverviewApi } from "@/features/work/api/org-overview.api";
 import {
-  getDepartmentHeat,
-  getOrgRisk,
-  getProjectHealthList,
+  calcOrgRisk,
   healthColors,
   isOverviewSection,
   type HealthLevel,
@@ -20,15 +20,18 @@ import {
   type ProjectHealth,
 } from "@/features/work/data/org-overview-dashboard";
 import {
-  activities,
-  departments,
   avatarTones,
-  freshItems,
-  slowTasks,
-  workload,
   type PeriodKey,
 } from "@/features/work/data/org-overview.mock";
 import { useOverviewPeriod } from "@/features/work/hooks/use-overview-period";
+import type { OrgDetail } from "@/features/work/types/org-overview.type";
+import {
+  relativeAge,
+  toActivityItems,
+  toDepartmentHeatRows,
+  toProjectHealthList,
+  toShortDayMonth,
+} from "@/features/work/utils/org-overview.mapper";
 
 function pickText(language: string, value: { vi: string; en: string }) {
   return language.startsWith("en") ? value.en : value.vi;
@@ -111,11 +114,13 @@ function ProjectCard({ project }: { project: ProjectHealth }) {
   );
 }
 
-function ProjectsSection() {
+function ProjectsSection({ data }: { data: OrgDetail }) {
   const { t } = useTranslation();
-  const [archived, setArchived] = useState(false);
-  const active = useMemo(() => getProjectHealthList(), []);
-  const listed = useMemo(() => getProjectHealthList(archived), [archived]);
+  const [showArchived, setShowArchived] = useState(false);
+  const active = toProjectHealthList(data.projects);
+  const listed = showArchived
+    ? toProjectHealthList(data.archivedProjects)
+    : active;
   const levels: HealthLevel[] = ["danger", "warn", "ok"];
 
   return (
@@ -157,10 +162,10 @@ function ProjectsSection() {
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => setArchived((open) => !open)}
+          onClick={() => setShowArchived((open) => !open)}
           className="cursor-pointer text-sm font-medium text-primary hover:underline"
         >
-          {archived
+          {showArchived
             ? t("pages.workOverview.activeProjects")
             : t("pages.workOverview.archivedProjects")}
         </button>
@@ -174,7 +179,8 @@ function ProjectsSection() {
   );
 }
 
-function metricTone(value: number, metric: "late" | "idle" | "kpi") {
+function metricTone(value: number | null, metric: "late" | "idle" | "kpi") {
+  if (value === null) return "bg-slate-50 text-slate-400";
   if (metric === "kpi") {
     if (value >= 80) return "bg-emerald-50 text-emerald-700";
     if (value >= 70) return "bg-amber-50 text-amber-700";
@@ -192,10 +198,10 @@ function initials(name: string) {
   return `${first}${last[0] ?? ""}`.toUpperCase();
 }
 
-function DepartmentsSection() {
+function DepartmentsSection({ data }: { data: OrgDetail }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const heatRows = useMemo(() => departments.map(getDepartmentHeat), []);
+  const heatRows = toDepartmentHeatRows(data.departments);
   const visible = heatRows.filter((row) =>
     row.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -218,7 +224,9 @@ function DepartmentsSection() {
       )}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {visible.map((row) => {
-          const source = departments.find((item) => item.id === row.id);
+          const source = data.departments.find(
+            (item) => String(item.id) === row.id,
+          );
           return (
             <article
               key={row.id}
@@ -242,7 +250,7 @@ function DepartmentsSection() {
                     )}
                   >
                     <p className="text-lg leading-tight font-bold">
-                      {row[metric]}
+                      {row[metric] ?? "–"}
                     </p>
                     <p className="text-[11px] text-slate-500">
                       {t(`pages.orgDashboard.heat.${metric}`)}
@@ -253,7 +261,7 @@ function DepartmentsSection() {
               <ul className="mt-3 space-y-1.5">
                 {source?.members.map((member) => (
                   <li
-                    key={member.name}
+                    key={member.id}
                     className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
                   >
                     <span className="truncate font-medium text-slate-700">
@@ -285,10 +293,10 @@ function DepartmentsSection() {
   );
 }
 
-function WorkloadSection() {
+function WorkloadSection({ data }: { data: OrgDetail }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const rows = workload.filter((row) =>
+  const rows = data.workload.filter((row) =>
     row.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
@@ -357,9 +365,7 @@ function WorkloadSection() {
                     </span>
                   </td>
                   <td className="px-2 py-2.5 text-slate-600">
-                    {departments.find((dept) =>
-                      dept.members.some((member) => member.name === row.name),
-                    )?.name ?? "—"}
+                    {row.departmentName ?? "—"}
                   </td>
                   <td className="px-2 py-2.5 text-slate-600">
                     {row.inProject}
@@ -386,10 +392,10 @@ function WorkloadSection() {
   );
 }
 
-function ActivitySection() {
+function ActivitySection({ data }: { data: OrgDetail }) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
-  const items = activities.filter((item) => {
+  const items = toActivityItems(data.activities).filter((item) => {
     const needle = query.trim().toLowerCase();
     return (
       pickText(i18n.language, item.message).toLowerCase().includes(needle) ||
@@ -422,9 +428,9 @@ function ActivitySection() {
   );
 }
 
-function RisksSection({ period }: { period: PeriodKey }) {
-  const { t, i18n } = useTranslation();
-  const risk = useMemo(() => getOrgRisk(period), [period]);
+function RisksSection({ data }: { data: OrgDetail }) {
+  const { t } = useTranslation();
+  const risk = calcOrgRisk(data.counts);
 
   return (
     <div className="space-y-3">
@@ -439,50 +445,47 @@ function RisksSection({ period }: { period: PeriodKey }) {
           title={t("pages.workOverview.slowTasks")}
           extra={
             <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-600">
-              {slowTasks.length}
+              {data.slowTasks.total}
             </span>
           }
           className="xl:col-span-8"
         >
           <ul className="flex h-full flex-col justify-between gap-2">
-            {slowTasks.map((task) => (
+            {data.slowTasks.items.map((task) => (
               <li
                 key={task.id}
                 className="flex items-center gap-3 rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2.5"
               >
                 <span className="size-2 shrink-0 rounded-full bg-rose-500" />
                 <p className="min-w-0 flex-1 text-sm text-slate-700">
-                  {pickText(i18n.language, task.title)}
+                  {task.title}
                 </p>
                 <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-rose-600">
-                  {t("pages.workOverview.lateSince", { date: task.since })}
+                  {t("pages.workOverview.lateSince", {
+                    date: toShortDayMonth(task.dueDate),
+                  })}
                 </span>
               </li>
             ))}
           </ul>
         </OverviewPanel>
       </div>
-      <OverviewPanel title={t("pages.workOverview.freshItems")}>
+      <OverviewPanel title={t("pages.workOverview.seriesNewTasks")}>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {freshItems.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5"
-            >
-              <p className="text-sm text-slate-700">
-                {pickText(i18n.language, item.title)}
-              </p>
-              <p className="text-xs text-slate-400">
-                {item.minutesAgo < 60
-                  ? t("pages.workOverview.minutesAgo", {
-                      count: item.minutesAgo,
-                    })
-                  : t("pages.workOverview.hoursAgo", {
-                      count: Math.round(item.minutesAgo / 60),
-                    })}
-              </p>
-            </li>
-          ))}
+          {data.freshTasks.map((item) => {
+            const age = relativeAge(item.createdAt);
+            return (
+              <li
+                key={item.id}
+                className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5"
+              >
+                <p className="text-sm text-slate-700">{item.title}</p>
+                <p className="text-xs text-slate-400">
+                  {t(`pages.workOverview.${age.unit}`, { count: age.count })}
+                </p>
+              </li>
+            );
+          })}
         </ul>
       </OverviewPanel>
     </div>
@@ -493,12 +496,35 @@ export default function OrgOverviewDetailPage() {
   const { t } = useTranslation();
   const { section } = useParams<{ section: string }>();
   const { period, setPeriod } = useOverviewPeriod();
+  const [result, setResult] = useState<{
+    period: PeriodKey;
+    data: OrgDetail | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    orgOverviewApi
+      .getDetail(period)
+      .then((response) => {
+        if (!cancelled) setResult({ period, data: response.data });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setResult({ period, data: null });
+        toastApiError(error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [period]);
 
   if (!isOverviewSection(section)) {
     return <Navigate to="/work" replace />;
   }
 
   const current = section as OverviewSection;
+  const loading = result?.period !== period;
+  const data = loading ? null : result.data;
 
   return (
     <main className="space-y-4 p-4 sm:p-6">
@@ -515,14 +541,30 @@ export default function OrgOverviewDetailPage() {
             {t(`pages.orgDashboard.sections.${current}`)}
           </h1>
         </div>
-        <PeriodSwitch period={period} onChange={setPeriod} />
+        <PeriodSwitch
+          period={period}
+          onChange={setPeriod}
+          range={data?.range}
+        />
       </header>
 
-      {current === "projects" && <ProjectsSection />}
-      {current === "departments" && <DepartmentsSection />}
-      {current === "workload" && <WorkloadSection />}
-      {current === "activity" && <ActivitySection />}
-      {current === "risks" && <RisksSection period={period} />}
+      {!data ? (
+        <div className="flex h-64 items-center justify-center text-sm text-slate-400">
+          {loading ? (
+            <Loader2 className="size-5 animate-spin" />
+          ) : (
+            t("pages.kpi.loadFailed")
+          )}
+        </div>
+      ) : (
+        <>
+          {current === "projects" && <ProjectsSection data={data} />}
+          {current === "departments" && <DepartmentsSection data={data} />}
+          {current === "workload" && <WorkloadSection data={data} />}
+          {current === "activity" && <ActivitySection data={data} />}
+          {current === "risks" && <RisksSection data={data} />}
+        </>
+      )}
     </main>
   );
 }

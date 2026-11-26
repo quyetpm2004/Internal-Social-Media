@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import type { DepartmentHeat } from "@/features/work/data/org-overview-dashboard";
+import type { DepartmentHeatRow } from "@/features/work/data/org-overview-dashboard";
 
 type DepartmentHeatmapProps = {
-  rows: DepartmentHeat[];
+  rows: DepartmentHeatRow[];
   orientation?: "rows" | "columns";
   className?: string;
 };
@@ -12,7 +12,8 @@ type HeatColumn = "late" | "idle" | "kpi";
 
 const columns: HeatColumn[] = ["late", "idle", "kpi"];
 
-function cellTone(value: number, column: HeatColumn) {
+function cellTone(value: number | null, column: HeatColumn) {
+  if (value === null) return "bg-slate-50 text-slate-300";
   if (column === "kpi") {
     if (value >= 80) return "bg-emerald-100 text-emerald-700";
     if (value >= 70) return "bg-amber-100 text-amber-700";
@@ -67,7 +68,7 @@ export default function DepartmentHeatmap({
                   cellTone(row[column], column),
                 )}
               >
-                {row[column]}
+                {row[column] ?? "–"}
               </span>
             ))}
           </div>
@@ -111,7 +112,7 @@ export default function DepartmentHeatmap({
                 cellTone(row[column], column),
               )}
             >
-              {row[column]}
+              {row[column] ?? "–"}
             </span>
           ))}
         </div>

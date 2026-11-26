@@ -7,6 +7,7 @@ import {
   FileText,
   UsersRound,
   LayoutTemplate,
+  ScrollText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -117,6 +118,12 @@ export default function AdminSidebar() {
       label: t("admin.projectTemplates"),
       icon: LayoutTemplate,
       accent: "indigo" as const,
+    },
+    {
+      to: "/admin/audit-logs",
+      label: t("admin.auditLog.menu"),
+      icon: ScrollText,
+      accent: "violet" as const,
     },
   ];
 

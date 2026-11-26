@@ -4,6 +4,7 @@ import type { ApiResponse } from "@/types/api.type";
 import type {
   TaskAttachmentGroups,
   TaskComment,
+  TaskHistoryItem,
 } from "@/features/project/types/task.type";
 import type {
   DepartmentTaskConfig,
@@ -85,6 +86,12 @@ export const departmentTaskApi = {
     return axiosClient.put<ApiResponse<DepartmentTaskConfig>>(
       `${departmentApiBase()}/task-config`,
       payload,
+    );
+  },
+
+  getTaskHistory(taskId: number) {
+    return axiosClient.get<ApiResponse<TaskHistoryItem[]>>(
+      `${departmentApiBase()}/tasks/${taskId}/history`,
     );
   },
 };

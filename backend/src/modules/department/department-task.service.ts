@@ -38,7 +38,21 @@ import {
   type Permission,
   type PermissionActor,
 } from "@/shared/permissions";
+import {
+  diffIds,
+  diffTaskFields,
+  loadStatusSnapshot,
+  loadTaskStatusSnapshot,
+  AUDIT_ACTIONS,
+  recordTaskAssigned,
+  recordTaskCreated,
+  recordTaskDeleted,
+  recordTaskStatusChanged,
+  recordTaskUpdated,
+  snapshotOf,
+} from "@/shared/audit";
 import prisma from "@/shared/utils/prisma";
+import { buildTaskHistory } from "@/modules/project/services/task-history.service";
 
 const STATUS_IN_USE = "Trạng thái đang có công việc, không thể xóa";
 const STATUS_NAME_TAKEN = "Tên trạng thái bị trùng";
@@ -281,6 +295,25 @@ export async function createTask(
           tx,
           memberRows(task.id, input.assigneeId, actor.id),
         );
+
+        await recordTaskCreated(
+          tx,
+          {
+            actorId: actor.id,
+            taskId: task.id,
+            taskCode: codes[0],
+            projectId: null,
+            departmentId: department.id,
+          },
+          {
+            title: input.title,
+            status: await loadStatusSnapshot(tx, status.id),
+            workflowId: workflow.id,
+            taskTypeId: null,
+            priority: input.priority,
+          },
+        );
+
         return task.id;
       },
       { timeout: 15000 },
@@ -336,6 +369,12 @@ export async function updateTask(
           taskId,
           input.description,
         );
+
+        const fromStatus = await loadTaskStatusSnapshot(tx, taskId);
+        const oldAssigneeIds = current.members
+          .filter((member) => member.taskRole === TemplateTaskRole.ASSIGNEE)
+          .map((member) => member.user.id);
+
         await taskRepository.updateDepartmentTask(tx, taskId, {
           title: input.title,
           description: description.html,
@@ -368,6 +407,53 @@ export async function updateTask(
           taskId,
           memberRows(taskId, input.assigneeId, reporterId),
         );
+
+        const base = {
+          actorId: actor.id,
+          taskId,
+          taskCode: current.code,
+          projectId: null,
+          departmentId: department.id,
+        };
+        const newAssigneeIds =
+          input.assigneeId != null ? [input.assigneeId] : [];
+
+        const toStatus = await loadStatusSnapshot(tx, status.id);
+        if (toStatus.id !== fromStatus.id) {
+          await recordTaskStatusChanged(tx, base, {
+            from: fromStatus,
+            to: toStatus,
+            workflowId: workflow.id,
+            assigneeIds: newAssigneeIds,
+            reason: "task_update",
+          });
+        }
+
+        const changes = diffTaskFields(
+          {
+            title: current.title,
+            priority: current.priority,
+            startDate: current.startDate,
+            dueDate: current.dueDate,
+            estimatedMinutes: current.estimatedMinutes,
+          },
+          {
+            title: input.title,
+            priority: input.priority,
+            startDate: toDate(input.startDate),
+            dueDate: toDate(input.dueDate),
+            estimatedMinutes: input.estimatedMinutes,
+          },
+        );
+        const descriptionChanged = description.html !== current.description;
+        if (Object.keys(changes).length > 0 || descriptionChanged) {
+          await recordTaskUpdated(tx, base, changes, descriptionChanged);
+        }
+
+        const { added, removed } = diffIds(oldAssigneeIds, newAssigneeIds);
+        if (added.length > 0 || removed.length > 0) {
+          await recordTaskAssigned(tx, base, added, removed);
+        }
       },
       { timeout: 15000 },
     );
@@ -415,16 +501,43 @@ export async function updateTaskStatus(
   );
   if (!status) throw new AppError(400, "Trạng thái không hợp lệ");
 
-  await taskRepository.updateTaskStatus(
-    taskId,
-    status.id,
-    actor.id,
-    resolveCompletedAt(
-      status.category,
-      current.status.category,
-      current.completedAt,
-    ),
+  const nextCompletedAt = resolveCompletedAt(
+    status.category,
+    current.status.category,
+    current.completedAt,
   );
+  const assigneeIds = current.members
+    .filter((member) => member.taskRole === TemplateTaskRole.ASSIGNEE)
+    .map((member) => member.user.id);
+
+  await prisma.$transaction(async (tx) => {
+    const fromStatus = await loadTaskStatusSnapshot(tx, taskId);
+    await taskRepository.updateTaskStatus(
+      tx,
+      taskId,
+      status.id,
+      actor.id,
+      nextCompletedAt,
+    );
+    if (fromStatus.id === status.id) return;
+    await recordTaskStatusChanged(
+      tx,
+      {
+        actorId: actor.id,
+        taskId,
+        taskCode: current.code,
+        projectId: null,
+        departmentId: department.id,
+      },
+      {
+        from: fromStatus,
+        to: await loadStatusSnapshot(tx, status.id),
+        workflowId: workflow.id,
+        assigneeIds,
+        reason: "status_update",
+      },
+    );
+  });
   return loadDetail(department.id, taskId, actor);
 }
 
@@ -444,9 +557,20 @@ export async function deleteTask(
   );
   if (!current) throw new AppError(404, "Không tìm thấy công việc");
 
-  await prisma.$transaction((tx) =>
-    taskRepository.deleteDepartmentTask(tx, taskId),
-  );
+  await prisma.$transaction(async (tx) => {
+    await recordTaskDeleted(
+      tx,
+      {
+        actorId: actor.id,
+        taskId,
+        taskCode: current.code,
+        projectId: null,
+        departmentId: department.id,
+      },
+      { title: current.title, status: snapshotOf(current.status) },
+    );
+    await taskRepository.deleteDepartmentTask(tx, taskId);
+  });
 
   return { id: taskId };
 }
@@ -697,6 +821,18 @@ export async function createTaskComment(
       actor.id,
       input.content,
       [...new Set(input.attachmentIds)],
+      (created) => ({
+        action: AUDIT_ACTIONS.TASK_COMMENTED,
+        actorId: actor.id,
+        entityType: "task",
+        entityId: taskId,
+        departmentId,
+        data: {
+          commentId: created.id,
+          length: input.content.length,
+          attachmentCount: new Set(input.attachmentIds).size,
+        },
+      }),
     );
   } catch (error) {
     attachmentFailure(error);
@@ -706,4 +842,18 @@ export async function createTaskComment(
     avatarUrlMap(comment.attachments.map((file) => file.fileKey)),
   ]);
   return mapTaskComment(comment, avatarUrls, fileUrls);
+}
+
+export async function getTaskHistory(
+  actor: PermissionActor,
+  departmentId: number,
+  taskId: number,
+) {
+  await assertTaskInDepartment(
+    actor,
+    departmentId,
+    taskId,
+    "department.tasks.view",
+  );
+  return buildTaskHistory(0, taskId);
 }

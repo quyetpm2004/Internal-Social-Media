@@ -65,12 +65,6 @@ export type KpiResponse = {
   trend: KpiTrendPoint[];
   status: { todo: number; inProgress: number; done: number; cancelled: number };
   delayBuckets: { range: string; count: number }[];
-  effortByProject: {
-    projectId: number;
-    name: string;
-    estimatedHours: number;
-    actualHours: number | null;
-  }[];
   reopenByType: { name: string; reopened: number; total: number }[];
   priority: { key: KpiPriorityKey; done: number; total: number }[];
   projects: KpiProjectRow[];

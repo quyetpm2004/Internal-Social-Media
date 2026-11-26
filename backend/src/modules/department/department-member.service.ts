@@ -1,5 +1,6 @@
 import { Role, Status } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
+import { AUDIT_ACTIONS } from "@/shared/audit";
 import {
   assertDepartmentInScope,
   can,
@@ -29,12 +30,11 @@ import type {
   UpdateMemberInput,
 } from "@/modules/department/department.schema";
 import * as memberRepository from "@/modules/department/department-member.repository";
+import { currentWeekPercentByUser } from "@/modules/workload/workload.service";
 import type {
   MemberRow,
   OpenTaskRow,
 } from "@/modules/department/department-member.repository";
-
-const WEEKLY_CAPACITY_HOURS = 40;
 
 function toIsoDate(value: Date | null) {
   return value ? value.toISOString().slice(0, 10) : null;
@@ -66,6 +66,14 @@ async function requireDepartment(
   return department;
 }
 
+function memberName(member: { fullName?: string | null }) {
+  return member.fullName ?? null;
+}
+
+function memberPositionId(member: { position?: { id: number } | null }) {
+  return member.position?.id ?? null;
+}
+
 async function requireMember(departmentId: number, userId: number) {
   const member = await memberRepository.findMemberInDepartment(
     departmentId,
@@ -89,7 +97,12 @@ async function requirePosition(positionId: number | null | undefined) {
   }
 }
 
-function workloadOf(tasks: OpenTaskRow[], memberId: number, todayIso: string) {
+function workloadOf(
+  tasks: OpenTaskRow[],
+  memberId: number,
+  todayIso: string,
+  loadPercent: number,
+) {
   const mine = tasks.filter((task) =>
     task.members.some((member) => member.userId === memberId),
   );
@@ -129,7 +142,7 @@ function workloadOf(tasks: OpenTaskRow[], memberId: number, todayIso: string) {
     dueToday: mine.filter((task) => toIsoDate(task.dueDate) === todayIso)
       .length,
     remainingHours: round(remainingHours),
-    loadPercent: Math.round((remainingHours / WEEKLY_CAPACITY_HOURS) * 100),
+    loadPercent,
     projects: [...projects.values()].sort((a, b) => b.open - a.open),
   };
 }
@@ -167,6 +180,8 @@ export async function listMembers(
   const todayIso = vietnamIso(new Date());
   const range = rangeOf(query.period, todayIso);
 
+  const loadPercents = await currentWeekPercentByUser(memberIds);
+
   const [periodRows, openRows] = memberIds.length
     ? await Promise.all([
         kpiRepository.findDepartmentTasks(
@@ -190,7 +205,12 @@ export async function listMembers(
         item.row.members.some((assignee) => assignee.userId === member.id),
       ),
     ).score,
-    workload: workloadOf(openRows, member.id, todayIso),
+    workload: workloadOf(
+      openRows,
+      member.id,
+      todayIso,
+      loadPercents.get(member.id) ?? 0,
+    ),
   }));
 
   const sortValue = (item: (typeof enriched)[number]) => {
@@ -331,6 +351,20 @@ export async function addMember(
     user.id,
     department.id,
     input.positionId,
+    {
+      action: AUDIT_ACTIONS.DEPARTMENT_MEMBER_ADDED,
+      actorId: actor.id,
+      entityType: "department",
+      entityId: department.id,
+      departmentId: department.id,
+      data: {
+        departmentName: department.name,
+        userId: user.id,
+        targetName: user.fullName,
+        targetEmail: user.email,
+        positionId: input.positionId ?? null,
+      },
+    },
   );
   return toMember(member, department.managerId);
 }
@@ -346,7 +380,7 @@ export async function updateMember(
     departmentId,
     "department.members.manage",
   );
-  await requireMember(department.id, userId);
+  const current = await requireMember(department.id, userId);
   if (userId === department.managerId) {
     throw new AppError(
       400,
@@ -358,6 +392,20 @@ export async function updateMember(
   const member = await memberRepository.updateMemberPosition(
     userId,
     input.positionId,
+    {
+      action: AUDIT_ACTIONS.DEPARTMENT_MEMBER_UPDATED,
+      actorId: actor.id,
+      entityType: "department",
+      entityId: department.id,
+      departmentId: department.id,
+      data: {
+        departmentName: department.name,
+        userId,
+        targetName: memberName(current),
+        from: memberPositionId(current),
+        to: input.positionId ?? null,
+      },
+    },
   );
   return toMember(member, department.managerId);
 }
@@ -375,8 +423,19 @@ export async function removeMember(
   if (userId === department.managerId) {
     throw new AppError(400, "Không thể xóa trưởng phòng khỏi phòng ban");
   }
-  await requireMember(department.id, userId);
-  await memberRepository.removeUserFromDepartment(userId);
+  const current = await requireMember(department.id, userId);
+  await memberRepository.removeUserFromDepartment(userId, {
+    action: AUDIT_ACTIONS.DEPARTMENT_MEMBER_REMOVED,
+    actorId: actor.id,
+    entityType: "department",
+    entityId: department.id,
+    departmentId: department.id,
+    data: {
+      departmentName: department.name,
+      userId,
+      targetName: memberName(current),
+    },
+  });
 }
 
 /** Giám đốc chuyển nhân viên sang phòng khác. Trưởng phòng phải được miễn nhiệm trước. */
@@ -394,7 +453,7 @@ export async function transferMember(
   if (input.toDepartmentId === source.id) {
     throw new AppError(400, "Phòng ban đích trùng phòng ban hiện tại");
   }
-  await requireMember(source.id, userId);
+  const current = await requireMember(source.id, userId);
   if (userId === source.managerId) {
     throw new AppError(
       400,
@@ -411,6 +470,21 @@ export async function transferMember(
     userId,
     target.id,
     undefined,
+    {
+      action: AUDIT_ACTIONS.DEPARTMENT_MEMBER_TRANSFERRED,
+      actorId: actor.id,
+      entityType: "department",
+      entityId: target.id,
+      departmentId: target.id,
+      data: {
+        userId,
+        targetName: memberName(current),
+        fromDepartmentId: source.id,
+        fromDepartmentName: source.name,
+        toDepartmentId: target.id,
+        toDepartmentName: target.name,
+      },
+    },
   );
   return toMember(member, target.managerId);
 }

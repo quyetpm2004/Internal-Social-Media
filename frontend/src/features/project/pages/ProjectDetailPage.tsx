@@ -20,6 +20,7 @@ import {
   Layers,
   LayoutDashboard,
   LayoutTemplate,
+  Lightbulb,
   ListTodo,
   Lock,
   MessageCircle,
@@ -43,6 +44,7 @@ import ProjectMembersPanel from "@/features/project/components/members/ProjectMe
 import ProjectMilestonesPanel from "@/features/project/components/planning/ProjectMilestonesPanel";
 import ProjectPhasesPanel from "@/features/project/components/planning/ProjectPhasesPanel";
 import ProjectTasksPanel from "@/features/project/components/tasks/ProjectTasksPanel";
+import ProposalsPanel from "@/features/project/components/proposals/ProposalsPanel";
 import ProjectOverview from "@/features/project/components/overview/ProjectOverview";
 import WorkflowTab from "@/features/project/components/workflow/WorkflowTab";
 import {
@@ -67,6 +69,7 @@ const TABS: ProjectTab[] = [
   "chat",
   "phases",
   "tasks",
+  "proposals",
   "milestones",
   "members",
   "workflow",
@@ -104,6 +107,13 @@ const TAB_STYLE: Record<
     active: "bg-emerald-100 text-emerald-700",
     text: "text-emerald-700",
     line: "border-emerald-500",
+  },
+  proposals: {
+    icon: Lightbulb,
+    idle: "bg-rose-50 text-rose-600",
+    active: "bg-rose-100 text-rose-700",
+    text: "text-rose-700",
+    line: "border-rose-500",
   },
   milestones: {
     icon: Flag,
@@ -204,13 +214,14 @@ function toEditState(project: ProjectDetail): EditState {
 export default function ProjectDetailPage() {
   const { t, i18n } = useTranslation();
   const { projectId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<ProjectTab>("chat");
   const requestedTab = searchParams.get("tab");
   const [taskCreateSignal, setTaskCreateSignal] = useState(0);
+  const [proposalCreateSignal, setProposalCreateSignal] = useState(0);
   const [editing, setEditing] = useState(false);
   const [reassigning, setReassigning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -434,13 +445,20 @@ export default function ProjectDetailPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setTab("tasks");
-                  setTaskCreateSignal((value) => value + 1);
+                  if (project.canEdit) {
+                    setTab("tasks");
+                    setTaskCreateSignal((value) => value + 1);
+                    return;
+                  }
+                  setTab("proposals");
+                  setProposalCreateSignal((value) => value + 1);
                 }}
                 className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
               >
                 <Plus className="size-4" />
-                {t("pages.projects.createTask")}
+                {project.canEdit
+                  ? t("pages.projects.createTask")
+                  : t("taskProposal.create")}
               </button>
             )}
           </div>
@@ -636,6 +654,15 @@ export default function ProjectDetailPage() {
           <ProjectTasksPanel
             projectId={project.id}
             createSignal={taskCreateSignal}
+          />
+        ) : tab === "proposals" ? (
+          <ProposalsPanel
+            projectId={project.id}
+            createSignal={proposalCreateSignal}
+            onOpenTask={(taskId) => {
+              setTab("tasks");
+              setSearchParams({ tab: "tasks", task: String(taskId) });
+            }}
           />
         ) : tab === "phases" ? (
           <ProjectPhasesPanel projectId={project.id} />

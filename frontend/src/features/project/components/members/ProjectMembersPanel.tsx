@@ -1,3 +1,4 @@
+import ProjectWorkloadSection from "@/features/workload/components/ProjectWorkloadSection";
 import { useEffect, useState } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -147,6 +148,12 @@ export default function ProjectMembersPanel({
           </button>
         )}
       </div>
+
+      {data?.canManage && (
+        <div className="mt-5">
+          <ProjectWorkloadSection projectId={projectId} />
+        </div>
+      )}
 
       {data?.canManage && (
         <div className="mt-5">

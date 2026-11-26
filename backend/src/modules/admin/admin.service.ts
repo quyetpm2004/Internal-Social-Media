@@ -1,5 +1,6 @@
 import { GroupStatus, PostStatus, Role, Status } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
+import { AUDIT_ACTIONS } from "@/shared/audit";
 import { getFileUrl } from "@/modules/file/file.service";
 import {
   notifyPostApproved,
@@ -193,7 +194,10 @@ export const updateUserStatus = async (
     throw new AppError(404, "Người dùng không tồn tại");
   }
 
-  return adminRepo.updateUserStatus(userId, data.status);
+  return adminRepo.updateUserStatus(userId, data.status, {
+    actorId: adminId,
+    fromStatus: user.status,
+  });
 };
 
 export const updateUserRole = async (
@@ -226,7 +230,10 @@ export const updateUserRole = async (
     throw new AppError(400, "Chỉ đổi vai trò cho tài khoản đang hoạt động");
   }
 
-  return adminRepo.updateUserRole(userId, data.role);
+  return adminRepo.updateUserRole(userId, data.role, {
+    actorId: adminId,
+    fromRole: user.role,
+  });
 };
 
 export const listPosts = async (query: AdminPostListQuery) => {
@@ -279,7 +286,7 @@ export const getPostDetail = async (postId: number) => {
   return { ...post, attachments: attachmentsWithUrl };
 };
 
-export const deletePost = async (postId: number) => {
+export const deletePost = async (adminId: number, postId: number) => {
   const post = await adminRepo.findPostById(postId);
   if (!post) {
     throw new AppError(404, "Bài viết không tồn tại");
@@ -289,7 +296,14 @@ export const deletePost = async (postId: number) => {
     throw new AppError(400, "Bài viết đã bị xóa");
   }
 
-  await adminRepo.updatePostStatus(postId, PostStatus.DELETED);
+  await adminRepo.updatePostStatus(postId, PostStatus.DELETED, {
+    action: AUDIT_ACTIONS.ADMIN_POST_DELETED,
+    actorId: adminId,
+    entityType: "post",
+    entityId: postId,
+    groupId: post.groupId,
+    data: { authorId: post.userId, from: post.status },
+  });
   return true;
 };
 
@@ -312,6 +326,14 @@ export const reviewPost = async (
     const updated = await adminRepo.updatePostStatusWithSelect(
       postId,
       PostStatus.ACTIVE,
+      {
+        action: AUDIT_ACTIONS.ADMIN_POST_REVIEWED,
+        actorId: adminId,
+        entityType: "post",
+        entityId: postId,
+        groupId: post.groupId,
+        data: { decision: "approve", authorId: post.userId },
+      },
     );
 
     if (post.groupId) {
@@ -321,7 +343,14 @@ export const reviewPost = async (
     return updated;
   }
 
-  await adminRepo.updatePostStatus(postId, PostStatus.DELETED);
+  await adminRepo.updatePostStatus(postId, PostStatus.DELETED, {
+    action: AUDIT_ACTIONS.ADMIN_POST_REVIEWED,
+    actorId: adminId,
+    entityType: "post",
+    entityId: postId,
+    groupId: post.groupId,
+    data: { decision: "reject", authorId: post.userId },
+  });
 
   if (post.groupId) {
     await notifyPostRejected(postId, post.groupId, adminId);
@@ -365,6 +394,7 @@ export const listComments = async (query: AdminCommentListQuery) => {
 };
 
 export const updateCommentStatus = async (
+  adminId: number,
   commentId: number,
   data: UpdateCommentStatusInput,
 ) => {
@@ -374,7 +404,18 @@ export const updateCommentStatus = async (
     throw new AppError(404, "Comment không tồn tại");
   }
 
-  return adminRepo.updateCommentStatus(commentId, data.status);
+  return adminRepo.updateCommentStatus(commentId, data.status, {
+    action: AUDIT_ACTIONS.ADMIN_COMMENT_MODERATED,
+    actorId: adminId,
+    entityType: "comment",
+    entityId: commentId,
+    data: {
+      postId: comment.postId,
+      authorId: comment.userId,
+      from: comment.status,
+      to: data.status,
+    },
+  });
 };
 
 export const listGroups = async (query: AdminGroupListQuery) => {
@@ -458,7 +499,7 @@ export const listGroupMembers = async (
   };
 };
 
-export const deleteGroup = async (groupId: number) => {
+export const deleteGroup = async (adminId: number, groupId: number) => {
   const group = await adminRepo.findGroupById(groupId);
   if (!group) {
     throw new AppError(404, "Nhóm không tồn tại");
@@ -468,6 +509,13 @@ export const deleteGroup = async (groupId: number) => {
     throw new AppError(400, "Nhóm đã bị xóa");
   }
 
-  await adminRepo.updateGroupStatus(groupId, GroupStatus.ARCHIVED);
+  await adminRepo.updateGroupStatus(groupId, GroupStatus.ARCHIVED, {
+    action: AUDIT_ACTIONS.ADMIN_GROUP_DELETED,
+    actorId: adminId,
+    entityType: "group",
+    entityId: groupId,
+    groupId,
+    data: { groupName: group.groupName, from: group.status },
+  });
   return true;
 };

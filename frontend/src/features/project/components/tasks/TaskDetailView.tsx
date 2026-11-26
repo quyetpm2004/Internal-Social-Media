@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Paperclip,
   Pencil,
-  ScrollText,
   Video,
   X,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import { toast } from "sonner";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { projectApi } from "@/features/project/api/project.api";
 import TaskDependencyPanel from "@/features/project/components/tasks/TaskDependencyPanel";
+import TaskHistoryPanel from "@/features/project/components/tasks/TaskHistoryPanel";
 import {
   formatTaskCreated,
   priorityBadgeClass,
@@ -30,6 +30,7 @@ import type {
   TaskAttachmentGroups,
   TaskComment,
   TaskDetail,
+  TaskHistoryItem,
   TaskPerson,
 } from "@/features/project/types/task.type";
 import {
@@ -46,7 +47,6 @@ import { getDefaultAvatarUrl } from "@/lib/utils";
 
 type DetailTab =
   | "comments"
-  | "activity"
   | "history"
   | "dependencies"
   | "attachments";
@@ -258,6 +258,19 @@ export default function TaskDetailView({
   );
   const [rejecting, setRejecting] = useState(false);
   const [dependencyCount, setDependencyCount] = useState<number | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState<{
+    taskId: number;
+    stamp: string;
+    events: TaskHistoryItem[];
+  } | null>(null);
+  const historyTaskId = task?.id ?? null;
+  const historyStamp = task?.updatedAt ?? "";
+  const history =
+    historyLoaded &&
+    historyLoaded.taskId === historyTaskId &&
+    historyLoaded.stamp === historyStamp
+      ? historyLoaded.events
+      : null;
 
   useEffect(() => {
     setTab("comments");
@@ -322,6 +335,34 @@ export default function TaskDetailView({
     };
   }, [tab, task, attachmentTaskId, projectId]);
 
+  useEffect(() => {
+    if (tab !== "history" || historyTaskId === null || history) return;
+    let cancelled = false;
+    projectApi
+      .getTaskHistory(projectId, historyTaskId)
+      .then((response) => {
+        if (!cancelled) {
+          setHistoryLoaded({
+            taskId: historyTaskId,
+            stamp: historyStamp,
+            events: response.data,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setHistoryLoaded({
+          taskId: historyTaskId,
+          stamp: historyStamp,
+          events: [],
+        });
+        toastApiError(error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, projectId, historyTaskId, historyStamp, history]);
+
   const commentPreviews = useMemo(
     () =>
       commentFiles.map((file) => ({
@@ -347,34 +388,6 @@ export default function TaskDetailView({
       });
     };
   }, [commentPreviews]);
-
-  const activity = useMemo(() => {
-    if (!task) return [];
-    const items: Array<{ id: string; at: string; text: string }> = [
-      {
-        id: "created",
-        at: task.createdAt,
-        text: t("pages.projects.tasks.detail.activityCreated"),
-      },
-    ];
-    if (task.updatedAt && task.updatedAt !== task.createdAt) {
-      items.push({
-        id: "updated",
-        at: task.updatedAt,
-        text: t("pages.projects.tasks.detail.activityUpdated"),
-      });
-    }
-    for (const comment of comments) {
-      items.push({
-        id: `comment-${comment.id}`,
-        at: comment.createdAt,
-        text: t("pages.projects.tasks.detail.activityCommented", {
-          name: comment.author.fullName,
-        }),
-      });
-    }
-    return items.sort((left, right) => right.at.localeCompare(left.at));
-  }, [task, comments, t]);
 
   const changeStatus = async (nextStatusId: number) => {
     if (!task || nextStatusId === task.statusId || statusSaving) return;
@@ -489,11 +502,6 @@ export default function TaskDetailView({
       label: t("pages.projects.tasks.detail.tabs.comments"),
       icon: MessageSquare,
       count: comments.length,
-    },
-    {
-      id: "activity",
-      label: t("pages.projects.tasks.detail.tabs.activity"),
-      icon: ScrollText,
     },
     {
       id: "history",
@@ -762,43 +770,8 @@ export default function TaskDetailView({
             </div>
           )}
 
-          {tab === "activity" && (
-            <ul className="space-y-3">
-              {activity.map((item) => (
-                <li key={item.id} className="flex items-start justify-between gap-4 text-sm">
-                  <span className="text-slate-700">{item.text}</span>
-                  <span className="shrink-0 text-xs text-slate-400">
-                    {formatDateTime(item.at, i18n.language)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
           {tab === "history" && (
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-start justify-between gap-4">
-                <span className="text-slate-700">
-                  {t("pages.projects.tasks.detail.historyCreated")}
-                </span>
-                <span className="shrink-0 text-xs text-slate-400">
-                  {formatDateTime(task.createdAt, i18n.language)}
-                </span>
-              </li>
-              {task.updatedAt !== task.createdAt && (
-                <li className="flex items-start justify-between gap-4">
-                  <span className="text-slate-700">
-                    {t("pages.projects.tasks.detail.historyUpdated")}
-                  </span>
-                  <span className="shrink-0 text-xs text-slate-400">
-                    {formatDateTime(task.updatedAt, i18n.language)}
-                  </span>
-                </li>
-              )}
-              <p className="pt-2 text-xs text-slate-400">
-                {t("pages.projects.tasks.detail.historyHint")}
-              </p>
-            </ul>
+            <TaskHistoryPanel events={history ?? []} loading={history === null} />
           )}
 
           {tab === "dependencies" && (

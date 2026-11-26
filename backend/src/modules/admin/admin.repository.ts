@@ -9,6 +9,13 @@ import {
 } from "@prisma/client";
 import { getPositionIdByKey } from "@/modules/position/position.repository";
 import prisma from "@/shared/utils/prisma";
+import {
+  AUDIT_ACTIONS,
+  recordEvent,
+  type AuditEventInput,
+} from "@/shared/audit";
+
+type AdminAudit = Omit<AuditEventInput, "actorId"> & { actorId: number };
 
 export const recentPostSelect = {
   id: true,
@@ -196,12 +203,17 @@ export const findUserById = (userId: number) =>
   prisma.user.findUnique({ where: { id: userId } });
 
 // Đổi status/role thu hồi phiên: tăng tokenVersion (vô hiệu access token) và xóa refresh token.
-export const updateUserStatus = (userId: number, status: Status) =>
+export const updateUserStatus = (
+  userId: number,
+  status: Status,
+  audit: { actorId: number; fromStatus: Status },
+) =>
   prisma.$transaction(async (tx) => {
     const data: Prisma.UserUncheckedUpdateInput = {
       status,
       tokenVersion: { increment: 1 },
     };
+    let demotedFromManager = false;
 
     // Khóa Manager: gỡ managerId (phòng chờ bổ nhiệm) và hạ về nhân viên,
     // để không còn Manager không quản lý phòng nào khi mở khóa lại.
@@ -217,6 +229,7 @@ export const updateUserStatus = (userId: number, status: Status) =>
         });
         data.role = Role.EMPLOYEE;
         data.positionId = await getPositionIdByKey("STAFF", tx);
+        demotedFromManager = true;
       }
     }
 
@@ -226,6 +239,19 @@ export const updateUserStatus = (userId: number, status: Status) =>
       select: adminUserUpdateSelect,
     });
     await tx.refreshToken.deleteMany({ where: { userId } });
+    await recordEvent(tx, {
+      action: AUDIT_ACTIONS.ADMIN_USER_STATUS_CHANGED,
+      actorId: audit.actorId,
+      entityType: "user",
+      entityId: userId,
+      data: {
+        targetName: user.fullName,
+        targetEmail: user.email,
+        from: audit.fromStatus,
+        to: status,
+        demotedFromManager,
+      },
+    });
     return user;
   });
 
@@ -234,7 +260,11 @@ export const updateUserStatus = (userId: number, status: Status) =>
  * - DIRECTOR: chức danh Giám đốc, không thuộc phòng ban nào.
  * - EMPLOYEE: chức danh nhân viên.
  */
-export const updateUserRole = (userId: number, role: "EMPLOYEE" | "DIRECTOR") =>
+export const updateUserRole = (
+  userId: number,
+  role: "EMPLOYEE" | "DIRECTOR",
+  audit: { actorId: number; fromRole: Role },
+) =>
   prisma.$transaction(async (tx) => {
     const data: Prisma.UserUncheckedUpdateInput =
       role === Role.DIRECTOR
@@ -251,6 +281,18 @@ export const updateUserRole = (userId: number, role: "EMPLOYEE" | "DIRECTOR") =>
       select: adminUserUpdateSelect,
     });
     await tx.refreshToken.deleteMany({ where: { userId } });
+    await recordEvent(tx, {
+      action: AUDIT_ACTIONS.ADMIN_USER_ROLE_CHANGED,
+      actorId: audit.actorId,
+      entityType: "user",
+      entityId: userId,
+      data: {
+        targetName: user.fullName,
+        targetEmail: user.email,
+        from: audit.fromRole,
+        to: role,
+      },
+    });
     return user;
   });
 
@@ -279,6 +321,7 @@ export const findPostForReview = (postId: number) =>
       id: true,
       status: true,
       groupId: true,
+      userId: true,
     },
   });
 
@@ -300,20 +343,33 @@ export const findPostDetail = (postId: number) =>
     },
   });
 
-export const updatePostStatus = (postId: number, status: PostStatus) =>
-  prisma.post.update({
-    where: { id: postId },
-    data: { status },
+export const updatePostStatus = (
+  postId: number,
+  status: PostStatus,
+  audit: AdminAudit,
+) =>
+  prisma.$transaction(async (tx) => {
+    const post = await tx.post.update({
+      where: { id: postId },
+      data: { status },
+    });
+    await recordEvent(tx, audit);
+    return post;
   });
 
 export const updatePostStatusWithSelect = (
   postId: number,
   status: PostStatus,
+  audit: AdminAudit,
 ) =>
-  prisma.post.update({
-    where: { id: postId },
-    data: { status },
-    select: recentPostSelect,
+  prisma.$transaction(async (tx) => {
+    const post = await tx.post.update({
+      where: { id: postId },
+      data: { status },
+      select: recentPostSelect,
+    });
+    await recordEvent(tx, audit);
+    return post;
   });
 
 // ─── Comments ────────────────────────────────────────────────────────────────
@@ -334,14 +390,22 @@ export const findComments = (
 export const findCommentById = (commentId: number) =>
   prisma.comment.findUnique({
     where: { id: commentId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, postId: true, userId: true },
   });
 
-export const updateCommentStatus = (commentId: number, status: CommentStatus) =>
-  prisma.comment.update({
-    where: { id: commentId },
-    data: { status },
-    select: adminCommentSelect,
+export const updateCommentStatus = (
+  commentId: number,
+  status: CommentStatus,
+  audit: AdminAudit,
+) =>
+  prisma.$transaction(async (tx) => {
+    const comment = await tx.comment.update({
+      where: { id: commentId },
+      data: { status },
+      select: adminCommentSelect,
+    });
+    await recordEvent(tx, audit);
+    return comment;
   });
 
 // ─── Groups ──────────────────────────────────────────────────────────────────
@@ -372,10 +436,18 @@ export const findGroupDetail = (groupId: number) =>
     },
   });
 
-export const updateGroupStatus = (groupId: number, status: GroupStatus) =>
-  prisma.group.update({
-    where: { id: groupId },
-    data: { status },
+export const updateGroupStatus = (
+  groupId: number,
+  status: GroupStatus,
+  audit: AdminAudit,
+) =>
+  prisma.$transaction(async (tx) => {
+    const group = await tx.group.update({
+      where: { id: groupId },
+      data: { status },
+    });
+    await recordEvent(tx, audit);
+    return group;
   });
 
 export const findGroupMembers = (groupId: number, skip: number, take: number) =>

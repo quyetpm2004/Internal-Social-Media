@@ -787,3 +787,12 @@ export async function deleteProjectApprovalRule(req: Request, res: Response) {
     data,
   });
 }
+
+export async function getProjectTaskHistory(req: Request, res: Response) {
+  const data = await projectTaskService.getProjectTaskHistory(
+    Number(req.params.id),
+    Number(req.params.taskId),
+    requireUserId(req),
+  );
+  res.status(200).json({ message: "Lấy lịch sử công việc thành công", data });
+}

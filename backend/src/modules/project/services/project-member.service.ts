@@ -2,6 +2,10 @@ import { Prisma } from "@prisma/client";
 import { getFileUrl } from "@/modules/file/file.service";
 import { AppError } from "@/shared/errors/app-error";
 import {
+  AUDIT_ACTIONS,
+  configEvent,
+} from "@/shared/audit";
+import {
   AddProjectMemberInput,
   CreateProjectRoleCatalogInput,
   MemberCandidateQuery,
@@ -130,7 +134,18 @@ export async function addProjectMember(
     throw new AppError(400, "Người dùng không hoạt động");
   }
 
-  await projectRepository.addProjectMember(projectId, input.userId, roleIds);
+  await projectRepository.addProjectMember(projectId, input.userId, roleIds, {
+    action: AUDIT_ACTIONS.PROJECT_MEMBER_ADDED,
+    actorId: userId,
+    entityType: "project",
+    entityId: projectId,
+    projectId,
+    data: {
+      userId: input.userId,
+      roleIds,
+      roleKeys: roles.map((role) => role.key),
+    },
+  });
   return mapMember(projectId, userId, input.userId);
 }
 
@@ -168,8 +183,18 @@ export async function updateProjectMemberRoles(
     projectId,
     memberUserId,
     roleIds,
-    member.joinedAt,
-  );
+    member.joinedAt, {
+    action: AUDIT_ACTIONS.PROJECT_MEMBER_ROLE_CHANGED,
+    actorId: userId,
+    entityType: "project",
+    entityId: projectId,
+    projectId,
+    data: {
+      userId: memberUserId,
+      roleIds,
+      roleKeys: roles.map((role) => role.key),
+    },
+  });
   return mapMember(projectId, userId, memberUserId);
 }
 
@@ -192,7 +217,14 @@ export async function removeProjectMember(
   const managerIds = await projectRepository.getProjectManagerUserIds(projectId);
   assertManagerRemains(managerIds, memberUserId, []);
 
-  await projectRepository.removeProjectMember(projectId, memberUserId);
+  await projectRepository.removeProjectMember(projectId, memberUserId, {
+    action: AUDIT_ACTIONS.PROJECT_MEMBER_REMOVED,
+    actorId: userId,
+    entityType: "project",
+    entityId: projectId,
+    projectId,
+    data: { userId: memberUserId },
+  });
 }
 
 /** Tìm người để chọn làm PM khi tạo dự án hoặc chỉ định lại PM (route đã chặn bằng project.create). */
@@ -267,7 +299,13 @@ export async function createProjectRole(
       name: input.name,
       description: input.description,
       sortOrder: input.sortOrder,
-    });
+    }, (created) => configEvent(AUDIT_ACTIONS.CONFIG_CREATED, {
+      actorId: userId,
+      projectId,
+      entityType: "project",
+      entityId: projectId,
+      data: { target: "project_role", roleId: created.id, key: input.key, name: input.name },
+    }));
     return projectMapper.mapProjectRoles([role])[0];
   } catch (error) {
     rethrowUnique(error, "Key hoặc tên vai trò đã tồn tại");
@@ -305,7 +343,13 @@ export async function updateProjectRole(
         ? { description: input.description }
         : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
-    });
+    }, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+      actorId: userId,
+      projectId,
+      entityType: "project",
+      entityId: projectId,
+      data: { target: "project_role", roleId, name: role.name, changes: input },
+    }));
     return projectMapper.mapProjectRoles([updated])[0];
   } catch (error) {
     rethrowUnique(error, "Tên vai trò đã tồn tại trong dự án");
@@ -351,7 +395,13 @@ export async function deleteProjectRole(
   }
 
   try {
-    await projectRepository.deleteProjectRole(roleId);
+    await projectRepository.deleteProjectRole(roleId, configEvent(AUDIT_ACTIONS.CONFIG_DELETED, {
+    actorId: userId,
+    projectId,
+    entityType: "project",
+    entityId: projectId,
+    data: { target: "project_role", roleId, key: role.key, name: role.name },
+  }));
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

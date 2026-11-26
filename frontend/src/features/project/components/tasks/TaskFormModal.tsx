@@ -88,6 +88,7 @@ type TaskFormModalProps = {
   roles: ProjectWorkflowRole[];
   members: ProjectMemberItem[];
   currentUserId?: number;
+  canManageAssignees?: boolean;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -205,6 +206,7 @@ export default function TaskFormModal({
   roles,
   members,
   currentUserId,
+  canManageAssignees = true,
   onClose,
   onSaved,
 }: TaskFormModalProps) {
@@ -226,6 +228,8 @@ export default function TaskFormModal({
   const busy = saving || uploadingFiles || descriptionUploading;
 
   const readOnly = mode === "detail" && !!detail && !detail.canEdit;
+  const assigneesLocked =
+    readOnly || (mode === "detail" && !canManageAssignees);
   const activeWorkflows = workflows.filter((workflow) => workflow.isActive);
   const selectedWorkflow = activeWorkflows.find(
     (workflow) => workflow.id === Number(draft.workflowId),
@@ -673,7 +677,7 @@ export default function TaskFormModal({
                         className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700"
                       >
                         {roleName(row.projectRoleId)}
-                        {!readOnly && (
+                        {!assigneesLocked && (
                           <button
                             type="button"
                             onClick={() =>
@@ -693,7 +697,7 @@ export default function TaskFormModal({
                     ))}
                   </div>
                 )}
-                {!readOnly && (
+                {!assigneesLocked && (
                   <Select
                     value=""
                     disabled={availableRoles.length === 0}
@@ -725,7 +729,7 @@ export default function TaskFormModal({
                       </span>
                       <Select
                         value={row.userId}
-                        disabled={readOnly || rolePeople.length === 0}
+                        disabled={assigneesLocked || rolePeople.length === 0}
                         onChange={(event) =>
                           patch({
                             assignees: draft.assignees.map((item) =>

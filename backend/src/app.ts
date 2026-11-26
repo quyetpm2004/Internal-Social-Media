@@ -22,6 +22,8 @@ import { errorMiddleware } from "@/shared/middlewares/error.middleware";
 import projectRoutes from "@/modules/project/project.routes";
 import workRoutes from "@/modules/work/work.routes";
 import kpiRoutes from "@/modules/kpi/kpi.routes";
+import { auditContextMiddleware } from "@/shared/audit";
+
 dotenv.config();
 
 const app = express();
@@ -35,6 +37,7 @@ app.use(
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(auditContextMiddleware);
 app.use(express.static("public"));
 
 app.get("/", (_req, res) => {

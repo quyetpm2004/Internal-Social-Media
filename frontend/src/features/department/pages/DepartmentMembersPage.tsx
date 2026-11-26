@@ -46,7 +46,8 @@ import type {
   MemberSortDirection,
   MemberSortKey,
 } from "@/features/department/types/department-member.type";
-import { loadTone } from "@/features/department/utils/department-metrics";
+import WorkloadBar from "@/features/workload/components/WorkloadBar";
+import DepartmentWorkloadSection from "@/features/workload/components/DepartmentWorkloadSection";
 import {
   formatDue,
   priorityTone,
@@ -65,23 +66,6 @@ function errorMessageOf(error: unknown, fallback: string) {
     return error.response?.data?.message ?? fallback;
   }
   return fallback;
-}
-
-function LoadBar({ percent }: { percent: number }) {
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
-        <div
-          className="h-full rounded-full"
-          style={{
-            width: `${Math.min(100, percent)}%`,
-            backgroundColor: loadTone(percent),
-          }}
-        />
-      </div>
-      <span className="w-9 text-xs text-slate-500">{percent}%</span>
-    </div>
-  );
 }
 
 export default function DepartmentMembersPage() {
@@ -510,7 +494,7 @@ export default function DepartmentMembersPage() {
                       {member.workload.overdue}
                     </TableCell>
                     <TableCell>
-                      <LoadBar percent={member.workload.loadPercent} />
+                      <WorkloadBar percent={member.workload.loadPercent} />
                     </TableCell>
                     <TableCell className="text-right">
                       {renderScore(member)}
@@ -587,7 +571,7 @@ export default function DepartmentMembersPage() {
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <LoadBar percent={member.workload.loadPercent} />
+                    <WorkloadBar percent={member.workload.loadPercent} />
                     {renderActions(member)}
                   </div>
                 </div>
@@ -741,6 +725,8 @@ export default function DepartmentMembersPage() {
           </DashboardCard>
         )}
       </div>
+
+      {!readOnly && <DepartmentWorkloadSection />}
 
       <MemberFormModal
         open={formOpen}

@@ -39,6 +39,10 @@ export type DepartmentHeat = {
   kpi: number;
 };
 
+export type DepartmentHeatRow = Omit<DepartmentHeat, "kpi"> & {
+  kpi: number | null;
+};
+
 export type KpiTrend = {
   values: number[];
   higherIsBetter: boolean;
@@ -153,11 +157,7 @@ function getSnapshotCount(period: PeriodKey, id: string) {
   return Number(getSnapshotValue(period, id).replace(/\D/g, "")) || 0;
 }
 
-export function getOrgRisk(period: PeriodKey): OrgRisk {
-  const counts: Record<RiskFactor["id"], number> = {
-    lateProjects: getSnapshotCount(period, "late-projects"),
-    overdueTasks: getSnapshotCount(period, "overdue-tasks"),
-  };
+export function calcOrgRisk(counts: Record<RiskFactor["id"], number>): OrgRisk {
   const factors = (Object.keys(counts) as RiskFactor["id"][])
     .map((id) => ({
       id,
@@ -173,4 +173,11 @@ export function getOrgRisk(period: PeriodKey): OrgRisk {
   if (score >= 65) level = "high";
   else if (score >= 35) level = "medium";
   return { score, level, factors };
+}
+
+export function getOrgRisk(period: PeriodKey): OrgRisk {
+  return calcOrgRisk({
+    lateProjects: getSnapshotCount(period, "late-projects"),
+    overdueTasks: getSnapshotCount(period, "overdue-tasks"),
+  });
 }

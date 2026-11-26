@@ -8,11 +8,26 @@ import {
 import { mapTemplateOptions } from "@/modules/project/project.mapper";
 import { CreateProjectSchema, UpdateProjectSchema } from "./project.schema";
 import { AppError } from "@/shared/errors/app-error";
+import { recordEvent, type AuditEventInput } from "@/shared/audit";
 import {
   buildProjectVisibilityWhere,
   loadActor,
   type ProjectMembershipFilter,
 } from "@/shared/permissions/project-access";
+
+type AuditSpec<T> = AuditEventInput | ((result: T) => AuditEventInput);
+
+/** Chạy thao tác và ghi audit trong cùng một transaction: cùng thành công hoặc cùng huỷ. */
+function withAudit<T>(
+  run: (tx: Prisma.TransactionClient) => Promise<T>,
+  audit: AuditSpec<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    const result = await run(tx);
+    await recordEvent(tx, typeof audit === "function" ? audit(result) : audit);
+    return result;
+  });
+}
 
 // Helper functions
 function getMappedId(
@@ -428,22 +443,27 @@ export function updateProject(
   id: number,
   data: UpdateProjectSchema,
   userId: number,
+  audit: AuditEventInput,
 ) {
-  return prisma.project.update({
-    where: { id },
-    data: {
-      name: data.name,
-      description: data.description,
-      visibility: data.visibility,
-      priority: data.priority,
-      status: data.status,
-      isUrgent: data.isUrgent,
-      startDate: new Date(`${data.startDate}T00:00:00.000Z`),
-      endDate: new Date(`${data.endDate}T00:00:00.000Z`),
-      updatedBy: { connect: { id: userId } },
-    },
-    select: { id: true },
-  });
+  return withAudit(
+    (tx) =>
+      tx.project.update({
+        where: { id },
+        data: {
+          name: data.name,
+          description: data.description,
+          visibility: data.visibility,
+          priority: data.priority,
+          status: data.status,
+          isUrgent: data.isUrgent,
+          startDate: new Date(`${data.startDate}T00:00:00.000Z`),
+          endDate: new Date(`${data.endDate}T00:00:00.000Z`),
+          updatedBy: { connect: { id: userId } },
+        },
+        select: { id: true },
+      }),
+    audit,
+  );
 }
 
 // Kiểm tra xem dự án này user có xem được kh
@@ -639,15 +659,20 @@ export async function addProjectMember(
   projectId: number,
   userId: number,
   roleIds: number[],
+  audit: AuditEventInput,
 ) {
-  return prisma.projectMember.createMany({
-    data: roleIds.map((projectRoleId) => ({
-      projectId,
-      userId,
-      projectRoleId,
-      joinedAt: new Date(),
-    })),
-  });
+  return withAudit(
+    (tx) =>
+      tx.projectMember.createMany({
+        data: roleIds.map((projectRoleId) => ({
+          projectId,
+          userId,
+          projectRoleId,
+          joinedAt: new Date(),
+        })),
+      }),
+    audit,
+  );
 }
 
 export async function updateProjectMemberRoles(
@@ -655,26 +680,33 @@ export async function updateProjectMemberRoles(
   userId: number,
   roleIds: number[],
   joinedAt: Date,
+  audit: AuditEventInput,
 ) {
-  return prisma.$transaction([
-    prisma.projectMember.deleteMany({
-      where: { projectId, userId },
-    }),
-    prisma.projectMember.createMany({
+  return withAudit(async (tx) => {
+    await tx.projectMember.deleteMany({ where: { projectId, userId } });
+    await tx.projectMember.createMany({
       data: roleIds.map((projectRoleId) => ({
         projectId,
         userId,
         projectRoleId,
         joinedAt,
       })),
-    }),
-  ]);
+    });
+  }, audit);
 }
 
-export async function removeProjectMember(projectId: number, userId: number) {
-  return prisma.projectMember.deleteMany({
-    where: { projectId, userId },
-  });
+export async function removeProjectMember(
+  projectId: number,
+  userId: number,
+  audit: AuditEventInput,
+) {
+  return withAudit(
+    (tx) =>
+      tx.projectMember.deleteMany({
+        where: { projectId, userId },
+      }),
+    audit,
+  );
 }
 
 /** Tìm người có thể làm PM (tài khoản hoạt động, không phải Admin). */
@@ -839,8 +871,9 @@ export function createProjectWorkflow(
     isActive: boolean;
     transitionMode: "FREE" | "STRICT";
   },
+  audit: (created: { id: number }) => AuditEventInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return withAudit(async (tx) => {
     if (data.isDefault) {
       // Nếu isDefault = true, update các workflow khác thành false
       await tx.workflow.updateMany({
@@ -860,7 +893,7 @@ export function createProjectWorkflow(
       },
       select: projectWorkflowSummarySelect,
     });
-  });
+  }, audit);
 }
 
 export function updateProjectWorkflow(
@@ -873,8 +906,9 @@ export function updateProjectWorkflow(
     isActive?: boolean;
     transitionMode?: "FREE" | "STRICT";
   },
+  audit: AuditEventInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return withAudit(async (tx) => {
     if (data.isDefault) {
       await tx.workflow.updateMany({
         where: { projectId, id: { not: workflowId } },
@@ -897,11 +931,14 @@ export function updateProjectWorkflow(
       },
       select: projectWorkflowSummarySelect,
     });
-  });
+  }, audit);
 }
 
-export function deleteProjectWorkflow(workflowId: number) {
-  return prisma.$transaction(async (tx) => {
+export function deleteProjectWorkflow(
+  workflowId: number,
+  audit: AuditEventInput,
+) {
+  return withAudit(async (tx) => {
     const transitions = await tx.projectWorkflowTransition.findMany({
       where: { workflowId },
       select: { id: true },
@@ -917,7 +954,7 @@ export function deleteProjectWorkflow(workflowId: number) {
     await tx.projectWorkflowTransition.deleteMany({ where: { workflowId } });
     await tx.workflowStatus.deleteMany({ where: { workflowId } });
     await tx.workflow.delete({ where: { id: workflowId } });
-  });
+  }, audit);
 }
 
 export function findProjectWorkflowStatus(
@@ -978,8 +1015,9 @@ export function createProjectWorkflowStatus(
     isInitial: boolean;
     isFinal: boolean;
   },
+  audit: (created: { id: number }) => AuditEventInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return withAudit(async (tx) => {
     if (data.isInitial) {
       await tx.workflowStatus.updateMany({
         where: { workflowId },
@@ -1001,7 +1039,7 @@ export function createProjectWorkflowStatus(
       },
       select: projectWorkflowStatusSelect,
     });
-  });
+  }, audit);
 }
 
 export function updateProjectWorkflowStatus(
@@ -1016,8 +1054,9 @@ export function updateProjectWorkflowStatus(
     isInitial?: boolean;
     isFinal?: boolean;
   },
+  audit: AuditEventInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return withAudit(async (tx) => {
     if (data.isInitial) {
       await tx.workflowStatus.updateMany({
         where: { workflowId, id: { not: statusId } },
@@ -1040,11 +1079,14 @@ export function updateProjectWorkflowStatus(
       },
       select: projectWorkflowStatusSelect,
     });
-  });
+  }, audit);
 }
 
-export function deleteProjectWorkflowStatus(statusId: number) {
-  return prisma.$transaction(async (tx) => {
+export function deleteProjectWorkflowStatus(
+  statusId: number,
+  audit: AuditEventInput,
+) {
+  return withAudit(async (tx) => {
     // Xóa các approval rule liên quan
     await tx.projectApprovalRule.deleteMany({
       where: {
@@ -1066,20 +1108,23 @@ export function deleteProjectWorkflowStatus(statusId: number) {
     });
 
     await tx.workflowStatus.delete({ where: { id: statusId } });
-  });
+  }, audit);
 }
 
-export function reorderProjectWorkflowStatuses(statusIds: number[]) {
+export function reorderProjectWorkflowStatuses(
+  statusIds: number[],
+  audit: AuditEventInput,
+) {
   // statusIds = [3, 1, 2] gửi lên từ fe đã sort rồi, 3 có sortOrder = 0, 2 có sortOrder = 2
   // sortOrder = index trong mảng
-  return prisma.$transaction(
-    statusIds.map((id, sortOrder) =>
-      prisma.workflowStatus.update({
+  return withAudit(async (tx) => {
+    for (const [sortOrder, id] of statusIds.entries()) {
+      await tx.workflowStatus.update({
         where: { id },
         data: { sortOrder },
-      }),
-    ),
-  );
+      });
+    }
+  }, audit);
 }
 
 export function findProjectWorkflowTransition(
@@ -1109,22 +1154,29 @@ export function findProjectWorkflowTransitionByPair(
   });
 }
 
-export function createProjectWorkflowTransition(data: {
-  workflowId: number;
-  fromStatusId: number;
-  toStatusId: number;
-  name: string;
-}) {
-  return prisma.projectWorkflowTransition.create({
-    data: {
-      workflowId: data.workflowId,
-      fromStatusId: data.fromStatusId,
-      toStatusId: data.toStatusId,
-      name: data.name,
-      isActive: true,
-    },
-    select: projectWorkflowTransitionSelect,
-  });
+export function createProjectWorkflowTransition(
+  data: {
+    workflowId: number;
+    fromStatusId: number;
+    toStatusId: number;
+    name: string;
+  },
+  audit: (created: { id: number }) => AuditEventInput,
+) {
+  return withAudit(
+    (tx) =>
+      tx.projectWorkflowTransition.create({
+        data: {
+          workflowId: data.workflowId,
+          fromStatusId: data.fromStatusId,
+          toStatusId: data.toStatusId,
+          name: data.name,
+          isActive: true,
+        },
+        select: projectWorkflowTransitionSelect,
+      }),
+    audit,
+  );
 }
 
 export function updateProjectWorkflowTransition(
@@ -1135,25 +1187,39 @@ export function updateProjectWorkflowTransition(
     name?: string;
     isActive?: boolean;
   },
+  audit: AuditEventInput,
 ) {
-  return prisma.projectWorkflowTransition.update({
-    where: { id: transitionId },
-    data: {
-      ...(data.fromStatusId !== undefined
-        ? { fromStatusId: data.fromStatusId }
-        : {}),
-      ...(data.toStatusId !== undefined ? { toStatusId: data.toStatusId } : {}),
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-    },
-    select: projectWorkflowTransitionSelect,
-  });
+  return withAudit(
+    (tx) =>
+      tx.projectWorkflowTransition.update({
+        where: { id: transitionId },
+        data: {
+          ...(data.fromStatusId !== undefined
+            ? { fromStatusId: data.fromStatusId }
+            : {}),
+          ...(data.toStatusId !== undefined
+            ? { toStatusId: data.toStatusId }
+            : {}),
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        },
+        select: projectWorkflowTransitionSelect,
+      }),
+    audit,
+  );
 }
 
-export function deleteProjectWorkflowTransition(transitionId: number) {
-  return prisma.projectWorkflowTransition.delete({
-    where: { id: transitionId },
-  });
+export function deleteProjectWorkflowTransition(
+  transitionId: number,
+  audit: AuditEventInput,
+) {
+  return withAudit(
+    (tx) =>
+      tx.projectWorkflowTransition.delete({
+        where: { id: transitionId },
+      }),
+    audit,
+  );
 }
 
 export function findProjectApprovalRule(transitionId: number, ruleId: number) {
@@ -1192,18 +1258,25 @@ export function findProjectRoleInProject(projectId: number, roleId: number) {
   });
 }
 
-export function createProjectApprovalRule(data: {
-  transitionId: number;
-  approverType: "PROJECT_ROLE" | "TASK_ROLE";
-  projectRoleId: number | null;
-  taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER" | null;
-  minApprovals: number;
-  onRejectStatusId: number;
-}) {
-  return prisma.projectApprovalRule.create({
-    data,
-    select: projectApprovalRuleSelect,
-  });
+export function createProjectApprovalRule(
+  data: {
+    transitionId: number;
+    approverType: "PROJECT_ROLE" | "TASK_ROLE";
+    projectRoleId: number | null;
+    taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER" | null;
+    minApprovals: number;
+    onRejectStatusId: number;
+  },
+  audit: (created: { id: number }) => AuditEventInput,
+) {
+  return withAudit(
+    (tx) =>
+      tx.projectApprovalRule.create({
+        data,
+        select: projectApprovalRuleSelect,
+      }),
+    audit,
+  );
 }
 
 export function updateProjectApprovalRule(
@@ -1215,16 +1288,27 @@ export function updateProjectApprovalRule(
     minApprovals: number;
     onRejectStatusId: number;
   },
+  audit: AuditEventInput,
 ) {
-  return prisma.projectApprovalRule.update({
-    where: { id: ruleId },
-    data,
-    select: projectApprovalRuleSelect,
-  });
+  return withAudit(
+    (tx) =>
+      tx.projectApprovalRule.update({
+        where: { id: ruleId },
+        data,
+        select: projectApprovalRuleSelect,
+      }),
+    audit,
+  );
 }
 
-export function deleteProjectApprovalRule(ruleId: number) {
-  return prisma.projectApprovalRule.delete({ where: { id: ruleId } });
+export function deleteProjectApprovalRule(
+  ruleId: number,
+  audit: AuditEventInput,
+) {
+  return withAudit(
+    (tx) => tx.projectApprovalRule.delete({ where: { id: ruleId } }),
+    audit,
+  );
 }
 
 export function findProjectRole(projectId: number, roleId: number) {
@@ -1248,17 +1332,24 @@ export function findProjectRoleByName(projectId: number, name: string) {
   });
 }
 
-export function createProjectRole(data: {
-  projectId: number;
-  key: string;
-  name: string;
-  description: string | null;
-  sortOrder: number;
-}) {
-  return prisma.projectRole.create({
-    data,
-    select: projectRoleSelect,
-  });
+export function createProjectRole(
+  data: {
+    projectId: number;
+    key: string;
+    name: string;
+    description: string | null;
+    sortOrder: number;
+  },
+  audit: (created: { id: number }) => AuditEventInput,
+) {
+  return withAudit(
+    (tx) =>
+      tx.projectRole.create({
+        data,
+        select: projectRoleSelect,
+      }),
+    audit,
+  );
 }
 
 export function updateProjectRole(
@@ -1268,16 +1359,24 @@ export function updateProjectRole(
     description?: string | null;
     sortOrder?: number;
   },
+  audit: AuditEventInput,
 ) {
-  return prisma.projectRole.update({
-    where: { id: roleId },
-    data,
-    select: projectRoleSelect,
-  });
+  return withAudit(
+    (tx) =>
+      tx.projectRole.update({
+        where: { id: roleId },
+        data,
+        select: projectRoleSelect,
+      }),
+    audit,
+  );
 }
 
-export function deleteProjectRole(roleId: number) {
-  return prisma.projectRole.delete({ where: { id: roleId } });
+export function deleteProjectRole(roleId: number, audit: AuditEventInput) {
+  return withAudit(
+    (tx) => tx.projectRole.delete({ where: { id: roleId } }),
+    audit,
+  );
 }
 
 export function countMembersUsingRole(roleId: number) {
@@ -1309,19 +1408,26 @@ export function findProjectTaskTypeByName(projectId: number, name: string) {
   });
 }
 
-export function createProjectTaskType(data: {
-  projectId: number;
-  workflowId: number | null;
-  key: string;
-  name: string;
-  description: string | null;
-  sortOrder: number;
-  isActive: boolean;
-}) {
-  return prisma.projectTaskType.create({
-    data,
-    select: projectTaskTypeSelect,
-  });
+export function createProjectTaskType(
+  data: {
+    projectId: number;
+    workflowId: number | null;
+    key: string;
+    name: string;
+    description: string | null;
+    sortOrder: number;
+    isActive: boolean;
+  },
+  audit: (created: { id: number }) => AuditEventInput,
+) {
+  return withAudit(
+    (tx) =>
+      tx.projectTaskType.create({
+        data,
+        select: projectTaskTypeSelect,
+      }),
+    audit,
+  );
 }
 
 export function updateProjectTaskType(
@@ -1333,16 +1439,27 @@ export function updateProjectTaskType(
     isActive?: boolean;
     workflowId?: number | null;
   },
+  audit: AuditEventInput,
 ) {
-  return prisma.projectTaskType.update({
-    where: { id: taskTypeId },
-    data,
-    select: projectTaskTypeSelect,
-  });
+  return withAudit(
+    (tx) =>
+      tx.projectTaskType.update({
+        where: { id: taskTypeId },
+        data,
+        select: projectTaskTypeSelect,
+      }),
+    audit,
+  );
 }
 
-export function deleteProjectTaskType(taskTypeId: number) {
-  return prisma.projectTaskType.delete({ where: { id: taskTypeId } });
+export function deleteProjectTaskType(
+  taskTypeId: number,
+  audit: AuditEventInput,
+) {
+  return withAudit(
+    (tx) => tx.projectTaskType.delete({ where: { id: taskTypeId } }),
+    audit,
+  );
 }
 
 export function findDepartmentExists(departmentId: number) {
@@ -1368,8 +1485,9 @@ export async function reassignProjectManager(
   projectId: number,
   newManagerId: number,
   fallbackRoleId: number,
+  audit: AuditEventInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return withAudit(async (tx) => {
     const managerRole = await tx.projectRole.findFirst({
       where: { projectId, key: "PROJECT_MANAGER" },
       select: { id: true },
@@ -1429,7 +1547,7 @@ export async function reassignProjectManager(
     if (managers < 1) {
       throw new AppError(500, "Dự án phải còn ít nhất một Quản trị");
     }
-  });
+  }, audit);
 }
 
 /** Vai trò thường dùng làm vai trò dự phòng cho PM cũ: vai trò đầu tiên không phải PM. */

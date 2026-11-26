@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Gauge, LifeBuoy, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  Gauge,
+  LifeBuoy,
+  Loader2,
+  RotateCcw,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import DashboardCard from "@/components/shared/dashboard/DashboardCard";
@@ -242,10 +249,14 @@ export default function DepartmentKpiPage() {
           tone="rose"
         />
         <StatCard
-          label={t("department.kpi.effort")}
-          value="—"
-          hint="—"
-          icon={<Gauge className="size-4" />}
+          label={t("department.kpi.reopenedTasks")}
+          value={String(summary.reopened ?? 0)}
+          hint={t("department.kpi.reopenedRate", {
+            percent: summary.assigned
+              ? Math.round(((summary.reopened ?? 0) / summary.assigned) * 100)
+              : 0,
+          })}
+          icon={<RotateCcw className="size-4" />}
           tone="violet"
         />
       </section>
@@ -281,9 +292,6 @@ export default function DepartmentKpiPage() {
               </TableHead>
               <TableHead className="text-right">
                 {t("department.kpi.columns.reopened")}
-              </TableHead>
-              <TableHead className="text-right">
-                {t("department.kpi.columns.effort")}
               </TableHead>
               <TableHead className="text-right">
                 {t("department.kpi.columns.score")}
@@ -325,8 +333,16 @@ export default function DepartmentKpiPage() {
                   >
                     {item.late}
                   </TableCell>
-                  <TableCell className="text-right text-slate-600">—</TableCell>
-                  <TableCell className="text-right text-slate-600">—</TableCell>
+                  <TableCell
+                    className={cn(
+                      "text-right",
+                      (item.reopened ?? 0) > 0
+                        ? "font-semibold text-violet-600"
+                        : "text-slate-600",
+                    )}
+                  >
+                    {item.reopened ?? 0}
+                  </TableCell>
                   <TableCell className="text-right">
                     {item.score === null ? (
                       <span className="text-slate-400">—</span>

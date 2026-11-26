@@ -4,6 +4,8 @@ import app from "@/app";
 import prisma from "@/shared/utils/prisma";
 import { connectRedis, disconnectRedis } from "@/shared/utils/redis";
 import { initSocket } from "@/socket";
+import { startAuditOutboxWorker, stopAuditOutboxWorker } from "@/shared/audit";
+import { closeClickhouse } from "@/shared/utils/clickhouse";
 
 const startServer = async () => {
   try {
@@ -11,6 +13,7 @@ const startServer = async () => {
     console.log("Database connected successfully");
 
     await connectRedis();
+    startAuditOutboxWorker();
 
     const httpServer = http.createServer(app);
 
@@ -27,6 +30,8 @@ const startServer = async () => {
 };
 
 const shutdown = async () => {
+  await stopAuditOutboxWorker();
+  await closeClickhouse();
   await disconnectRedis();
   await prisma.$disconnect();
   process.exit(0);

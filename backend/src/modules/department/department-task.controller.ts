@@ -108,3 +108,12 @@ export async function createTaskComment(req: Request, res: Response) {
   );
   res.status(201).json({ message: "Gửi bình luận thành công", data });
 }
+
+export async function getTaskHistory(req: Request, res: Response) {
+  const data = await taskService.getTaskHistory(
+    req.user!,
+    departmentIdOf(req),
+    taskIdOf(req),
+  );
+  res.status(200).json({ message: "Lấy lịch sử công việc thành công", data });
+}

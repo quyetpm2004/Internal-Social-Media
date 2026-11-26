@@ -12,6 +12,7 @@ import {
 import { getFileUrl } from "@/modules/file/file.service";
 import { sendResetPasswordEmail } from "./email.service";
 import * as authRepo from "@/modules/auth/auth.repository";
+import { AUDIT_ACTIONS, recordEventStandalone } from "@/shared/audit";
 
 dotenv.config();
 
@@ -29,6 +30,21 @@ function assertUserCanAuthenticate(user: { status: Status }) {
   if (user.status === Status.INACTIVE) {
     throw new AppError(403, "Tài khoản đã bị khóa");
   }
+}
+
+// Không ghi mật khẩu; chỉ ghi email đã thử và lý do để phát hiện dò mật khẩu.
+async function recordLoginFailed(
+  email: string,
+  reason: "unknown_email" | "wrong_password" | "account_pending" | "account_inactive",
+  user?: { id: number; fullName: string },
+) {
+  await recordEventStandalone({
+    action: AUDIT_ACTIONS.AUTH_LOGIN_FAILED,
+    actorId: user?.id ?? null,
+    actorName: user?.fullName ?? null,
+    entityType: "auth",
+    data: { email, reason },
+  });
 }
 
 export async function register(
@@ -61,6 +77,15 @@ export async function register(
     },
   });
 
+  await recordEventStandalone({
+    action: AUDIT_ACTIONS.AUTH_REGISTERED,
+    actorId: user.id,
+    actorName: fullName,
+    entityType: "user",
+    entityId: user.id,
+    data: { email },
+  });
+
   return {
     user,
     requiresApproval: true,
@@ -71,16 +96,27 @@ export async function login(email: string, password: string) {
   const user = await authRepo.findUserByEmail(email);
 
   if (!user) {
+    await recordLoginFailed(email, "unknown_email");
     throw new AppError(401, "Email hoặc mật khẩu không đúng");
   }
 
   const isMatch = await bcrypt.compare(password, user.password);
 
   if (!isMatch) {
+    await recordLoginFailed(email, "wrong_password", user);
     throw new AppError(401, "Email hoặc mật khẩu không đúng");
   }
 
-  assertUserCanAuthenticate(user);
+  try {
+    assertUserCanAuthenticate(user);
+  } catch (error) {
+    await recordLoginFailed(
+      email,
+      user.status === Status.PENDING ? "account_pending" : "account_inactive",
+      user,
+    );
+    throw error;
+  }
 
   const payload: JwtPayload = {
     id: user.id,
@@ -99,6 +135,15 @@ export async function login(email: string, password: string) {
     token: tokens.refreshToken,
     expiresAt,
     userId: user.id,
+  });
+
+  await recordEventStandalone({
+    action: AUDIT_ACTIONS.AUTH_LOGIN,
+    actorId: user.id,
+    actorName: user.fullName,
+    entityType: "user",
+    entityId: user.id,
+    data: { email: user.email },
   });
 
   return {
@@ -138,6 +183,14 @@ export async function refresh(refreshToken: string) {
 
   if (decoded.tokenVersion !== storedToken.user.tokenVersion) {
     await authRepo.deleteRefreshTokenById(storedToken.id);
+    await recordEventStandalone({
+      action: AUDIT_ACTIONS.AUTH_SESSION_REVOKED,
+      actorId: storedToken.user.id,
+      actorName: storedToken.user.fullName,
+      entityType: "user",
+      entityId: storedToken.user.id,
+      data: { reason: "token_version_mismatch" },
+    });
     throw new AppError(401, "Phiên đăng nhập đã bị thu hồi");
   }
 
@@ -179,7 +232,19 @@ export async function logout(refreshToken: string) {
     throw new AppError(400, "Refresh token không tồn tại");
   }
 
+  const storedToken = await authRepo.findRefreshTokenWithUser(refreshToken);
+
   await authRepo.deleteRefreshTokensByToken(refreshToken);
+
+  if (storedToken) {
+    await recordEventStandalone({
+      action: AUDIT_ACTIONS.AUTH_LOGOUT,
+      actorId: storedToken.user.id,
+      actorName: storedToken.user.fullName,
+      entityType: "user",
+      entityId: storedToken.user.id,
+    });
+  }
 
   return true;
 }
@@ -229,6 +294,13 @@ export async function changePassword(
 
   await authRepo.changePasswordAndRevokeTokens(userId, hashedPassword);
 
+  await recordEventStandalone({
+    action: AUDIT_ACTIONS.AUTH_PASSWORD_CHANGED,
+    actorId: userId,
+    entityType: "user",
+    entityId: userId,
+  });
+
   return true;
 }
 
@@ -252,6 +324,14 @@ export async function forgotPassword(email: string) {
   const resetLink = `${process.env.URL_FRONTEND}/reset-password/${rawToken}`;
 
   await sendResetPasswordEmail(email, resetLink);
+
+  await recordEventStandalone({
+    action: AUDIT_ACTIONS.AUTH_PASSWORD_RESET_REQUESTED,
+    actorId: user.id,
+    entityType: "user",
+    entityId: user.id,
+    data: { email },
+  });
 
   return {
     ok: true,
@@ -307,6 +387,13 @@ export async function resetPassword(token: string, newPassword: string) {
     resetTokenId: resetToken.id,
     hashedPassword,
     usedAt: now,
+  });
+
+  await recordEventStandalone({
+    action: AUDIT_ACTIONS.AUTH_PASSWORD_RESET,
+    actorId: resetToken.user.id,
+    entityType: "user",
+    entityId: resetToken.user.id,
   });
 
   return true;

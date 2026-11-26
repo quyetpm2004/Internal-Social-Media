@@ -34,8 +34,22 @@ import type {
   SaveProjectTaskInput,
   UpdateProjectTaskStatusInput,
 } from "@/modules/project/project.schema";
+import {
+  diffIds,
+  diffTaskFields,
+  loadStatusSnapshot,
+  loadTaskStatusSnapshot,
+  AUDIT_ACTIONS,
+  recordTaskAssigned,
+  recordTaskCreated,
+  recordTaskDeleted,
+  recordTaskStatusChanged,
+  recordTaskUpdated,
+  snapshotOf,
+} from "@/shared/audit";
 import { AppError } from "@/shared/errors/app-error";
 import prisma from "@/shared/utils/prisma";
+import { buildTaskHistory } from "@/modules/project/services/task-history.service";
 
 function taskTypeBelongsToWorkflow(
   taskTypeWorkflowId: number | null,
@@ -45,13 +59,7 @@ function taskTypeBelongsToWorkflow(
   return taskTypeWorkflowId == null && workflow.isDefault;
 }
 
-/**
- * Check xem assignees, reviewerIds có hợp lệ hay k
- * Chọn ít nhất một quyền phụ trách
- * Mỗi quyền phụ trách chỉ chọn một lần
- * Người giám sát bị trùng
- */
-function assertPeopleShape(input: SaveProjectTaskInput) {
+export function assertPeopleShape(input: SaveProjectTaskInput) {
   if (input.assignees.length < 1) {
     throw new AppError(400, "Chọn ít nhất một quyền phụ trách");
   }
@@ -99,6 +107,16 @@ async function assertMember(projectId: number, userId: number) {
   const member = await projectTaskRepository.isProjectMember(projectId, userId);
   if (!member) {
     throw new AppError(403, "Bạn không có quyền thực hiện thao tác này");
+  }
+}
+
+async function assertProjectManager(projectId: number, userId: number) {
+  const isManager = await projectRepository.canManageMembers(projectId, userId);
+  if (!isManager) {
+    throw new AppError(
+      403,
+      "Thành viên cần gửi đề xuất để quản lý dự án duyệt",
+    );
   }
 }
 
@@ -434,80 +452,143 @@ async function statusSummary(workflowId: number, where: Prisma.TaskWhereInput) {
   };
 }
 
+function assigneeKeys(
+  assignees: Array<{ userId: number; projectRoleId: number }>,
+) {
+  return assignees
+    .map((assignee) => `${assignee.projectRoleId}:${assignee.userId}`)
+    .sort()
+    .join(",");
+}
+
+async function assertAssigneesUnchangedUnlessManager(
+  projectId: number,
+  userId: number,
+  currentMembers: Array<{
+    userId: number;
+    taskRole: string;
+    projectRole: { id: number } | null;
+  }>,
+  input: SaveProjectTaskInput,
+) {
+  const currentAssignees = currentMembers
+    .filter(
+      (member) =>
+        member.taskRole === TemplateTaskRole.ASSIGNEE && member.projectRole,
+    )
+    .map((member) => ({
+      userId: member.userId,
+      projectRoleId: member.projectRole!.id,
+    }));
+  if (assigneeKeys(currentAssignees) === assigneeKeys(input.assignees)) {
+    return;
+  }
+  const isManager = await projectRepository.canManageMembers(projectId, userId);
+  if (!isManager) {
+    throw new AppError(403, "Chỉ quản lý dự án được đổi người phụ trách");
+  }
+}
+
+export async function createTaskWithin(
+  tx: Prisma.TransactionClient,
+  projectId: number,
+  creatorId: number,
+  input: CreateProjectTaskInput,
+) {
+  const { statusId, statusCategory } = await resolveTaskWrite(
+    tx,
+    projectId,
+    input,
+  );
+  const completedAt =
+    statusCategory === WorkflowStatusCategory.DONE ? new Date() : null;
+  const description = await storedDescription(
+    tx,
+    creatorId,
+    null,
+    input.description,
+  );
+  const codes = await projectTaskRepository.allocateTaskCodes(
+    tx,
+    projectId,
+    1,
+  );
+  const task = await projectTaskRepository.createProjectTask(tx, {
+    projectId,
+    code: codes[0],
+    title: input.title,
+    description: description.html,
+    workflowId: input.workflowId,
+    taskTypeId: input.taskTypeId,
+    statusId,
+    priority: input.priority as ProjectPriority,
+    startDate: toDate(input.startDate),
+    dueDate: toDate(input.dueDate),
+    estimatedMinutes: input.estimatedMinutes,
+    phaseId: input.phaseId ?? null,
+    createdById: creatorId,
+    completedAt,
+  });
+  await projectTaskRepository.claimTaskAttachments(
+    tx,
+    task.id,
+    creatorId,
+    "DESCRIPTION",
+    description.imageIds,
+  );
+  await projectTaskRepository.claimTaskAttachments(
+    tx,
+    task.id,
+    creatorId,
+    "FILE",
+    [...new Set(input.attachmentIds ?? [])],
+  );
+  await projectTaskRepository.createTaskMembers(
+    tx,
+    memberRows(task.id, input),
+  );
+  await createInitialDependencies(
+    tx,
+    projectId,
+    task.id,
+    input.dependencies,
+  );
+  // Lưu log
+  await recordTaskCreated(
+    tx,
+    {
+      actorId: creatorId,
+      taskId: task.id,
+      taskCode: codes[0],
+      projectId,
+      departmentId: null,
+    },
+    {
+      title: input.title,
+      status: await loadStatusSnapshot(tx, statusId),
+      workflowId: input.workflowId,
+      taskTypeId: input.taskTypeId,
+      priority: input.priority,
+    },
+  );
+
+  return task.id;
+}
+
 export async function createProjectTask(
   projectId: number,
   userId: number,
   input: CreateProjectTaskInput,
 ) {
   await assertCanView(projectId, userId);
-  await assertMember(projectId, userId);
+  await assertProjectManager(projectId, userId);
   assertDates(input.startDate, input.dueDate);
   assertPeopleShape(input);
 
   let taskId: number;
   try {
     taskId = await prisma.$transaction(
-      async (tx) => {
-        const { statusId, statusCategory } = await resolveTaskWrite(
-          tx,
-          projectId,
-          input,
-        );
-        const completedAt =
-          statusCategory === WorkflowStatusCategory.DONE ? new Date() : null;
-        const description = await storedDescription(
-          tx,
-          userId,
-          null,
-          input.description,
-        );
-        const codes = await projectTaskRepository.allocateTaskCodes(
-          tx,
-          projectId,
-          1,
-        );
-        const task = await projectTaskRepository.createProjectTask(tx, {
-          projectId,
-          code: codes[0],
-          title: input.title,
-          description: description.html,
-          workflowId: input.workflowId,
-          taskTypeId: input.taskTypeId,
-          statusId,
-          priority: input.priority as ProjectPriority,
-          startDate: toDate(input.startDate),
-          dueDate: toDate(input.dueDate),
-          estimatedMinutes: input.estimatedMinutes,
-          phaseId: input.phaseId ?? null,
-          createdById: userId,
-          completedAt,
-        });
-        await projectTaskRepository.claimTaskAttachments(
-          tx,
-          task.id,
-          userId,
-          "DESCRIPTION",
-          description.imageIds,
-        );
-        await projectTaskRepository.claimTaskAttachments(
-          tx,
-          task.id,
-          userId,
-          "FILE",
-          [...new Set(input.attachmentIds ?? [])],
-        );
-        await projectTaskRepository.createTaskMembers(
-          tx,
-          memberRows(task.id, input),
-        );
-        await createInitialDependencies(
-          tx,
-          projectId,
-          task.id,
-          input.dependencies,
-        );
-        return task.id;
-      },
+      (tx) => createTaskWithin(tx, projectId, userId, input),
       { timeout: 15000 },
     );
   } catch (error) {
@@ -546,6 +627,12 @@ export async function updateProjectTask(
 
   assertDates(input.startDate, input.dueDate);
   assertPeopleShape(input);
+  await assertAssigneesUnchangedUnlessManager(
+    projectId,
+    userId,
+    current.members,
+    input,
+  );
 
   try {
     await prisma.$transaction(
@@ -569,6 +656,12 @@ export async function updateProjectTask(
           taskId,
           input.description,
         );
+
+        const fromStatus = await loadTaskStatusSnapshot(tx, taskId);
+        const oldAssigneeIds = current.members
+          .filter((member) => member.taskRole === TemplateTaskRole.ASSIGNEE)
+          .map((member) => member.userId);
+
         await projectTaskRepository.updateProjectTask(tx, taskId, {
           title: input.title,
           description: description.html,
@@ -604,6 +697,60 @@ export async function updateProjectTask(
           taskId,
           memberRows(taskId, input),
         );
+
+        const base = {
+          actorId: userId,
+          taskId,
+          taskCode: current.code,
+          projectId,
+          departmentId: null,
+        };
+        const newAssigneeIds = input.assignees.map(
+          (assignee) => assignee.userId,
+        );
+
+        const toStatus = await loadStatusSnapshot(tx, statusId);
+        if (toStatus.id !== fromStatus.id) {
+          await recordTaskStatusChanged(tx, base, {
+            from: fromStatus,
+            to: toStatus,
+            workflowId: input.workflowId,
+            assigneeIds: newAssigneeIds,
+            reason: "task_update",
+          });
+        }
+
+        const changes = diffTaskFields(
+          {
+            title: current.title,
+            priority: current.priority,
+            startDate: current.startDate,
+            dueDate: current.dueDate,
+            estimatedMinutes: current.estimatedMinutes,
+            taskTypeId: current.taskTypeId,
+            workflowId: current.workflowId,
+            phaseId: current.phaseId,
+          },
+          {
+            title: input.title,
+            priority: input.priority,
+            startDate: toDate(input.startDate),
+            dueDate: toDate(input.dueDate),
+            estimatedMinutes: input.estimatedMinutes,
+            taskTypeId: input.taskTypeId,
+            workflowId: input.workflowId,
+            ...(input.phaseId !== undefined ? { phaseId: input.phaseId } : {}),
+          },
+        );
+        const descriptionChanged = description.html !== current.description;
+        if (Object.keys(changes).length > 0 || descriptionChanged) {
+          await recordTaskUpdated(tx, base, changes, descriptionChanged);
+        }
+
+        const { added, removed } = diffIds(oldAssigneeIds, newAssigneeIds);
+        if (added.length > 0 || removed.length > 0) {
+          await recordTaskAssigned(tx, base, added, removed);
+        }
       },
       { timeout: 15000 },
     );
@@ -819,16 +966,43 @@ export async function updateProjectTaskStatus(
   assertStatusMove(current.workflow, current.statusId, input.statusId);
   await assertTransitionApprover(projectId, userId, current, input.statusId);
 
-  await projectTaskRepository.updateProjectTaskStatus(
-    taskId,
-    input.statusId,
-    userId,
-    resolveCompletedAt(
-      status.category,
-      current.status.category,
-      current.completedAt,
-    ),
+  const nextCompletedAt = resolveCompletedAt(
+    status.category,
+    current.status.category,
+    current.completedAt,
   );
+  const assigneeIds = current.members
+    .filter((member) => member.taskRole === TemplateTaskRole.ASSIGNEE)
+    .map((member) => member.userId);
+
+  await prisma.$transaction(async (tx) => {
+    const fromStatus = await loadTaskStatusSnapshot(tx, taskId);
+    await projectTaskRepository.updateProjectTaskStatus(
+      tx,
+      taskId,
+      input.statusId,
+      userId,
+      nextCompletedAt,
+    );
+    if (fromStatus.id === input.statusId) return;
+    await recordTaskStatusChanged(
+      tx,
+      {
+        actorId: userId,
+        taskId,
+        taskCode: current.code,
+        projectId,
+        departmentId: null,
+      },
+      {
+        from: fromStatus,
+        to: await loadStatusSnapshot(tx, input.statusId),
+        workflowId: current.workflowId,
+        assigneeIds,
+        reason: "status_update",
+      },
+    );
+  });
   return loadDetail(projectId, taskId, userId);
 }
 
@@ -849,9 +1023,20 @@ export async function deleteProjectTask(
     throw new AppError(403, "Bạn không có quyền thực hiện thao tác này");
   }
 
-  await prisma.$transaction((tx) =>
-    projectTaskRepository.deleteProjectTask(tx, taskId),
-  );
+  await prisma.$transaction(async (tx) => {
+    await recordTaskDeleted(
+      tx,
+      {
+        actorId: userId,
+        taskId,
+        taskCode: current.code,
+        projectId,
+        departmentId: null,
+      },
+      { title: current.title, status: snapshotOf(current.status) },
+    );
+    await projectTaskRepository.deleteProjectTask(tx, taskId);
+  });
 
   return { id: taskId };
 }
@@ -922,6 +1107,18 @@ export async function createTaskComment(
       userId,
       input.content,
       [...new Set(input.attachmentIds)],
+      (created) => ({
+        action: AUDIT_ACTIONS.TASK_COMMENTED,
+        actorId: userId,
+        entityType: "task",
+        entityId: taskId,
+        projectId,
+        data: {
+          commentId: created.id,
+          length: input.content.length,
+          attachmentCount: new Set(input.attachmentIds).size,
+        },
+      }),
     );
   } catch (error) {
     attachmentFailure(error);
@@ -985,15 +1182,52 @@ export async function rejectProjectTask(
     throw new AppError(400, "Trạng thái từ chối không hợp lệ");
   }
 
-  await projectTaskRepository.updateProjectTaskStatus(
-    taskId,
-    rejectStatusId,
-    userId,
-    resolveCompletedAt(
-      status.category,
-      current.status.category,
-      current.completedAt,
-    ),
+  const nextCompletedAt = resolveCompletedAt(
+    status.category,
+    current.status.category,
+    current.completedAt,
   );
+  const assigneeIds = current.members
+    .filter((member) => member.taskRole === TemplateTaskRole.ASSIGNEE)
+    .map((member) => member.userId);
+
+  await prisma.$transaction(async (tx) => {
+    const fromStatus = await loadTaskStatusSnapshot(tx, taskId);
+    await projectTaskRepository.updateProjectTaskStatus(
+      tx,
+      taskId,
+      rejectStatusId,
+      userId,
+      nextCompletedAt,
+    );
+    if (fromStatus.id === rejectStatusId) return;
+    await recordTaskStatusChanged(
+      tx,
+      {
+        actorId: userId,
+        taskId,
+        taskCode: current.code,
+        projectId,
+        departmentId: null,
+      },
+      {
+        from: fromStatus,
+        to: await loadStatusSnapshot(tx, rejectStatusId),
+        workflowId: current.workflowId,
+        assigneeIds,
+        reason: "rejected",
+      },
+    );
+  });
   return loadDetail(projectId, taskId, userId);
+}
+
+export async function getProjectTaskHistory(
+  projectId: number,
+  taskId: number,
+  userId: number,
+) {
+  await assertCanView(projectId, userId);
+  await assertTaskInProject(projectId, taskId);
+  return buildTaskHistory(projectId, taskId);
 }

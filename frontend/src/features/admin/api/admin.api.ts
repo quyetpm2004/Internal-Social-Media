@@ -1,5 +1,7 @@
 import { axiosClient } from "@/lib/axios";
 import type {
+  AdminAuditLog,
+  AdminAuditSummary,
   AdminComment,
   AdminGroup,
   AdminGroupDetail,
@@ -13,6 +15,26 @@ import type {
 import type { ApiResponse } from "@/types/api.type";
 
 export const adminApi = {
+  getAuditLogs(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    action?: string;
+    entityType?: string;
+    from?: string;
+    to?: string;
+  }) {
+    return axiosClient.get<
+      ApiResponse<{ logs: AdminAuditLog[]; pagination: Pagination }>
+    >("/admin/audit-logs", { params });
+  },
+
+  getAuditLogSummary() {
+    return axiosClient.get<ApiResponse<AdminAuditSummary>>(
+      "/admin/audit-logs/summary",
+    );
+  },
+
   getDashboard() {
     return axiosClient.get<ApiResponse<DashboardData>>("/admin/dashboard");
   },

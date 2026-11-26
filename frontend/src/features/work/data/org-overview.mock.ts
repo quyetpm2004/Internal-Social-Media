@@ -29,7 +29,6 @@ export type ProjectRow = {
   start: string;
   end: string;
   progress: number;
-  issuesLeft: number;
   tasksDone: number;
   tasksTotal: number;
   tasksLate: number;
@@ -413,7 +412,6 @@ export const projectRows: ProjectRow[] = [
     start: "01/09/26",
     end: "30/09/26",
     progress: 62,
-    issuesLeft: 4,
     tasksDone: 18,
     tasksTotal: 29,
     tasksLate: 3,
@@ -426,7 +424,6 @@ export const projectRows: ProjectRow[] = [
     start: "15/09/26",
     end: "12/10/26",
     progress: 41,
-    issuesLeft: 6,
     tasksDone: 11,
     tasksTotal: 27,
     tasksLate: 2,
@@ -439,7 +436,6 @@ export const projectRows: ProjectRow[] = [
     start: "20/09/26",
     end: "18/10/26",
     progress: 78,
-    issuesLeft: 1,
     tasksDone: 21,
     tasksTotal: 24,
     tasksLate: 0,
@@ -452,7 +448,6 @@ export const projectRows: ProjectRow[] = [
     start: "01/10/26",
     end: "31/10/26",
     progress: 22,
-    issuesLeft: 2,
     tasksDone: 4,
     tasksTotal: 18,
     tasksLate: 1,
@@ -465,7 +460,6 @@ export const projectRows: ProjectRow[] = [
     start: "05/09/26",
     end: "02/10/26",
     progress: 91,
-    issuesLeft: 0,
     tasksDone: 32,
     tasksTotal: 34,
     tasksLate: 0,
@@ -478,7 +472,6 @@ export const projectRows: ProjectRow[] = [
     start: "01/10/26",
     end: "20/10/26",
     progress: 8,
-    issuesLeft: 0,
     tasksDone: 1,
     tasksTotal: 12,
     tasksLate: 0,
@@ -491,7 +484,6 @@ export const projectRows: ProjectRow[] = [
     start: "10/09/26",
     end: "10/10/26",
     progress: 55,
-    issuesLeft: 3,
     tasksDone: 9,
     tasksTotal: 16,
     tasksLate: 2,
@@ -504,7 +496,6 @@ export const projectRows: ProjectRow[] = [
     start: "01/07/26",
     end: "15/09/26",
     progress: 100,
-    issuesLeft: 0,
     tasksDone: 20,
     tasksTotal: 20,
     tasksLate: 0,
@@ -518,7 +509,6 @@ export const projectRows: ProjectRow[] = [
     start: "01/06/26",
     end: "30/06/26",
     progress: 100,
-    issuesLeft: 0,
     tasksDone: 8,
     tasksTotal: 8,
     tasksLate: 0,

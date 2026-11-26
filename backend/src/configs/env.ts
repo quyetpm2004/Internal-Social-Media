@@ -9,6 +9,16 @@ interface EnvConfig {
   accessTokenExpiresIn: string;
   refreshTokenExpiresIn: string;
   redisUrl?: string;
+  clickhouseUrl: string;
+  clickhouseUser: string;
+  clickhousePassword: string;
+  clickhouseDatabase: string;
+  auditWorkerEnabled: boolean;
+  auditBatchSize: number;
+  auditPollIntervalMs: number;
+  auditMaxAttempts: number;
+  auditRetentionDays: number;
+  auditClickhouseRetentionDays: number;
 }
 
 export const env: EnvConfig = {
@@ -18,4 +28,15 @@ export const env: EnvConfig = {
   accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
   refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
   redisUrl: process.env.REDIS_URL || undefined,
+  clickhouseUrl: process.env.CLICKHOUSE_URL || "http://localhost:8123",
+  clickhouseUser: process.env.CLICKHOUSE_USER || "app",
+  clickhousePassword: process.env.CLICKHOUSE_PASSWORD || "app",
+  clickhouseDatabase: process.env.CLICKHOUSE_DATABASE || "collabnet",
+  auditWorkerEnabled: process.env.AUDIT_WORKER_ENABLED !== "false",
+  auditBatchSize: Number(process.env.AUDIT_BATCH_SIZE) || 500,
+  auditPollIntervalMs: Number(process.env.AUDIT_POLL_INTERVAL_MS) || 2000,
+  auditMaxAttempts: Number(process.env.AUDIT_MAX_ATTEMPTS) || 5,
+  auditRetentionDays: Number(process.env.AUDIT_RETENTION_DAYS) || 7,
+  auditClickhouseRetentionDays:
+    Number(process.env.AUDIT_CLICKHOUSE_RETENTION_DAYS) || 90,
 };

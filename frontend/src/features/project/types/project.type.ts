@@ -109,6 +109,7 @@ export type ProjectTab =
   | "chat"
   | "phases"
   | "tasks"
+  | "proposals"
   | "milestones"
   | "members"
   | "workflow"

@@ -6,6 +6,7 @@ import {
   WorkflowStatusCategory,
 } from "@prisma/client";
 import prisma from "@/shared/utils/prisma";
+import { recordEvent, type AuditEventInput } from "@/shared/audit";
 
 const OPEN_CATEGORIES = [
   WorkflowStatusCategory.TODO,
@@ -73,7 +74,14 @@ export function findMemberInDepartment(departmentId: number, userId: number) {
 export function findUserByEmail(email: string) {
   return prisma.user.findUnique({
     where: { email },
-    select: { id: true, status: true, departmentId: true, role: true },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      status: true,
+      departmentId: true,
+      role: true,
+    },
   });
 }
 
@@ -95,30 +103,50 @@ export function assignUserToDepartment(
   userId: number,
   departmentId: number,
   positionId: number | null | undefined,
+  audit: AuditEventInput,
 ) {
-  return prisma.user.update({
-    where: { id: userId },
-    data: {
-      departmentId,
-      ...(positionId !== undefined ? { positionId } : {}),
-    },
-    select: memberSelect,
+  return prisma.$transaction(async (tx) => {
+    const member = await tx.user.update({
+      where: { id: userId },
+      data: {
+        departmentId,
+        ...(positionId !== undefined ? { positionId } : {}),
+      },
+      select: memberSelect,
+    });
+    await recordEvent(tx, audit);
+    return member;
   });
 }
 
-export function updateMemberPosition(userId: number, positionId: number | null) {
-  return prisma.user.update({
-    where: { id: userId },
-    data: { positionId },
-    select: memberSelect,
+export function updateMemberPosition(
+  userId: number,
+  positionId: number | null,
+  audit: AuditEventInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    const member = await tx.user.update({
+      where: { id: userId },
+      data: { positionId },
+      select: memberSelect,
+    });
+    await recordEvent(tx, audit);
+    return member;
   });
 }
 
-export function removeUserFromDepartment(userId: number) {
-  return prisma.user.update({
-    where: { id: userId },
-    data: { departmentId: null },
-    select: { id: true },
+export function removeUserFromDepartment(
+  userId: number,
+  audit: AuditEventInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    const member = await tx.user.update({
+      where: { id: userId },
+      data: { departmentId: null },
+      select: { id: true },
+    });
+    await recordEvent(tx, audit);
+    return member;
   });
 }
 

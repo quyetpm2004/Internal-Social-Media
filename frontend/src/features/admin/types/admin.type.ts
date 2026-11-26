@@ -124,3 +124,24 @@ export type AdminComment = {
   };
   _count: { replies: number; reactions: number };
 };
+
+export type AdminAuditLog = {
+  id: string;
+  occurredAt: string;
+  action: string;
+  actor: { id: number; fullName: string; email: string } | null;
+  entityType: string;
+  entityId: number | null;
+  projectId: number | null;
+  departmentId: number | null;
+  ip: string | null;
+  data: Record<string, unknown>;
+};
+
+export type AdminAuditSummary = {
+  total: number;
+  failedLogins: number;
+  permissionChanges: number;
+  activeUsers: number;
+  suspicious: { ip: string; count: number }[];
+};

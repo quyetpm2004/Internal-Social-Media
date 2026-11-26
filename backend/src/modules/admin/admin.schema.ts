@@ -30,6 +30,18 @@ export const adminGroupListQuerySchema = paginationQuerySchema.extend({
 
 export const adminGroupMembersQuerySchema = paginationQuerySchema;
 
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ");
+
+export const adminAuditLogListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+  search: z.string().trim().max(100).optional().default(""),
+  action: z.string().max(64).optional(),
+  entityType: z.string().max(64).optional(),
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+});
+
 export const userIdParamsSchema = z.object({
   userId: z.coerce.number().int().positive("userId không hợp lệ"),
 });
@@ -64,6 +76,7 @@ export const updateCommentStatusSchema = z.object({
   status: z.enum(["ACTIVE", "HIDDEN", "DELETED"]),
 });
 
+export type AdminAuditLogListQuery = z.infer<typeof adminAuditLogListQuerySchema>;
 export type AdminUserListQuery = z.infer<typeof adminUserListQuerySchema>;
 export type AdminPostListQuery = z.infer<typeof adminPostListQuerySchema>;
 export type AdminCommentListQuery = z.infer<typeof adminCommentListQuerySchema>;

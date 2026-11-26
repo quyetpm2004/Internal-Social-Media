@@ -1,4 +1,5 @@
 import prisma from "@/shared/utils/prisma";
+import { recordEvent, type AuditEventInput } from "@/shared/audit";
 import { Prisma, ProjectPriority, TemplateTaskRole } from "@prisma/client";
 
 export type TaskListFilter = {
@@ -275,12 +276,13 @@ export function findStatusInWorkflow(workflowId: number, statusId: number) {
 }
 
 export function updateProjectTaskStatus(
+  tx: Prisma.TransactionClient,
   taskId: number,
   statusId: number,
   updatedById: number,
   completedAt: Date | null,
 ) {
-  return prisma.task.update({
+  return tx.task.update({
     where: { id: taskId },
     data: { statusId, updatedById, completedAt },
     select: { id: true },
@@ -630,17 +632,16 @@ export async function claimTaskAttachments(
       id: { in: ids },
       source,
       status: "READY",
-      OR: [
-        { taskId: null, uploadedById: userId },
-        { taskId },
-      ],
+      OR: [{ taskId: null, uploadedById: userId }, { taskId }],
     },
     data: { taskId },
   });
 
   if (updated.count !== ids.length) {
     throw new Error(
-      source === "DESCRIPTION" ? "INVALID_DESCRIPTION_IMAGE" : "INVALID_TASK_FILE",
+      source === "DESCRIPTION"
+        ? "INVALID_DESCRIPTION_IMAGE"
+        : "INVALID_TASK_FILE",
     );
   }
 }
@@ -650,12 +651,14 @@ export async function createTaskComment(
   userId: number,
   content: string,
   attachmentIds: number[],
+  audit: (comment: { id: number }) => AuditEventInput,
 ) {
   return prisma.$transaction(async (tx) => {
     const comment = await tx.taskComment.create({
       data: { taskId, userId, content },
       select: { id: true },
     });
+    await recordEvent(tx, audit(comment));
 
     if (attachmentIds.length > 0) {
       const updated = await tx.taskCommentAttachment.updateMany({

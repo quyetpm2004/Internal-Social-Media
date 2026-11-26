@@ -8,13 +8,18 @@ import {
 type PeriodSwitchProps = {
   period: PeriodKey;
   onChange: (period: PeriodKey) => void;
+  range?: { from: string; to: string };
 };
 
 const periods: PeriodKey[] = ["week", "month", "quarter"];
 
-export default function PeriodSwitch({ period, onChange }: PeriodSwitchProps) {
+export default function PeriodSwitch({
+  period,
+  onChange,
+  range: customRange,
+}: PeriodSwitchProps) {
   const { t } = useTranslation();
-  const range = periodRanges[period];
+  const range = customRange ?? periodRanges[period];
 
   return (
     <div className="flex flex-wrap items-center gap-3">

@@ -7,6 +7,7 @@ import type {
   CreateDepartmentInput,
   UpdateDepartmentInput,
 } from "@/modules/department/department.schema";
+import { AUDIT_ACTIONS } from "@/shared/audit";
 import * as departmentRepo from "@/modules/department/department.repository";
 
 export async function getAllDepartments() {
@@ -81,6 +82,7 @@ export async function listAppointees(query: AppointeeListQuery) {
 }
 
 export async function appointManager(
+  actorId: number,
   departmentId: number,
   input: AppointManagerInput,
 ) {
@@ -102,16 +104,38 @@ export async function appointManager(
     throw new AppError(400, "Chỉ có thể bổ nhiệm nhân viên làm trưởng phòng");
   }
 
-  await departmentRepo.appointManager(department.id, user.id);
+  await departmentRepo.appointManager(department.id, user.id, {
+    action: AUDIT_ACTIONS.DEPARTMENT_MANAGER_APPOINTED,
+    actorId,
+    entityType: "department",
+    entityId: department.id,
+    departmentId: department.id,
+    data: {
+      departmentName: department.name,
+      userId: user.id,
+      targetName: user.fullName,
+      targetEmail: user.email,
+    },
+  });
   return requireDepartment(department.id);
 }
 
-export async function dismissManager(departmentId: number) {
+export async function dismissManager(actorId: number, departmentId: number) {
   const department = await requireDepartment(departmentId);
   if (!department.manager) {
     throw new AppError(409, "Phòng ban chưa có trưởng phòng");
   }
 
-  await departmentRepo.dismissManager(department.id, department.manager.id);
+  await departmentRepo.dismissManager(department.id, department.manager.id, {
+    action: AUDIT_ACTIONS.DEPARTMENT_MANAGER_DISMISSED,
+    actorId,
+    entityType: "department",
+    entityId: department.id,
+    departmentId: department.id,
+    data: {
+      departmentName: department.name,
+      userId: department.manager.id,
+    },
+  });
   return requireDepartment(department.id);
 }

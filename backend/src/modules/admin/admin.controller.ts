@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 import * as adminService from "@/modules/admin/admin.service";
+import * as adminAuditService from "@/modules/admin/admin-audit.service";
 import type {
+  AdminAuditLogListQuery,
   AdminCommentListQuery,
   AdminGroupListQuery,
   AdminGroupMembersQuery,
@@ -11,6 +13,17 @@ import type {
   UpdateUserRoleInput,
   UpdateUserStatusInput,
 } from "@/modules/admin/admin.schema";
+
+export async function listAuditLogs(req: Request, res: Response) {
+  const query = req.validated as AdminAuditLogListQuery;
+  const result = await adminAuditService.listAuditLogs(query);
+  res.status(200).json({ message: "Lấy nhật ký hệ thống thành công", data: result });
+}
+
+export async function getAuditLogSummary(_req: Request, res: Response) {
+  const result = await adminAuditService.getAuditLogSummary();
+  res.status(200).json({ message: "Lấy thống kê nhật ký thành công", data: result });
+}
 
 export async function getDashboard(req: Request, res: Response) {
   const stats = await adminService.getDashboardStats();
@@ -51,7 +64,7 @@ export async function getPostDetail(req: Request, res: Response) {
 
 export async function deletePost(req: Request, res: Response) {
   const { postId } = req.validated as { postId: number };
-  await adminService.deletePost(postId);
+  await adminService.deletePost(req.user!.id, postId);
   res.status(200).json({ message: "Xóa bài viết thành công", data: true });
 }
 
@@ -77,7 +90,11 @@ export async function listComments(req: Request, res: Response) {
 export async function updateCommentStatus(req: Request, res: Response) {
   const commentId = Number(req.params.commentId);
   const data = req.validated as UpdateCommentStatusInput;
-  const result = await adminService.updateCommentStatus(commentId, data);
+  const result = await adminService.updateCommentStatus(
+    req.user!.id,
+    commentId,
+    data,
+  );
   res.status(200).json({ message: "Cập nhật bình luận thành công", data: result });
 }
 
@@ -105,6 +122,6 @@ export async function listGroupMembers(req: Request, res: Response) {
 
 export async function deleteGroup(req: Request, res: Response) {
   const { groupId } = req.validated as { groupId: number };
-  await adminService.deleteGroup(groupId);
+  await adminService.deleteGroup(req.user!.id, groupId);
   res.status(200).json({ message: "Xóa nhóm thành công", data: true });
 }

@@ -3,6 +3,7 @@ import {
   WorkflowStatusCategory,
 } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
+import { AUDIT_ACTIONS, configEvent } from "@/shared/audit";
 import * as projectRepository from "@/modules/project/project.repository";
 import * as projectTaskRepository from "@/modules/project/project-task.repository";
 import {
@@ -199,7 +200,13 @@ export async function createWorkflow(
     isDefault: input.isDefault,
     isActive: input.isActive,
     transitionMode: input.transitionMode,
-  });
+  }, (created) => configEvent(AUDIT_ACTIONS.CONFIG_CREATED, {
+    actorId: userId,
+    projectId,
+    entityType: "project",
+    entityId: projectId,
+    data: { target: "workflow", workflowId: created.id, name: input.name },
+  }));
 
   return mapProjectWorkflowSummary(workflow);
 }
@@ -227,8 +234,13 @@ export async function updateWorkflow(
   const workflow = await projectRepository.updateProjectWorkflow(
     projectId,
     workflowId,
-    input,
-  );
+    input, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+    actorId: userId,
+    projectId,
+    entityType: "project",
+    entityId: projectId,
+    data: { target: "workflow", workflowId, changes: input },
+  }));
   return mapProjectWorkflowSummary(workflow);
 }
 
@@ -268,7 +280,13 @@ export async function deleteWorkflow(
   }
 
   try {
-    await projectRepository.deleteProjectWorkflow(workflowId);
+    await projectRepository.deleteProjectWorkflow(workflowId, configEvent(AUDIT_ACTIONS.CONFIG_DELETED, {
+    actorId: userId,
+    projectId,
+    entityType: "project",
+    entityId: projectId,
+    data: { target: "workflow", workflowId, name: workflow.name },
+  }));
   } catch (error) {
     rethrowIfTaskInUse(error);
   }
@@ -304,8 +322,13 @@ export async function createStatus(
   try {
     const status = await projectRepository.createProjectWorkflowStatus(
       workflowId,
-      input,
-    );
+      input, (created) => configEvent(AUDIT_ACTIONS.CONFIG_CREATED, {
+      actorId: userId,
+      projectId,
+      entityType: "workflow_status",
+      entityId: created.id,
+      data: { workflowId, name: input.name, category: input.category },
+    }));
     return mapProjectWorkflowStatus(status);
   } catch (error) {
     rethrowUnique(error, "Key hoặc tên trạng thái đã tồn tại trong quy trình");
@@ -350,8 +373,13 @@ export async function updateStatus(
     const status = await projectRepository.updateProjectWorkflowStatus(
       workflowId,
       statusId,
-      input,
-    );
+      input, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+      actorId: userId,
+      projectId,
+      entityType: "workflow_status",
+      entityId: statusId,
+      data: { workflowId, name: current.name, changes: input },
+    }));
     return mapProjectWorkflowStatus(status);
   } catch (error) {
     rethrowUnique(error, "Tên trạng thái đã tồn tại trong quy trình");
@@ -381,7 +409,13 @@ export async function deleteStatus(
   }
 
   try {
-    await projectRepository.deleteProjectWorkflowStatus(statusId);
+    await projectRepository.deleteProjectWorkflowStatus(statusId, configEvent(AUDIT_ACTIONS.CONFIG_DELETED, {
+    actorId: userId,
+    projectId,
+    entityType: "workflow_status",
+    entityId: statusId,
+    data: { workflowId, name: status.name },
+  }));
   } catch (error) {
     rethrowIfTaskInUse(error);
   }
@@ -404,7 +438,13 @@ export async function reorderStatuses(
     throw new AppError(400, "Danh sách trạng thái không khớp quy trình");
   }
 
-  await projectRepository.reorderProjectWorkflowStatuses(statusIds);
+  await projectRepository.reorderProjectWorkflowStatuses(statusIds, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+    actorId: userId,
+    projectId,
+    entityType: "project",
+    entityId: projectId,
+    data: { target: "workflow_status_order", workflowId, statusIds },
+  }));
   return true;
 }
 
@@ -447,7 +487,13 @@ export async function createTransition(
       fromStatusId: input.fromStatusId,
       toStatusId: input.toStatusId,
       name: input.name,
-    });
+    }, (created) => configEvent(AUDIT_ACTIONS.CONFIG_CREATED, {
+      actorId: userId,
+      projectId,
+      entityType: "workflow_transition",
+      entityId: created.id,
+      data: { workflowId, fromStatusId: input.fromStatusId, toStatusId: input.toStatusId },
+    }));
     return mapProjectWorkflowTransition(transition);
   } catch (error) {
     rethrowUnique(error, "Đã có đường đi giữa hai trạng thái này");
@@ -496,8 +542,13 @@ export async function updateTransition(
           : {}),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      },
-    );
+      }, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+      actorId: userId,
+      projectId,
+      entityType: "workflow_transition",
+      entityId: transitionId,
+      data: { workflowId, changes: input },
+    }));
     return mapProjectWorkflowTransition(transition);
   } catch (error) {
     rethrowUnique(error, "Đã có đường đi giữa hai trạng thái này");
@@ -521,7 +572,13 @@ export async function deleteTransition(
     throw new AppError(404, "Không tìm thấy đường đi");
   }
 
-  await projectRepository.deleteProjectWorkflowTransition(transitionId);
+  await projectRepository.deleteProjectWorkflowTransition(transitionId, configEvent(AUDIT_ACTIONS.CONFIG_DELETED, {
+    actorId: userId,
+    projectId,
+    entityType: "workflow_transition",
+    entityId: transitionId,
+    data: { workflowId, fromStatusId: transition.fromStatusId, toStatusId: transition.toStatusId },
+  }));
   return true;
 }
 
@@ -603,7 +660,13 @@ export async function createApprovalRule(
   const rule = await projectRepository.createProjectApprovalRule({
     transitionId,
     ...fields,
-  });
+  }, (created) => configEvent(AUDIT_ACTIONS.CONFIG_CREATED, {
+    actorId: userId,
+    projectId,
+    entityType: "workflow_transition",
+    entityId: transitionId,
+    data: { target: "approval_rule", ruleId: created.id, workflowId, ...fields },
+  }));
   return mapProjectApprovalRule(rule);
 }
 
@@ -661,7 +724,13 @@ export async function updateApprovalRule(
     throw new AppError(409, "Đường đi này đã có quy tắc cho người duyệt này");
   }
 
-  const rule = await projectRepository.updateProjectApprovalRule(ruleId, fields);
+  const rule = await projectRepository.updateProjectApprovalRule(ruleId, fields, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+    actorId: userId,
+    projectId,
+    entityType: "workflow_transition",
+    entityId: transitionId,
+    data: { target: "approval_rule", ruleId, workflowId, ...fields },
+  }));
   return mapProjectApprovalRule(rule);
 }
 
@@ -691,7 +760,13 @@ export async function deleteApprovalRule(
     throw new AppError(404, "Không tìm thấy quy tắc duyệt");
   }
 
-  await projectRepository.deleteProjectApprovalRule(ruleId);
+  await projectRepository.deleteProjectApprovalRule(ruleId, configEvent(AUDIT_ACTIONS.CONFIG_DELETED, {
+    actorId: userId,
+    projectId,
+    entityType: "workflow_transition",
+    entityId: transitionId,
+    data: { target: "approval_rule", ruleId, workflowId },
+  }));
   return true;
 }
 
@@ -723,7 +798,7 @@ export async function createTaskType(
   }
 
   try {
-    return await projectRepository.createProjectTaskType({
+    const created = await projectRepository.createProjectTaskType({
       projectId,
       workflowId: input.workflowId,
       key: input.key,
@@ -731,7 +806,14 @@ export async function createTaskType(
       description: input.description,
       sortOrder: input.sortOrder,
       isActive: input.isActive,
-    });
+    }, (created) => configEvent(AUDIT_ACTIONS.CONFIG_CREATED, {
+      actorId: userId,
+      projectId,
+      entityType: "task_type",
+      entityId: created.id,
+      data: { key: input.key, name: input.name, workflowId: input.workflowId ?? null },
+    }));
+    return created;
   } catch (error) {
     rethrowUnique(error, "Key hoặc tên loại công việc đã tồn tại");
   }
@@ -768,7 +850,7 @@ export async function updateTaskType(
   }
 
   try {
-    return await projectRepository.updateProjectTaskType(taskTypeId, {
+    const updated = await projectRepository.updateProjectTaskType(taskTypeId, {
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined
         ? { description: input.description }
@@ -778,7 +860,14 @@ export async function updateTaskType(
       ...(input.workflowId !== undefined
         ? { workflowId: input.workflowId }
         : {}),
-    });
+    }, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
+      actorId: userId,
+      projectId,
+      entityType: "task_type",
+      entityId: taskTypeId,
+      data: { name: taskType.name, changes: input },
+    }));
+    return updated;
   } catch (error) {
     rethrowUnique(error, "Tên loại công việc đã tồn tại trong dự án");
   }
@@ -807,7 +896,13 @@ export async function deleteTaskType(
   }
 
   try {
-    await projectRepository.deleteProjectTaskType(taskTypeId);
+    await projectRepository.deleteProjectTaskType(taskTypeId, configEvent(AUDIT_ACTIONS.CONFIG_DELETED, {
+    actorId: userId,
+    projectId,
+    entityType: "task_type",
+    entityId: taskTypeId,
+    data: { key: taskType.key, name: taskType.name },
+  }));
   } catch (error) {
     rethrowIfTaskInUse(error);
   }

@@ -2,6 +2,7 @@ import { Role, Status } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
 import { getPositionIdByKey } from "@/modules/position/position.repository";
 import prisma from "@/shared/utils/prisma";
+import { recordEvent, type AuditEventInput } from "@/shared/audit";
 
 const departmentSelect = {
   id: true,
@@ -65,6 +66,7 @@ export const findUserForAppointment = (userId: number) =>
     select: {
       id: true,
       fullName: true,
+      email: true,
       role: true,
       status: true,
       departmentId: true,
@@ -113,7 +115,11 @@ export const findAppointees = (
  * gán managerId + nâng role MANAGER + chức danh MANAGER + chuyển sang phòng này,
  * rồi thu hồi phiên của người đó để role mới có hiệu lực ngay.
  */
-export const appointManager = (departmentId: number, userId: number) =>
+export const appointManager = (
+  departmentId: number,
+  userId: number,
+  audit: AuditEventInput,
+) =>
   prisma.$transaction(async (tx) => {
     // Chặn race: chỉ gán được khi phòng vẫn chưa có trưởng phòng.
     const claimed = await tx.department.updateMany({
@@ -134,13 +140,18 @@ export const appointManager = (departmentId: number, userId: number) =>
       },
     });
     await tx.refreshToken.deleteMany({ where: { userId } });
+    await recordEvent(tx, audit);
   });
 
 /**
  * Miễn nhiệm Trưởng phòng:
  * gỡ managerId + hạ role EMPLOYEE + chức danh nhân viên, người đó vẫn ở lại phòng.
  */
-export const dismissManager = (departmentId: number, managerId: number) =>
+export const dismissManager = (
+  departmentId: number,
+  managerId: number,
+  audit: AuditEventInput,
+) =>
   prisma.$transaction(async (tx) => {
     const released = await tx.department.updateMany({
       where: { id: departmentId, managerId },
@@ -159,4 +170,5 @@ export const dismissManager = (departmentId: number, managerId: number) =>
       },
     });
     await tx.refreshToken.deleteMany({ where: { userId: managerId } });
+    await recordEvent(tx, audit);
   });

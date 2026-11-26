@@ -2,6 +2,9 @@ import { authMiddleware } from "@/shared/middlewares/auth.middleware";
 import { requirePermission } from "@/shared/middlewares/role.middleware";
 import { Router } from "express";
 import * as projectController from "@/modules/project/project.controller";
+import * as taskProposalController from "@/modules/project/task-proposal.controller";
+import * as workloadController from "@/modules/workload/workload.controller";
+import { workloadWeekQuerySchema } from "@/modules/workload/workload.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
 import {
   validateBody,
@@ -56,6 +59,13 @@ import {
   updateProjectWorkflowTransitionSchema,
   workflowIdParamsSchema,
 } from "@/modules/project/project.schema";
+import {
+  approveTaskProposalSchema,
+  rejectTaskProposalSchema,
+  saveTaskProposalSchema,
+  taskProposalListQuerySchema,
+  taskProposalParamsSchema,
+} from "@/modules/project/task-proposal.schema";
 
 const router = Router();
 
@@ -90,6 +100,13 @@ router.get(
   "/:id",
   validateParams(projectIdParamsSchema),
   asyncHandler(projectController.getProject),
+);
+
+router.get(
+  "/:id/workload",
+  validateParams(projectIdParamsSchema),
+  validateQuery(workloadWeekQuerySchema),
+  asyncHandler(workloadController.getProjectWorkload),
 );
 
 router.get(
@@ -448,6 +465,59 @@ router.delete(
   "/:id/tasks/:taskId",
   validateParams(projectTaskParamsSchema),
   asyncHandler(projectController.deleteProjectTask),
+);
+
+router.get(
+  "/:id/task-proposals",
+  validateParams(projectIdParamsSchema),
+  validateQuery(taskProposalListQuerySchema),
+  asyncHandler(taskProposalController.listTaskProposals),
+);
+
+router.post(
+  "/:id/task-proposals",
+  validateParams(projectIdParamsSchema),
+  validateBody(saveTaskProposalSchema),
+  asyncHandler(taskProposalController.createTaskProposal),
+);
+
+router.get(
+  "/:id/task-proposals/:proposalId",
+  validateParams(taskProposalParamsSchema),
+  asyncHandler(taskProposalController.getTaskProposal),
+);
+
+router.patch(
+  "/:id/task-proposals/:proposalId",
+  validateParams(taskProposalParamsSchema),
+  validateBody(saveTaskProposalSchema),
+  asyncHandler(taskProposalController.updateTaskProposal),
+);
+
+router.post(
+  "/:id/task-proposals/:proposalId/approve",
+  validateParams(taskProposalParamsSchema),
+  validateBody(approveTaskProposalSchema),
+  asyncHandler(taskProposalController.approveTaskProposal),
+);
+
+router.post(
+  "/:id/task-proposals/:proposalId/reject",
+  validateParams(taskProposalParamsSchema),
+  validateBody(rejectTaskProposalSchema),
+  asyncHandler(taskProposalController.rejectTaskProposal),
+);
+
+router.delete(
+  "/:id/task-proposals/:proposalId",
+  validateParams(taskProposalParamsSchema),
+  asyncHandler(taskProposalController.withdrawTaskProposal),
+);
+
+router.get(
+  "/:id/tasks/:taskId/history",
+  validateParams(projectTaskParamsSchema),
+  asyncHandler(projectController.getProjectTaskHistory),
 );
 
 export default router;

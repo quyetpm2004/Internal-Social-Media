@@ -22,6 +22,8 @@ import {
   updateDepartmentTaskStatusSchema,
 } from "@/modules/department/department-task.schema";
 import { createProjectTaskCommentSchema } from "@/modules/project/project.schema";
+import * as workloadController from "@/modules/workload/workload.controller";
+import { workloadWeekQuerySchema } from "@/modules/workload/workload.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
 import { authMiddleware } from "@/shared/middlewares/auth.middleware";
 import { requirePermission } from "@/shared/middlewares/role.middleware";
@@ -89,6 +91,13 @@ router.delete(
 );
 
 router.get("/me/projects", asyncHandler(departmentController.listProjects));
+
+router.get(
+  "/me/workload",
+  requirePermission("workload.view"),
+  validateQuery(workloadWeekQuerySchema),
+  asyncHandler(workloadController.getDepartmentWorkload),
+);
 
 router.get("/me/task-config", asyncHandler(taskController.getTaskConfig));
 
@@ -308,6 +317,20 @@ router.get(
   requirePermission("department.tasks.view"),
   validateParams(departmentScopedTaskParamsSchema),
   asyncHandler(taskController.getTask),
+);
+
+router.get(
+  "/me/tasks/:taskId/history",
+  validateParams(departmentTaskParamsSchema),
+  asyncHandler(taskController.getTaskHistory),
+);
+
+router.get(
+  "/:departmentId/tasks/:taskId/history",
+  authMiddleware,
+  requirePermission("department.tasks.view"),
+  validateParams(departmentScopedTaskParamsSchema),
+  asyncHandler(taskController.getTaskHistory),
 );
 
 router.get(

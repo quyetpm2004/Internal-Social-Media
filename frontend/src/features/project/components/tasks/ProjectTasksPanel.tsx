@@ -83,6 +83,7 @@ export default function ProjectTasksPanel({
   const [roles, setRoles] = useState<ProjectWorkflowRole[]>([]);
   const [members, setMembers] = useState<ProjectMemberItem[]>([]);
   const [canCreate, setCanCreate] = useState(false);
+  const [canManage, setCanManage] = useState(false);
   const [contextLoading, setContextLoading] = useState(true);
 
   const [viewingId, setViewingId] = useState<number | null>(null);
@@ -119,6 +120,7 @@ export default function ProjectTasksPanel({
         setRoles(workflowResponse.data.projectRoles);
         setMembers(memberResponse.data.members);
         setCanCreate(memberResponse.data.myRoles.length > 0);
+        setCanManage(memberResponse.data.canManage);
       } catch (error) {
         if (!cancelled) toastApiError(error);
       } finally {
@@ -231,9 +233,13 @@ export default function ProjectTasksPanel({
       toast.error(t("pages.projects.tasks.notMember"));
       return;
     }
+    if (!canManage) {
+      toast.error(t("taskProposal.managerOnly"));
+      return;
+    }
     setViewingId(null);
     setEditor("create");
-  }, [createSignal, contextLoading, canCreate, t]);
+  }, [createSignal, contextLoading, canCreate, canManage, t]);
 
   const people = useMemo(() => {
     const seen = new Set<number>();
@@ -424,6 +430,7 @@ export default function ProjectTasksPanel({
         roles={roles}
         members={people}
         currentUserId={currentUserId}
+        canManageAssignees={canManage}
         onClose={() => setEditor(null)}
         onSaved={() => {
           setReloadKey((value) => value + 1);

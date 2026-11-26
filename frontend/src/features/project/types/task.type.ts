@@ -175,3 +175,18 @@ export type TaskDetail = {
   canEdit: boolean;
   canChangeStatus: boolean;
 };
+
+export type TaskHistoryStatus = {
+  name: string;
+  category: "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
+};
+
+export type TaskHistoryItem = {
+  id: string;
+  action: string;
+  occurredAt: string;
+  actor: { id: number; fullName: string; avatarUrl: string | null } | null;
+  from: TaskHistoryStatus | null;
+  to: TaskHistoryStatus | null;
+  data: Record<string, unknown>;
+};

@@ -89,6 +89,7 @@ export async function listAppointees(req: Request, res: Response) {
 
 export async function appointManager(req: Request, res: Response) {
   const department = await departmentService.appointManager(
+    req.user!.id,
     positiveParam(req, "departmentId"),
     req.validated as AppointManagerInput,
   );
@@ -101,6 +102,7 @@ export async function appointManager(req: Request, res: Response) {
 
 export async function dismissManager(req: Request, res: Response) {
   const department = await departmentService.dismissManager(
+    req.user!.id,
     positiveParam(req, "departmentId"),
   );
 
