@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import {
@@ -15,21 +16,44 @@ type ProjectHealthChartProps = {
 
 const levels: HealthLevel[] = ["danger", "warn", "ok"];
 
+const TOOLTIP_HALF_WIDTH = 104;
+const TOOLTIP_MIN_SPACE = 80;
+
+type HoverState = {
+  id: string;
+  x: number;
+  top: number;
+  bottom: number;
+};
+
 export default function ProjectHealthChart({
   projects,
   className,
 }: ProjectHealthChartProps) {
   const { t } = useTranslation();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const width = 440;
-  const height = 270;
+  const [hover, setHover] = useState<HoverState | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 400, height: 250 });
+  const { width, height } = size;
   const padding = { left: 36, right: 14, top: 10, bottom: 34 };
   const innerWidth = width - padding.left - padding.right;
   const innerHeight = height - padding.top - padding.bottom;
   const xAt = (value: number) => padding.left + (value / 100) * innerWidth;
   const yAt = (value: number) =>
     padding.top + innerHeight - (value / 100) * innerHeight;
-  const hovered = projects.find((item) => item.id === hoveredId);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width: nextWidth, height: nextHeight } = entry.contentRect;
+      if (nextWidth > 0 && nextHeight > 0) {
+        setSize({ width: nextWidth, height: nextHeight });
+      }
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+  const hovered = projects.find((item) => item.id === hover?.id);
   const dangerPolygon = [
     [DANGER_GAP, 0],
     [100, 100 - DANGER_GAP],
@@ -40,10 +64,10 @@ export default function ProjectHealthChart({
 
   return (
     <div className={cn("flex h-full min-h-0 flex-col", className)}>
-      <div className="relative min-h-0 flex-1">
+      <div ref={frameRef} className="relative min-h-0 flex-1">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-full w-full"
+          className="absolute inset-0 size-full"
           role="img"
         >
           <defs>
@@ -78,7 +102,7 @@ export default function ProjectHealthChart({
                 x={padding.left - 6}
                 y={yAt(tick) + 3.5}
                 textAnchor="end"
-                className="fill-slate-400 text-[10px]"
+                className="fill-slate-400 text-[11px]"
               >
                 {tick}
               </text>
@@ -86,7 +110,7 @@ export default function ProjectHealthChart({
                 x={xAt(tick)}
                 y={height - 18}
                 textAnchor="middle"
-                className="fill-slate-400 text-[10px]"
+                className="fill-slate-400 text-[11px]"
               >
                 {tick}
               </text>
@@ -102,7 +126,7 @@ export default function ProjectHealthChart({
             x={xAt(100) - 6}
             y={yAt(0) - 8}
             textAnchor="end"
-            className="fill-rose-500 text-[10px] font-semibold uppercase"
+            className="fill-rose-500 text-[11px] font-semibold uppercase"
           >
             {t("pages.orgDashboard.health.dangerZone")}
           </text>
@@ -118,7 +142,7 @@ export default function ProjectHealthChart({
             x={padding.left + innerWidth / 2}
             y={height - 3}
             textAnchor="middle"
-            className="fill-slate-500 text-[10px]"
+            className="fill-slate-500 text-[11px]"
           >
             {t("pages.orgDashboard.health.axisTime")}
           </text>
@@ -127,7 +151,7 @@ export default function ProjectHealthChart({
             y={padding.top + innerHeight / 2}
             textAnchor="middle"
             transform={`rotate(-90 10 ${padding.top + innerHeight / 2})`}
-            className="fill-slate-500 text-[10px]"
+            className="fill-slate-500 text-[11px]"
           >
             {t("pages.orgDashboard.health.axisProgress")}
           </text>
@@ -137,8 +161,16 @@ export default function ProjectHealthChart({
             return (
               <g
                 key={project.id}
-                onMouseEnter={() => setHoveredId(project.id)}
-                onMouseLeave={() => setHoveredId(null)}
+                onMouseEnter={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setHover({
+                    id: project.id,
+                    x: rect.left + rect.width / 2,
+                    top: rect.top,
+                    bottom: rect.bottom,
+                  });
+                }}
+                onMouseLeave={() => setHover(null)}
               >
                 {project.level === "danger" && (
                   <circle
@@ -163,23 +195,32 @@ export default function ProjectHealthChart({
             );
           })}
         </svg>
-        {hovered && (
-          <div
-            className="pointer-events-none absolute z-10 w-max max-w-52 -translate-x-1/2 -translate-y-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
-            style={{
-              left: `${(xAt(hovered.elapsed) / width) * 100}%`,
-              top: `${(yAt(hovered.progress) / height) * 100}%`,
-            }}
-          >
-            <p className="font-semibold text-slate-800">{hovered.name}</p>
-            <p className="mt-0.5 text-slate-500">
-              {t("pages.orgDashboard.health.tooltip", {
-                progress: hovered.progress,
-                elapsed: hovered.elapsed,
-              })}
-            </p>
-          </div>
-        )}
+        {hovered &&
+          hover &&
+          createPortal(
+            <div
+              className={cn(
+                "pointer-events-none fixed z-[1000] w-max max-w-52 -translate-x-1/2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg",
+                hover.top < TOOLTIP_MIN_SPACE ? "mt-2" : "-mt-2 -translate-y-full",
+              )}
+              style={{
+                left: Math.min(
+                  Math.max(hover.x, TOOLTIP_HALF_WIDTH + 8),
+                  window.innerWidth - TOOLTIP_HALF_WIDTH - 8,
+                ),
+                top: hover.top < TOOLTIP_MIN_SPACE ? hover.bottom : hover.top,
+              }}
+            >
+              <p className="font-semibold text-slate-800">{hovered.name}</p>
+              <p className="mt-0.5 text-slate-500">
+                {t("pages.orgDashboard.health.tooltip", {
+                  progress: hovered.progress,
+                  elapsed: hovered.elapsed,
+                })}
+              </p>
+            </div>,
+            document.body,
+          )}
       </div>
       <div className="mt-1 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
         {levels.map((level) => (

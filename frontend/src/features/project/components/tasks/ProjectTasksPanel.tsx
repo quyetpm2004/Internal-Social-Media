@@ -41,7 +41,6 @@ type Filters = {
   statusIds: number[];
   assigneeId: number | null;
   reporterId: number | null;
-  reviewerId: number | null;
   date: string;
 };
 
@@ -51,7 +50,6 @@ const EMPTY_FILTERS: Filters = {
   statusIds: [],
   assigneeId: null,
   reporterId: null,
-  reviewerId: null,
   date: "",
 };
 
@@ -147,7 +145,6 @@ export default function ProjectTasksPanel({
           statusIds: filters.statusIds,
           assigneeId: filters.assigneeId ?? undefined,
           reporterId: filters.reporterId ?? undefined,
-          reviewerId: filters.reviewerId ?? undefined,
           date: filters.date || undefined,
         });
         if (cancelled) return;
@@ -257,7 +254,6 @@ export default function ProjectTasksPanel({
     filters.statusIds.length > 0 ||
     filters.assigneeId != null ||
     filters.reporterId != null ||
-    filters.reviewerId != null ||
     Boolean(filters.date);
 
   const updateFilters = (partial: Partial<Filters>) => {
@@ -331,15 +327,12 @@ export default function ProjectTasksPanel({
         statusIds={filters.statusIds}
         assigneeId={filters.assigneeId}
         reporterId={filters.reporterId}
-        reviewerId={filters.reviewerId}
         onAssigneeChange={(assigneeId) => updateFilters({ assigneeId })}
         onReporterChange={(reporterId) => updateFilters({ reporterId })}
-        onReviewerChange={(reviewerId) => updateFilters({ reviewerId })}
         onClearPeople={() =>
           updateFilters({
             assigneeId: null,
             reporterId: null,
-            reviewerId: null,
           })
         }
         date={filters.date}

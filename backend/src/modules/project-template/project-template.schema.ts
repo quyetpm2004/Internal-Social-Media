@@ -32,7 +32,7 @@ const workflowTransitionModeSchema = z.enum(["FREE", "STRICT"]);
 
 const approverTypeSchema = z.enum(["PROJECT_ROLE", "TASK_ROLE"]);
 
-const taskRoleSchema = z.enum(["ASSIGNEE", "REVIEWER", "REPORTER"]);
+const taskRoleSchema = z.enum(["ASSIGNEE", "REPORTER"]);
 
 export const templateIdParamsSchema = z.object({
   id: z.coerce.number().int().positive("ID template không hợp lệ"),

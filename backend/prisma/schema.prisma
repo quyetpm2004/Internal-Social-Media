@@ -784,7 +784,6 @@ enum ApprovalApproverType {
 
 enum TemplateTaskRole {
   ASSIGNEE // Người thực hiện tác vụ
-  REVIEWER // Người phê duyệt tác vụ
   REPORTER // Người khởi tạo tác vụ
 }
 

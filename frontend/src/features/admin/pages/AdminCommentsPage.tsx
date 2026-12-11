@@ -10,7 +10,10 @@ import {
   searchButtonClass,
 } from "@/components/shared/SearchFilter";
 import { adminApi } from "@/features/admin/api/admin.api";
-import type { AdminComment, Pagination } from "@/features/admin/types/admin.type";
+import type {
+  AdminComment,
+  Pagination,
+} from "@/features/admin/types/admin.type";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -50,7 +53,9 @@ export default function AdminCommentsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<number | null>(null);
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
 
   const fetchComments = async (targetPage = page) => {
     setLoading(true);
@@ -136,7 +141,9 @@ export default function AdminCommentsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold">{t("pages.admin.commentsTitle")}</h1>
+        <h1 className="text-2xl font-semibold">
+          {t("pages.admin.commentsTitle")}
+        </h1>
         <p className="mt-1 text-sm text-gray-500">
           {t("pages.admin.commentsDescription")}
         </p>
@@ -182,7 +189,9 @@ export default function AdminCommentsPage() {
                 <TableHead>{t("common.author")}</TableHead>
                 <TableHead>{t("pages.admin.relatedPost")}</TableHead>
                 <TableHead>{t("common.status")}</TableHead>
-                <TableHead className="text-right">{t("common.actions")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.actions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -199,10 +208,12 @@ export default function AdminCommentsPage() {
                   <TableCell>
                     <div>
                       <p>{comment.user.fullName}</p>
-                      <p className="text-xs text-gray-500">{comment.user.email}</p>
+                      <p className="text-xs text-gray-500">
+                        {comment.user.email}
+                      </p>
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-[180px]">
+                  <TableCell className="max-w-45">
                     <Link
                       to={`/admin/posts/${comment.post.id}`}
                       className="block truncate text-blue-600 hover:underline"
@@ -211,7 +222,8 @@ export default function AdminCommentsPage() {
                       {stripHtml(comment.post.content) || `#${comment.post.id}`}
                     </Link>
                     <p className="truncate text-xs text-gray-500">
-                      {comment.post.group?.groupName ?? t("pages.admin.newsFeed")}
+                      {comment.post.group?.groupName ??
+                        t("pages.admin.newsFeed")}
                     </p>
                   </TableCell>
                   <TableCell>{getStatusBadge(comment.status)}</TableCell>

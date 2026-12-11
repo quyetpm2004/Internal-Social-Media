@@ -267,11 +267,11 @@
       "title": "Tổng quan {{name}}",
       "subtitle": "Tình hình công việc, khối lượng và KPI của phòng ban.",
       "running": "Đang thực hiện",
-      "runningHint": "{{count}} thành viên trong phòng ban",
+      "runningHint": "Gồm việc tồn từ kỳ trước · {{count}} thành viên",
       "done": "Đã hoàn thành",
       "doneHint": "{{percent}}% việc được giao trong kỳ",
       "overdue": "Quá hạn",
-      "overdueHint": "Việc đã quá hạn, chưa hoàn thành",
+      "overdueHint": "Gồm việc tồn từ kỳ trước, chưa hoàn thành",
       "onTime": "Đúng hạn",
       "onTimeHint": "Tỷ lệ hoàn thành đúng hạn",
       "workload": "Phân bố khối lượng công việc",
@@ -283,7 +283,7 @@
       "openCount": "{{count}} việc",
       "viewAll": "Xem tất cả",
       "progress": "Tình hình hoàn thành",
-      "assigned": "Được giao",
+      "assigned": "Được giao trong kỳ",
       "doneShort": "Hoàn thành",
       "lateShort": "Trễ hạn",
       "reopened": "Bị mở lại",
@@ -1354,7 +1354,6 @@
         "anyPerson": "Tất cả",
         "assignee": "Người phụ trách",
         "reporter": "Người giao việc",
-        "reviewer": "Người giám sát",
         "date": "Ngày",
         "filter": "Lọc",
         "filterTitle": "Bộ lọc",
@@ -1423,8 +1422,6 @@
           "priority": "Mức ưu tiên",
           "reporter": "Người giao việc",
           "pickReporter": "Chọn người giao việc",
-          "reviewer": "Người giám sát",
-          "addReviewer": "Thêm người giám sát",
           "sprint": "Sprint",
           "noSprint": "Không thuộc sprint",
           "noSprintYet": "Chưa có sprint nào",
@@ -1745,7 +1742,6 @@
         "roleFallback": "Vai trò #{{id}}",
         "taskRoles": {
           "ASSIGNEE": "Người thực hiện",
-          "REVIEWER": "Người xem xét",
           "REPORTER": "Người báo cáo"
         },
         "taskTypes": "Loại công việc",
@@ -1862,6 +1858,9 @@
       "colTotal": "Tổng",
       "activity": "Hoạt động gần đây",
       "searchActivity": "Tìm hoạt động...",
+      "activityDate": "Lọc theo ngày",
+      "clearDate": "Xóa ngày đã chọn",
+      "activityRetention": "Dữ liệu hoạt động chỉ được lưu trong {{days}} ngày gần nhất.",
       "projectTag": "Dự án",
       "noMatch": "Không có dữ liệu phù hợp"
     },
@@ -1892,6 +1891,10 @@
         "late": "Trễ",
         "idle": "Rảnh",
         "kpi": "Điểm KPI"
+      },
+      "memberCard": {
+        "position": "Nhân viên",
+        "message": "Nhắn tin"
       },
       "risk": {
         "title": "Điểm rủi ro tổ chức",
@@ -1943,6 +1946,7 @@
         "done": "Hoàn thành",
         "onTime": "Đúng hạn",
         "late": "Trễ hạn",
+        "overdue": "Quá hạn",
         "reopened": "Bị mở lại"
       },
       "vsTarget": "Tiến độ so với mục tiêu",
@@ -2045,7 +2049,6 @@
       },
       "role": {
         "ASSIGNEE": "Người thực hiện",
-        "REVIEWER": "Người duyệt",
         "REPORTER": "Người giao"
       },
       "bucket": {
@@ -2226,7 +2229,6 @@
     "addAssignee": "Thêm người phụ trách",
     "role": "Quyền phụ trách",
     "person": "Người thực hiện",
-    "reviewers": "Người giám sát",
     "workflow": "Quy trình",
     "assigneeRequired": "Chọn ít nhất một người phụ trách",
     "workflowRequired": "Chọn quy trình",

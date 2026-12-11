@@ -8,7 +8,12 @@ export type OrgDepartment = {
   id: number;
   name: string;
   description: string | null;
-  manager: { id: number; fullName: string; email: string } | null;
+  manager: {
+    id: number;
+    fullName: string;
+    email: string;
+    avatarUrl: string | null;
+  } | null;
   _count: { users: number };
 };
 
@@ -30,6 +35,7 @@ export type OrgMember = {
   name: string;
   email: string;
   position: { id: number; name: string } | null;
+  avatarUrl: string | null;
   isLeader: boolean;
 };
 

@@ -3,7 +3,7 @@ import type { Pagination } from "@/features/admin/types/admin.type";
 export type TemplateStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
 export type StatusCategory = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 export type ApproverType = "PROJECT_ROLE" | "TASK_ROLE";
-export type TaskRole = "ASSIGNEE" | "REVIEWER" | "REPORTER";
+export type TaskRole = "ASSIGNEE" | "REPORTER";
 
 export type TemplateListItem = {
   id: number;

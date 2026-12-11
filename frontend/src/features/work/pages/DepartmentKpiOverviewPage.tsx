@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import StatCard, { type StatTone } from "@/components/shared/dashboard/StatCard";
+import StatCard, {
+  type StatTone,
+} from "@/components/shared/dashboard/StatCard";
 import { cn } from "@/lib/utils";
 import {
   organizationKpiApi,
@@ -76,7 +78,9 @@ export default function DepartmentKpiOverviewPage() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900">
               {t("director.kpi.title")}
             </h1>
-            <p className="mt-0.5 text-sm text-slate-500">{t("director.kpi.subtitle")}</p>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {t("director.kpi.subtitle")}
+            </p>
           </div>
         </div>
         <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
@@ -151,24 +155,33 @@ export default function DepartmentKpiOverviewPage() {
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="px-4 py-3 font-medium">{t("director.kpi.columns.department")}</th>
+              <th className="px-4 py-3 font-medium">
+                {t("director.kpi.columns.department")}
+              </th>
               <th className="hidden px-4 py-3 font-medium md:table-cell">
                 {t("director.kpi.columns.manager")}
               </th>
-              <th className="px-4 py-3 font-medium">{t("director.kpi.columns.score")}</th>
+              <th className="px-4 py-3 font-medium">
+                {t("director.kpi.columns.score")}
+              </th>
               <th className="hidden px-4 py-3 font-medium sm:table-cell">
                 {t("director.kpi.columns.completion")}
               </th>
               <th className="hidden px-4 py-3 font-medium sm:table-cell">
                 {t("director.kpi.columns.onTime")}
               </th>
-              <th className="px-4 py-3 font-medium">{t("director.kpi.columns.change")}</th>
+              <th className="px-4 py-3 font-medium">
+                {t("director.kpi.columns.change")}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td
+                  colSpan={6}
+                  className="px-4 py-8 text-center text-slate-400"
+                >
                   {t("common.loading")}
                 </td>
               </tr>
@@ -188,7 +201,9 @@ export default function DepartmentKpiOverviewPage() {
                       {row.name}
                     </Link>
                     <span className="ml-2 text-xs font-normal text-slate-400">
-                      {t("director.kpi.memberCount", { count: row.memberCount })}
+                      {t("director.kpi.memberCount", {
+                        count: row.memberCount,
+                      })}
                     </span>
                   </td>
                   <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
@@ -209,7 +224,9 @@ export default function DepartmentKpiOverviewPage() {
                     )}
                   </td>
                   <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
-                    {row.completionRate === null ? "—" : `${row.completionRate}%`}
+                    {row.completionRate === null
+                      ? "—"
+                      : `${row.completionRate}%`}
                   </td>
                   <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
                     {row.onTimeRate === null ? "—" : `${row.onTimeRate}%`}
@@ -244,7 +261,10 @@ export default function DepartmentKpiOverviewPage() {
             })}
             {data && data.departments.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td
+                  colSpan={6}
+                  className="px-4 py-8 text-center text-slate-400"
+                >
                   {t("director.kpi.empty")}
                 </td>
               </tr>

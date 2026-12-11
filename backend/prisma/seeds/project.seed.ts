@@ -35,7 +35,6 @@ type ChildWork = {
   dueOffset: number | null;
   estimate: number;
   assignees: string[];
-  reviewer?: string;
 };
 
 type WorkItem = ChildWork & {
@@ -174,7 +173,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: IT,
         assignees: [MAI],
-        reviewer: QUYNH,
         children: [
           {
             title: "Phỏng vấn phòng Nhân sự",
@@ -227,7 +225,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: IT,
         assignees: [THAO],
-        reviewer: QUYNH,
         children: [
           {
             title: "Sơ đồ các bước duyệt đơn",
@@ -268,7 +265,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: IT,
         assignees: [THAO, MAI],
-        reviewer: QUYNH,
       },
       {
         title: "Xây dựng đăng nhập bằng tài khoản công ty",
@@ -283,7 +279,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: IT,
         assignees: [DUY, HUNG],
-        reviewer: QUYNH,
         children: [
           {
             title: "Kiểm tra mật khẩu và phiên đăng nhập",
@@ -296,7 +291,6 @@ const projects: ProjectPlan[] = [
             dueOffset: 0,
             estimate: 240,
             assignees: [DUY],
-            reviewer: QUYNH,
           },
           {
             title: "Phân quyền theo phòng ban",
@@ -309,7 +303,6 @@ const projects: ProjectPlan[] = [
             dueOffset: 3,
             estimate: 180,
             assignees: [MAI],
-            reviewer: HUNG,
           },
         ],
       },
@@ -326,7 +319,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: IT,
         assignees: [THAO],
-        reviewer: QUYNH,
         children: [
           {
             title: "Form chọn ngày và người duyệt",
@@ -367,7 +359,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: IT,
         assignees: [THAO],
-        reviewer: MAI,
         children: [
           {
             title: "Đăng tin và ghim thông báo",
@@ -424,7 +415,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: QUYNH,
         assignees: [MAI],
-        reviewer: QUYNH,
       },
       {
         title: "Thư xác nhận đơn không gửi đi",
@@ -439,7 +429,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: QUYNH,
         assignees: [DUY],
-        reviewer: IT,
       },
       {
         title: "Kịch bản kiểm thử nghiệm thu",
@@ -562,7 +551,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: HR,
         assignees: [MAI, HUNG],
-        reviewer: IT,
         children: [
           {
             title: "Màn hình đăng nhập",
@@ -603,7 +591,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: HR,
         assignees: [THAO],
-        reviewer: IT,
         children: [
           {
             title: "Hiển thị phòng ban và chức danh",
@@ -632,7 +619,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: HR,
         assignees: [DUY, HUNG],
-        reviewer: QUYNH,
         children: [
           {
             title: "Ghi nhận giờ vào ca",
@@ -669,7 +655,6 @@ const projects: ProjectPlan[] = [
             dueOffset: 0,
             estimate: 180,
             assignees: [MAI],
-            reviewer: QUYNH,
           },
         ],
       },
@@ -686,7 +671,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: HR,
         assignees: [THAO],
-        reviewer: QUYNH,
         children: [
           {
             title: "Form đơn nghỉ trên điện thoại",
@@ -715,7 +699,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: QUYNH,
         assignees: [DUY],
-        reviewer: IT,
       },
       {
         title: "Ứng dụng không mở trên Android 13",
@@ -744,7 +727,6 @@ const projects: ProjectPlan[] = [
         phase: 2,
         reporter: HR,
         assignees: [MAI],
-        reviewer: IT,
         children: [
           {
             title: "Bảng tổng giờ làm",
@@ -878,7 +860,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: MKT,
         assignees: [BACH],
-        reviewer: HR,
         children: [
           {
             title: "Bài tuyển lập trình viên backend",
@@ -919,7 +900,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: MKT,
         assignees: [TAM],
-        reviewer: LINH,
       },
       {
         title: "Đăng tin trên trang việc làm",
@@ -934,7 +914,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: HR,
         assignees: [LINH, HA],
-        reviewer: MKT,
         children: [
           {
             title: "Cập nhật trang việc làm",
@@ -1005,7 +984,6 @@ const projects: ProjectPlan[] = [
         phase: 1,
         reporter: HR,
         assignees: [HA],
-        reviewer: MKT,
       },
       {
         title: "Phối hợp sàng lọc với phòng Nhân sự",
@@ -1125,7 +1103,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: BAO,
         assignees: [DUY],
-        reviewer: QUYNH,
         children: [
           {
             title: "Đối chiếu file chấm công",
@@ -1138,7 +1115,6 @@ const projects: ProjectPlan[] = [
             dueOffset: 0,
             estimate: 150,
             assignees: [DUY],
-            reviewer: QUYNH,
           },
         ],
       },
@@ -1155,7 +1131,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: BAO,
         assignees: [HUNG],
-        reviewer: QUYNH,
       },
       {
         title: "Lệch ngày công với máy chấm",
@@ -1170,7 +1145,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: BAO,
         assignees: [DUY],
-        reviewer: QUYNH,
       },
       {
         title: "Không xuất được file gửi ngân hàng",
@@ -1185,7 +1159,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: IT,
         assignees: [HUNG],
-        reviewer: QUYNH,
       },
       {
         title: "Công thức thưởng dự án tháng 9",
@@ -1200,7 +1173,6 @@ const projects: ProjectPlan[] = [
         phase: 0,
         reporter: BAO,
         assignees: [DUY],
-        reviewer: QUYNH,
       },
       {
         title: "Làm tròn số tiền lẻ",
@@ -1307,11 +1279,7 @@ async function loadUsers(prisma: PrismaClient, plans: ProjectPlan[]) {
         ...plan.tasks.flatMap((task) => [
           task.reporter,
           ...task.assignees,
-          task.reviewer,
-          ...(task.children ?? []).flatMap((child) => [
-            ...child.assignees,
-            child.reviewer,
-          ]),
+          ...(task.children ?? []).flatMap((child) => child.assignees),
         ]),
       ]),
     ),
@@ -1676,15 +1644,6 @@ async function createProject(
                   taskRole: TemplateTaskRole.REPORTER,
                   projectRoleId: null,
                 },
-                ...(item.reviewer
-                  ? [
-                      {
-                        userId: requireUser(item.reviewer),
-                        taskRole: TemplateTaskRole.REVIEWER,
-                        projectRoleId: null,
-                      },
-                    ]
-                  : []),
               ],
             },
           },

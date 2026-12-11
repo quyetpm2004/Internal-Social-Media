@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye } from "lucide-react";
-import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import {
@@ -70,7 +76,9 @@ export default function DirectorDepartmentLayout() {
   const basePath = `/work/departments/${department.id}`;
 
   return (
-    <DepartmentScopeProvider value={{ ref: department.id, basePath, readOnly: true }}>
+    <DepartmentScopeProvider
+      value={{ ref: department.id, basePath, readOnly: true }}
+    >
       <div className="border-b border-slate-200 bg-white px-4 pt-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <Link
@@ -82,7 +90,9 @@ export default function DirectorDepartmentLayout() {
           </Link>
           <select
             value={department.id}
-            onChange={(event) => navigate(`/work/departments/${event.target.value}`)}
+            onChange={(event) =>
+              navigate(`/work/departments/${event.target.value}`)
+            }
             aria-label={t("director.title")}
             className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-primary"
           >

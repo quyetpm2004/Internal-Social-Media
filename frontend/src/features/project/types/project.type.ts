@@ -123,7 +123,7 @@ export type WorkflowStatusCategory =
   | "CANCELLED";
 
 export type WorkflowApproverType = "PROJECT_ROLE" | "TASK_ROLE";
-export type WorkflowTaskRole = "ASSIGNEE" | "REVIEWER" | "REPORTER";
+export type WorkflowTaskRole = "ASSIGNEE" | "REPORTER";
 
 export type ProjectWorkflowRole = {
   id: number;

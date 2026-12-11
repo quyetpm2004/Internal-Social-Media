@@ -169,7 +169,7 @@ const hexColorSchema = z
 
 const approverTypeSchema = z.enum(["PROJECT_ROLE", "TASK_ROLE"]);
 
-const taskRoleSchema = z.enum(["ASSIGNEE", "REVIEWER", "REPORTER"]);
+const taskRoleSchema = z.enum(["ASSIGNEE", "REPORTER"]);
 
 const hasAnyField = (data: Record<string, unknown>) =>
   Object.values(data).some((value) => value !== undefined);
@@ -440,7 +440,6 @@ export const projectTaskListQuerySchema = z.object({
   }, z.array(z.coerce.number().int().positive()).optional()),
   assigneeId: z.coerce.number().int().positive().optional(),
   reporterId: z.coerce.number().int().positive().optional(),
-  reviewerId: z.coerce.number().int().positive().optional(),
   date: taskDateSchema.optional(),
 });
 
@@ -472,7 +471,6 @@ export const saveProjectTaskSchema = z.object({
     )
     .default([]),
   reporterId: z.number().int().positive(),
-  reviewerIds: z.array(z.number().int().positive()).default([]),
   attachmentIds: z
     .array(z.number().int().positive())
     .max(20, "Tối đa 20 tệp đính kèm")

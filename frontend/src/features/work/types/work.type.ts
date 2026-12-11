@@ -1,5 +1,5 @@
 export type WorkScope = "mine" | "assigned";
-export type WorkRole = "ASSIGNEE" | "REVIEWER" | "REPORTER";
+export type WorkRole = "ASSIGNEE" | "REPORTER";
 export type WorkDue = "overdue" | "today" | "week" | "none";
 export type WorkCategory = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 

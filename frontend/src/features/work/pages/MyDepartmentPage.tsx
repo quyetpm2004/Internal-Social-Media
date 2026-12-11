@@ -33,7 +33,9 @@ function MembersTable({ userId }: { userId: number | undefined }) {
   useEffect(() => {
     let cancelled = false;
     departmentMemberApi
-      .list({ page: 1, limit: 50 } as Parameters<typeof departmentMemberApi.list>[0])
+      .list({ page: 1, limit: 50 } as Parameters<
+        typeof departmentMemberApi.list
+      >[0])
       .then((response) => {
         if (cancelled) return;
         setMembers(response.data.items as unknown as BasicMember[]);
@@ -56,23 +58,33 @@ function MembersTable({ userId }: { userId: number | undefined }) {
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="px-4 py-3 font-medium">{t("myDepartment.columns.name")}</th>
+              <th className="px-4 py-3 font-medium">
+                {t("myDepartment.columns.name")}
+              </th>
               <th className="hidden px-4 py-3 font-medium sm:table-cell">
                 {t("myDepartment.columns.email")}
               </th>
-              <th className="px-4 py-3 font-medium">{t("myDepartment.columns.position")}</th>
+              <th className="px-4 py-3 font-medium">
+                {t("myDepartment.columns.position")}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {members === null && (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-slate-400">
+                <td
+                  colSpan={3}
+                  className="px-4 py-8 text-center text-slate-400"
+                >
                   {t("common.loading")}
                 </td>
               </tr>
             )}
             {members?.map((member) => (
-              <tr key={member.id} className={cn(member.id === userId && "bg-primary/5")}>
+              <tr
+                key={member.id}
+                className={cn(member.id === userId && "bg-primary/5")}
+              >
                 <td className="px-4 py-3 font-medium text-slate-800">
                   {member.name}
                   {member.isLeader && (
@@ -84,7 +96,9 @@ function MembersTable({ userId }: { userId: number | undefined }) {
                 <td className="hidden px-4 py-3 text-slate-500 sm:table-cell">
                   {member.email}
                 </td>
-                <td className="px-4 py-3 text-slate-600">{member.position?.name ?? "—"}</td>
+                <td className="px-4 py-3 text-slate-600">
+                  {member.position?.name ?? "—"}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -128,9 +142,11 @@ function TasksTable({ userId }: { userId: number | undefined }) {
     setSavingId(task.id);
     try {
       await departmentTaskApi.updateStatus(task.id, statusId);
-      setTasks((list) =>
-        list?.map((item) => (item.id === task.id ? { ...item, statusId } : item)) ??
-        list,
+      setTasks(
+        (list) =>
+          list?.map((item) =>
+            item.id === task.id ? { ...item, statusId } : item,
+          ) ?? list,
       );
       toast.success(t("myDepartment.statusUpdated"));
     } catch (error) {
@@ -145,11 +161,15 @@ function TasksTable({ userId }: { userId: number | undefined }) {
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
           <tr>
-            <th className="px-4 py-3 font-medium">{t("myDepartment.columns.task")}</th>
+            <th className="px-4 py-3 font-medium">
+              {t("myDepartment.columns.task")}
+            </th>
             <th className="hidden px-4 py-3 font-medium sm:table-cell">
               {t("myDepartment.columns.assignee")}
             </th>
-            <th className="px-4 py-3 font-medium">{t("myDepartment.columns.status")}</th>
+            <th className="px-4 py-3 font-medium">
+              {t("myDepartment.columns.status")}
+            </th>
             <th className="hidden px-4 py-3 font-medium md:table-cell">
               {t("myDepartment.columns.due")}
             </th>
@@ -168,8 +188,12 @@ function TasksTable({ userId }: { userId: number | undefined }) {
             return (
               <tr key={task.id} className={cn(mine && "bg-primary/5")}>
                 <td className="px-4 py-3">
-                  <span className="mr-2 text-xs text-slate-400">{task.code}</span>
-                  <span className="font-medium text-slate-800">{task.title}</span>
+                  <span className="mr-2 text-xs text-slate-400">
+                    {task.code}
+                  </span>
+                  <span className="font-medium text-slate-800">
+                    {task.title}
+                  </span>
                 </td>
                 <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
                   {task.assignee?.name ?? "—"}
@@ -179,7 +203,9 @@ function TasksTable({ userId }: { userId: number | undefined }) {
                     <select
                       value={task.statusId}
                       disabled={savingId === task.id}
-                      onChange={(event) => void changeStatus(task, event.target.value)}
+                      onChange={(event) =>
+                        void changeStatus(task, event.target.value)
+                      }
                       className="h-8 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-primary disabled:cursor-wait"
                     >
                       {statuses.map((status) => (
@@ -189,7 +215,9 @@ function TasksTable({ userId }: { userId: number | undefined }) {
                       ))}
                     </select>
                   ) : (
-                    <span className="text-slate-700">{statusName(task.statusId)}</span>
+                    <span className="text-slate-700">
+                      {statusName(task.statusId)}
+                    </span>
                   )}
                   {mine && (
                     <span className="ml-2 text-[11px] text-primary">
@@ -222,7 +250,11 @@ export default function MyDepartmentPage({ view }: MyDepartmentPageProps) {
             <Users className="size-5" />
           </span>
           <h1 className="pt-2 text-xl font-bold tracking-tight text-slate-900">
-            {t(view === "members" ? "myDepartment.membersTitle" : "myDepartment.tasksTitle")}
+            {t(
+              view === "members"
+                ? "myDepartment.membersTitle"
+                : "myDepartment.tasksTitle",
+            )}
           </h1>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
@@ -231,7 +263,11 @@ export default function MyDepartmentPage({ view }: MyDepartmentPageProps) {
         </span>
       </header>
 
-      {view === "members" ? <MembersTable userId={userId} /> : <TasksTable userId={userId} />}
+      {view === "members" ? (
+        <MembersTable userId={userId} />
+      ) : (
+        <TasksTable userId={userId} />
+      )}
     </main>
   );
 }

@@ -12,7 +12,7 @@ import type {
   WorkflowTaskRole,
 } from "@/features/project/types/project.type";
 
-const TASK_ROLES: WorkflowTaskRole[] = ["ASSIGNEE", "REVIEWER", "REPORTER"];
+const TASK_ROLES: WorkflowTaskRole[] = ["ASSIGNEE", "REPORTER"];
 
 type ApprovalRuleFormModalProps = {
   open: boolean;

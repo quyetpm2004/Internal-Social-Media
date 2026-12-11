@@ -3,11 +3,13 @@ import { assertCan, type PermissionActor } from "@/shared/permissions";
 import { listRecentTaskActivityRows } from "@/shared/audit/audit-activity.repository";
 import type { KpiPeriod } from "@/modules/kpi/kpi.schema";
 import * as kpiRepository from "@/modules/kpi/kpi.repository";
+import { avatarUrlMap } from "@/modules/project/task-common";
 import * as organizationRepository from "@/modules/kpi/kpi-organization.repository";
 import type {
   OrganizationProjectRow,
   OrganizationTaskRow,
 } from "@/modules/kpi/kpi-organization.repository";
+import { isOverdue } from "@/shared/utils/overdue";
 import { getOrganizationOverview } from "@/modules/kpi/kpi-department.service";
 import {
   DAY_MS,
@@ -33,6 +35,7 @@ type TaskFact = {
   id: number;
   projectId: number | null;
   assigneeIds: number[];
+  category: WorkflowStatusCategory;
   cancelled: boolean;
   done: boolean;
   createdMs: number;
@@ -75,6 +78,7 @@ function toTaskFact(row: OrganizationTaskRow): TaskFact {
     id: row.id,
     projectId: row.projectId,
     assigneeIds: row.members.map((member) => member.userId),
+    category,
     cancelled: category === WorkflowStatusCategory.CANCELLED,
     done,
     createdMs: row.createdAt.getTime(),
@@ -306,12 +310,11 @@ function departmentRows(
   tasks: TaskFact[],
   todayIso: string,
   withMembers: boolean,
+  avatarUrls: Map<string, string> = new Map(),
 ) {
   const atMs = dayEndMs(todayIso);
   const openTasks = tasks.filter((task) => isOpenAt(task, atMs));
-  const overdueTasks = openTasks.filter(
-    (task) => task.dueIso !== null && task.dueIso < todayIso,
-  );
+  const overdueTasks = tasks.filter((task) => isOverdue(task, todayIso));
   const busyUserIds = new Set(openTasks.flatMap((task) => task.assigneeIds));
 
   return departments.map((department) => {
@@ -330,6 +333,10 @@ function departmentRows(
             members: department.users.map((user) => ({
               id: user.id,
               name: user.fullName,
+              email: user.email,
+              avatarUrl: user.profile?.avatarKey
+                ? (avatarUrls.get(user.profile.avatarKey) ?? null)
+                : null,
               late: overdueTasks.filter((task) =>
                 task.assigneeIds.includes(user.id),
               ).length,
@@ -356,7 +363,7 @@ async function buildWorkload(
   tasks: TaskFact[],
   todayIso: string,
   limit: number | null,
-  departmentByUser: Map<number, string>,
+  departmentByUser: Map<number, DepartmentRef>,
 ) {
   const atMs = dayEndMs(todayIso);
   const load = new Map<
@@ -366,7 +373,7 @@ async function buildWorkload(
 
   for (const task of tasks) {
     if (!isOpenAt(task, atMs)) continue;
-    const overdue = task.dueIso !== null && task.dueIso < todayIso;
+    const overdue = isOverdue(task, todayIso);
     for (const userId of new Set(task.assigneeIds)) {
       const row = load.get(userId) ?? { inProject: 0, outside: 0, overdue: 0 };
       if (task.projectId === null) row.outside += 1;
@@ -385,11 +392,19 @@ async function buildWorkload(
     top.map(([userId]) => userId),
   );
   const names = new Map(users.map((user) => [user.id, user.fullName]));
+  const emails = new Map(users.map((user) => [user.id, user.email]));
+  const avatarKeys = new Map(
+    users.map((user) => [user.id, user.profile?.avatarKey ?? null]),
+  );
+  const avatarUrls = await avatarUrlMap([...avatarKeys.values()]);
 
   return top.map(([userId, row]) => ({
     id: userId,
     name: names.get(userId) ?? `#${userId}`,
-    departmentName: departmentByUser.get(userId) ?? null,
+    email: emails.get(userId) ?? null,
+    avatarUrl: avatarUrls.get(avatarKeys.get(userId) ?? "") ?? null,
+    departmentId: departmentByUser.get(userId)?.id ?? null,
+    departmentName: departmentByUser.get(userId)?.name ?? null,
     ...row,
   }));
 }
@@ -404,15 +419,24 @@ function parseActivityData(raw: string): ActivityData {
   }
 }
 
-function departmentNameByUser(departments: DepartmentRecord[]) {
-  return new Map(
+type DepartmentRef = { id: number; name: string };
+
+function departmentByUserId(departments: DepartmentRecord[]) {
+  return new Map<number, DepartmentRef>(
     departments.flatMap((department) =>
-      department.users.map((user) => [user.id, department.name] as const),
+      department.users.map(
+        (user) =>
+          [user.id, { id: department.id, name: department.name }] as const,
+      ),
     ),
   );
 }
 
-async function buildRiskLists(tasks: TaskFact[], todayIso: string) {
+async function buildRiskLists(
+  tasks: TaskFact[],
+  todayIso: string,
+  departmentByUser: Map<number, DepartmentRef>,
+) {
   const atMs = dayEndMs(todayIso);
   const slow = tasks
     .filter(
@@ -431,6 +455,40 @@ async function buildRiskLists(tasks: TaskFact[], todayIso: string) {
     ...fresh.map((task) => task.id),
   ]);
   const titles = new Map(details.map((task) => [task.id, task.title]));
+  const detailById = new Map(details.map((task) => [task.id, task]));
+  const toLink = (taskId: number) => ({
+    projectId: detailById.get(taskId)?.projectId ?? null,
+    departmentId: detailById.get(taskId)?.departmentId ?? null,
+  });
+  const assigneeIds = [
+    ...new Set([...shownSlow, ...fresh].flatMap((task) => task.assigneeIds)),
+  ];
+  const assigneeUsers =
+    assigneeIds.length > 0
+      ? await organizationRepository.findUserNames(assigneeIds)
+      : [];
+  const assigneeNames = new Map(
+    assigneeUsers.map((user) => [user.id, user.fullName]),
+  );
+  const assigneeEmails = new Map(
+    assigneeUsers.map((user) => [user.id, user.email]),
+  );
+  const assigneeAvatarKeys = new Map(
+    assigneeUsers.map((user) => [user.id, user.profile?.avatarKey ?? null]),
+  );
+  const assigneeAvatarUrls = await avatarUrlMap([
+    ...assigneeAvatarKeys.values(),
+  ]);
+  const toAssignees = (task: TaskFact) =>
+    [...new Set(task.assigneeIds)].map((userId) => ({
+      id: userId,
+      name: assigneeNames.get(userId) ?? `#${userId}`,
+      email: assigneeEmails.get(userId) ?? null,
+      avatarUrl:
+        assigneeAvatarUrls.get(assigneeAvatarKeys.get(userId) ?? "") ?? null,
+      departmentId: departmentByUser.get(userId)?.id ?? null,
+      departmentName: departmentByUser.get(userId)?.name ?? null,
+    }));
 
   return {
     slowTasks: {
@@ -439,12 +497,16 @@ async function buildRiskLists(tasks: TaskFact[], todayIso: string) {
         id: task.id,
         title: titles.get(task.id) ?? "",
         dueDate: task.dueIso!,
+        ...toLink(task.id),
+        assignees: toAssignees(task),
       })),
     },
     freshTasks: fresh.map((task) => ({
       id: task.id,
       title: titles.get(task.id) ?? "",
       createdAt: new Date(task.createdMs).toISOString(),
+      ...toLink(task.id),
+      assignees: toAssignees(task),
     })),
   };
 }
@@ -470,15 +532,25 @@ async function buildActivities(limit: number) {
     ),
   ]);
   const byId = new Map(tasks.map((task) => [task.id, task]));
-  const actorNames = new Map(actors.map((user) => [user.id, user.fullName]));
+  const actorById = new Map(actors.map((user) => [user.id, user]));
+  const avatarUrls = await avatarUrlMap(
+    actors.map((user) => user.profile?.avatarKey),
+  );
 
   return rows.map((row) => {
     const task = byId.get(Number(row.entity_id));
     const data = parseActivityData(row.data);
+    const actorId = Number(row.actor_id);
+    const actor = actorById.get(actorId);
+    const avatarKey = actor?.profile?.avatarKey;
     return {
       id: row.event_id,
       action: row.action,
-      actorName: actorNames.get(Number(row.actor_id)) ?? row.actor_name,
+      actorId: actor ? actorId : null,
+      actorName: actor?.fullName ?? row.actor_name,
+      actorEmail: actor?.email ?? null,
+      actorAvatarUrl: avatarKey ? (avatarUrls.get(avatarKey) ?? null) : null,
+      actorDepartmentName: actor?.department?.name ?? null,
       taskCode: task?.code ?? data.taskCode ?? "",
       taskTitle: task?.title ?? data.title ?? "",
       scopeName: task?.project?.name ?? task?.department?.name ?? null,
@@ -528,7 +600,7 @@ export async function getOrganizationDashboard(
     tasks,
     todayIso,
     WORKLOAD_LIMIT,
-    departmentNameByUser(departments),
+    departmentByUserId(departments),
   );
 
   return {
@@ -580,18 +652,21 @@ export async function getOrganizationDetail(
     ...healthAt(project, tasksByProject.get(project.id) ?? [], todayIso),
   });
 
-  const [{ departments, scoreById }, activities, risks] = await Promise.all([
+  const [{ departments, scoreById }, activities] = await Promise.all([
     loadDepartments(actor, period),
     buildActivities(DETAIL_ACTIVITY_LIMIT),
-    buildRiskLists(tasks, todayIso),
   ]);
-  const workload = await buildWorkload(
-    tasks,
-    todayIso,
-    null,
-    departmentNameByUser(departments),
-  );
+  const departmentByUser = departmentByUserId(departments);
+  const [risks, workload] = await Promise.all([
+    buildRiskLists(tasks, todayIso, departmentByUser),
+    buildWorkload(tasks, todayIso, null, departmentByUser),
+  ]);
   const snapshot = snapshotAt(todayIso, projects, tasks, tasksByProject);
+  const memberAvatarUrls = await avatarUrlMap(
+    departments.flatMap((department) =>
+      department.users.map((user) => user.profile?.avatarKey),
+    ),
+  );
 
   return {
     period,
@@ -607,7 +682,14 @@ export async function getOrganizationDetail(
     archivedProjects: projects
       .filter((project) => project.status === ProjectStatus.COMPLETED)
       .map(toItem),
-    departments: departmentRows(departments, scoreById, tasks, todayIso, true),
+    departments: departmentRows(
+      departments,
+      scoreById,
+      tasks,
+      todayIso,
+      true,
+      memberAvatarUrls,
+    ),
     workload,
     activities,
     ...risks,

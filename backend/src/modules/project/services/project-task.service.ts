@@ -67,9 +67,6 @@ export function assertPeopleShape(input: SaveProjectTaskInput) {
   if (new Set(roleIds).size !== roleIds.length) {
     throw new AppError(400, "Mỗi quyền phụ trách chỉ chọn một lần");
   }
-  if (new Set(input.reviewerIds).size !== input.reviewerIds.length) {
-    throw new AppError(400, "Người giám sát bị trùng");
-  }
 }
 
 function memberRows(
@@ -89,12 +86,6 @@ function memberRows(
       taskRole: TemplateTaskRole.REPORTER,
       projectRoleId: null,
     },
-    ...input.reviewerIds.map((userId) => ({
-      taskId,
-      userId,
-      taskRole: TemplateTaskRole.REVIEWER,
-      projectRoleId: null,
-    })),
   ];
 }
 
@@ -123,7 +114,7 @@ async function assertProjectManager(projectId: number, userId: number) {
 /**
  * PM được sửa, xóa và chuyển trạng thái mọi task trong dự án.
  * Người tạo task được sửa và xóa task của mình.
- * Người phụ trách và người giám sát chỉ được chuyển trạng thái.
+ * Người phụ trách chỉ được chuyển trạng thái.
  * Người không là thành viên (kể cả Giám đốc/Manager chỉ xem) không có quyền nào.
  */
 async function taskAccess(
@@ -147,8 +138,7 @@ async function taskAccess(
     task.members.some(
       (member) =>
         member.userId === userId &&
-        (member.taskRole === TemplateTaskRole.ASSIGNEE ||
-          member.taskRole === TemplateTaskRole.REVIEWER),
+        member.taskRole === TemplateTaskRole.ASSIGNEE,
     );
   return { canEdit, canChangeStatus };
 }
@@ -205,7 +195,6 @@ async function assertAssigneesAndUsers(
     ...new Set([
       ...input.assignees.map((assignee) => assignee.userId),
       input.reporterId,
-      ...input.reviewerIds,
     ]),
   ];
   const members = await projectTaskRepository.findMemberUserIds(
@@ -275,7 +264,6 @@ function listFilter(projectId: number, query: ProjectTaskListQuery) {
     ],
     assigneeId: query.assigneeId,
     reporterId: query.reporterId,
-    reviewerId: query.reviewerId,
     date: query.date,
   };
 }
@@ -812,7 +800,7 @@ function matchingApprovalRules<T extends ApprovalRuleLike>(
 /**
  * Bước chuyển có quy tắc duyệt thì chỉ người duyệt hợp lệ mới được duyệt hoặc từ chối:
  * - PROJECT_ROLE: có đúng vai trò dự án được chỉ định.
- * - TASK_ROLE: giữ đúng vai trò trong task (người phụ trách / giám sát / người tạo).
+ * - TASK_ROLE: giữ đúng vai trò trong task (người phụ trách / người tạo).
  * Khớp bất kỳ quy tắc nào của bước chuyển là đủ điều kiện.
  * Mỗi quy tắc chỉ cần 1 người duyệt (minApprovals luôn = 1), nên không cần lưu ai đã duyệt.
  * Duyệt = chuyển sang trạng thái đích. Từ chối = về onRejectStatus (rejectProjectTask).
@@ -941,7 +929,7 @@ export async function updateProjectTaskStatus(
     return loadDetail(projectId, taskId, userId);
   }
   // Người duyệt hợp lệ của đúng bước chuyển này được chuyển dù không liên quan tới task;
-  // người khác phải là PM, người tạo, người phụ trách hoặc giám sát.
+  // người khác phải là PM, người tạo, hoặc người phụ trách.
   const isApprover = await isTransitionApprover(
     projectId,
     userId,

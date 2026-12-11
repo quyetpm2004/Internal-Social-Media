@@ -59,6 +59,7 @@ export type KpiResponse = {
     done: number;
     onTime: number;
     late: number;
+    overdue: number;
     reopened: number | null;
   };
   metrics: KpiMetrics;

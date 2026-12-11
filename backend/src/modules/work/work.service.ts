@@ -4,7 +4,6 @@ import * as workRepository from "@/modules/work/work.repository";
 
 const ROLE_ORDER: TemplateTaskRole[] = [
   TemplateTaskRole.ASSIGNEE,
-  TemplateTaskRole.REVIEWER,
   TemplateTaskRole.REPORTER,
 ];
 

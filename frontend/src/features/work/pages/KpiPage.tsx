@@ -136,7 +136,8 @@ export default function KpiPage() {
   const memberId = memberParam !== null ? Number(memberParam) : null;
   const forbidden =
     memberId !== null &&
-    ((role !== "MANAGER" && role !== "DIRECTOR") || !Number.isInteger(memberId));
+    ((role !== "MANAGER" && role !== "DIRECTOR") ||
+      !Number.isInteger(memberId));
   const [period, setPeriod] = useState<KpiPeriod>("month");
   const [result, setResult] = useState<{
     period: KpiPeriod;
@@ -357,8 +358,8 @@ export default function KpiPage() {
                 color: COLORS.primary,
               },
               {
-                label: t("pages.kpi.counts.late"),
-                value: data.counts.late,
+                label: t("pages.kpi.counts.overdue"),
+                value: data.counts.overdue,
                 color: COLORS.rose,
               },
               {

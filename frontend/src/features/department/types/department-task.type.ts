@@ -40,7 +40,12 @@ export type DepartmentTaskItem = {
   startDate: string | null;
   dueDate: string | null;
   estimatedMinutes: number | null;
-  assignee: { id: number; name: string } | null;
+  assignee: {
+    id: number;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+  } | null;
 };
 
 export type DepartmentTaskDetail = {
@@ -71,6 +76,7 @@ export type DepartmentTaskMember = {
 };
 
 export type DepartmentTaskList = {
+  department: { id: number; name: string };
   tasks: DepartmentTaskItem[];
   members: DepartmentTaskMember[];
 };

@@ -25,6 +25,8 @@ import {
   vietnamIso,
 } from "@/modules/kpi/kpi.service";
 import type { DateRange, TaskFacts } from "@/modules/kpi/kpi.service";
+import { isOverdue } from "@/shared/utils/overdue";
+import { avatarUrlMap } from "@/modules/project/task-common";
 
 const MAX_CUSTOM_DAYS = 366;
 const PRIORITY_LIMIT = 6;
@@ -128,17 +130,23 @@ export async function getDepartmentKpi(
   const before = summarize(previous);
   const reopenedIds = await findReopenedTaskIds(now.active);
 
+  const avatarUrls = await avatarUrlMap(
+    members.map((member) => member.profile?.avatarKey),
+  );
+
   const memberStats = members.map((member) => {
     const mine = assignedTo(current, member.id);
     const stats = summarize(mine);
     const previousStats = summarize(assignedTo(previous, member.id));
+    const avatarKey = member.profile?.avatarKey ?? null;
 
     return {
       id: member.id,
       name: member.fullName,
       email: member.email,
       position: member.position?.name ?? null,
-      avatarKey: member.profile?.avatarKey ?? null,
+      avatarKey,
+      avatarUrl: avatarKey ? (avatarUrls.get(avatarKey) ?? null) : null,
       assigned: stats.active.length,
       done: stats.done.length,
       late: stats.late.length,
@@ -281,20 +289,26 @@ export async function getDepartmentOverview(
     openById.set(item.row.id, item);
   }
   const open = [...openById.values()];
-  const overdue = unfinished.filter((item) => item.dueIso < todayIso);
+  const overdue = unfinished.filter((item) => isOverdue(item, todayIso));
   const dueToday = unfinished.filter((item) => item.dueIso === todayIso);
+
+  const avatarUrls = await avatarUrlMap(
+    members.map((member) => member.profile?.avatarKey),
+  );
 
   const memberStats = members.map((member) => {
     const stats = summarize(assignedTo(current, member.id));
     const previousStats = summarize(assignedTo(previous, member.id));
     const memberOpen = assignedTo(open, member.id);
+    const avatarKey = member.profile?.avatarKey ?? null;
 
     return {
       id: member.id,
       name: member.fullName,
       email: member.email,
       position: member.position?.name ?? null,
-      avatarKey: member.profile?.avatarKey ?? null,
+      avatarKey,
+      avatarUrl: avatarKey ? (avatarUrls.get(avatarKey) ?? null) : null,
       assigned: stats.active.length,
       done: stats.done.length,
       late: stats.late.length,

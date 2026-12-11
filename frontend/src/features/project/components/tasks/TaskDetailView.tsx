@@ -941,19 +941,6 @@ export default function TaskDetailView({
             <span className="text-slate-400">{empty}</span>
           )}
         </SideRow>
-        <SideRow label={t("pages.projects.tasks.form.reviewer")}>
-          {task.reviewers.length === 0 ? (
-            <span className="text-slate-400">{empty}</span>
-          ) : (
-            <ul className="space-y-2">
-              {task.reviewers.map((reviewer) => (
-                <li key={reviewer.userId}>
-                  <PersonLine person={reviewer} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </SideRow>
         <SideRow label={t("pages.projects.tasks.form.startDate")}>
           {task.startDate
             ? formatProjectDate(task.startDate, i18n.language)

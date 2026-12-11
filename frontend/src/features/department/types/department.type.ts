@@ -12,6 +12,7 @@ export type KpiMemberRow = {
   email: string;
   position: string | null;
   avatarKey: string | null;
+  avatarUrl: string | null;
   assigned: number;
   done: number;
   late: number;
@@ -75,6 +76,7 @@ export type OverviewMember = {
   email: string;
   position: string | null;
   avatarKey: string | null;
+  avatarUrl: string | null;
   assigned: number;
   done: number;
   late: number;

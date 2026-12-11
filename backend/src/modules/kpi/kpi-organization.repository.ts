@@ -80,7 +80,13 @@ export type OrganizationTaskRow = Awaited<
 export function findUserNames(userIds: number[]) {
   return prisma.user.findMany({
     where: { id: { in: userIds } },
-    select: { id: true, fullName: true },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      profile: { select: { avatarKey: true } },
+      department: { select: { name: true } },
+    },
   });
 }
 
@@ -91,6 +97,8 @@ export function findTasksForActivity(taskIds: number[]) {
       id: true,
       code: true,
       title: true,
+      projectId: true,
+      departmentId: true,
       project: { select: { name: true } },
       department: { select: { name: true } },
     },

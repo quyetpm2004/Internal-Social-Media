@@ -1,6 +1,6 @@
 import { axiosClient } from "@/lib/axios";
 import type { ApiResponse } from "@/types/api.type";
-import type { PeriodKey } from "@/features/work/data/org-overview.mock";
+import type { PeriodKey } from "@/features/work/types/org-overview.type";
 import type {
   OrgDashboard,
   OrgDetail,

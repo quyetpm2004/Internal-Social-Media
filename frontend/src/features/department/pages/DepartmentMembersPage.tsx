@@ -36,7 +36,7 @@ import { useDepartmentScope } from "@/features/department/context/department-sco
 import MemberFormModal from "@/features/department/components/MemberFormModal";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
 import FilterSelect from "@/features/department/components/FilterSelect";
-import MemberAvatar from "@/features/department/components/MemberAvatar";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import type {
   AddMemberPayload,
   DepartmentMemberItem,
@@ -461,7 +461,16 @@ export default function DepartmentMembersPage() {
                   >
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <MemberAvatar id={member.id} name={member.name} />
+                        <MemberAvatarCard
+                          userId={member.id}
+                          name={member.name}
+                          avatarUrl={member.avatarUrl}
+                          email={member.email}
+                          departmentName={departmentName}
+                          position={member.position?.name}
+                          tone={member.id}
+                          className="size-8"
+                        />
                         <div className="min-w-0">
                           <p className="truncate font-medium text-slate-800">
                             {member.name}
@@ -518,10 +527,15 @@ export default function DepartmentMembersPage() {
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <MemberAvatar
-                      id={member.id}
+                    <MemberAvatarCard
+                      userId={member.id}
                       name={member.name}
-                      className="size-10 text-sm"
+                      avatarUrl={member.avatarUrl}
+                      email={member.email}
+                      departmentName={departmentName}
+                      position={member.position?.name}
+                      tone={member.id}
+                      className="size-10"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-slate-900">
@@ -598,9 +612,21 @@ export default function DepartmentMembersPage() {
               </button>
             }
           >
-            <p className="text-xs text-slate-500">
-              {selected.position?.name ?? "—"} · {selected.email}
-            </p>
+            <div className="flex items-center gap-2.5">
+              <MemberAvatarCard
+                userId={selected.id}
+                name={selected.name}
+                avatarUrl={selected.avatarUrl}
+                email={selected.email}
+                departmentName={departmentName}
+                position={selected.position?.name}
+                tone={selected.id}
+                className="size-10"
+              />
+              <p className="min-w-0 text-xs text-slate-500">
+                {selected.position?.name ?? "—"} · {selected.email}
+              </p>
+            </div>
             {selected.workload.projects.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {selected.workload.projects.map((project) => (

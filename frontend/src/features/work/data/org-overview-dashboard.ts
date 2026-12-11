@@ -1,10 +1,7 @@
-import {
-  periodSnapshots,
-  projectRows,
-  type DepartmentRow,
-  type PeriodKey,
-  type ProjectRow,
-} from "@/features/work/data/org-overview.mock";
+import type {
+  PeriodKey,
+  ProjectRow,
+} from "@/features/work/types/org-overview.type";
 
 export type HealthLevel = "ok" | "warn" | "danger";
 
@@ -128,35 +125,6 @@ export function getProjectHealth(row: ProjectRow): ProjectHealth {
   return { ...row, elapsed, level };
 }
 
-export function getProjectHealthList(archived = false) {
-  return projectRows
-    .filter((row) => Boolean(row.archived) === archived)
-    .map(getProjectHealth);
-}
-
-export function getDepartmentHeat(row: DepartmentRow): DepartmentHeat {
-  return {
-    id: row.id,
-    name: row.name,
-    headcount: row.headcount,
-    late: row.late,
-    idle: row.idle,
-    kpi: departmentKpi[row.id] ?? 0,
-  };
-}
-
-export function getSnapshotValue(period: PeriodKey, id: string) {
-  const snapshot = periodSnapshots[period];
-  const item = [...snapshot.metrics, ...snapshot.alerts].find(
-    (entry) => entry.id === id,
-  );
-  return item?.value ?? "0";
-}
-
-function getSnapshotCount(period: PeriodKey, id: string) {
-  return Number(getSnapshotValue(period, id).replace(/\D/g, "")) || 0;
-}
-
 export function calcOrgRisk(counts: Record<RiskFactor["id"], number>): OrgRisk {
   const factors = (Object.keys(counts) as RiskFactor["id"][])
     .map((id) => ({
@@ -173,11 +141,4 @@ export function calcOrgRisk(counts: Record<RiskFactor["id"], number>): OrgRisk {
   if (score >= 65) level = "high";
   else if (score >= 35) level = "medium";
   return { score, level, factors };
-}
-
-export function getOrgRisk(period: PeriodKey): OrgRisk {
-  return calcOrgRisk({
-    lateProjects: getSnapshotCount(period, "late-projects"),
-    overdueTasks: getSnapshotCount(period, "overdue-tasks"),
-  });
 }

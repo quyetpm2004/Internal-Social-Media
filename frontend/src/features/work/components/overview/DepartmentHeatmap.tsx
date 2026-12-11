@@ -98,9 +98,9 @@ export default function DepartmentHeatmap({
       ))}
       {rows.map((row) => (
         <div key={row.id} className="contents">
-          <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium text-slate-700">
-            {row.name}
-            <span className="text-[11px] font-normal text-slate-400">
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700">
+            <span className="truncate">{row.name}</span>
+            <span className="shrink-0 text-[11px] font-normal text-slate-400">
               {row.headcount}
             </span>
           </span>

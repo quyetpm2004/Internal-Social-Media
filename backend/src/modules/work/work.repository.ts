@@ -1,9 +1,6 @@
 import prisma from "@/shared/utils/prisma";
-import {
-  Prisma,
-  TemplateTaskRole,
-  WorkflowStatusCategory,
-} from "@prisma/client";
+import { Prisma, TemplateTaskRole } from "@prisma/client";
+import { overdueWhere } from "@/shared/utils/overdue";
 
 export type MyTaskScope = "mine" | "assigned";
 export type MyTaskDue = "overdue" | "today" | "week" | "none";
@@ -19,10 +16,7 @@ export type MyTaskListFilter = {
   weekEnd: Date;
 };
 
-const MINE_ROLES: TemplateTaskRole[] = [
-  TemplateTaskRole.ASSIGNEE,
-  TemplateTaskRole.REVIEWER,
-];
+const MINE_ROLES: TemplateTaskRole[] = [TemplateTaskRole.ASSIGNEE];
 
 function dueFilter(
   due: MyTaskDue,
@@ -30,21 +24,11 @@ function dueFilter(
   weekEnd: Date,
 ): Prisma.TaskWhereInput {
   if (due === "none") return { dueDate: null };
-  if (due === "overdue") {
-    return {
-      dueDate: { lt: today },
-      status: {
-        category: {
-          notIn: [WorkflowStatusCategory.DONE, WorkflowStatusCategory.CANCELLED],
-        },
-      },
-    };
-  }
+  if (due === "overdue") return overdueWhere(today);
   if (due === "today") return { dueDate: today };
   return { dueDate: { gte: today, lte: weekEnd } };
 }
 
-/** null nghĩa là bộ lọc vai trò không giao với scope, danh sách rỗng. */
 export function buildMyTaskWhere(
   filter: MyTaskListFilter,
 ): Prisma.TaskWhereInput | null {

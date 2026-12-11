@@ -34,6 +34,7 @@ export type DepartmentMemberItem = {
   email: string;
   position: MemberPosition | null;
   avatarKey: string | null;
+  avatarUrl: string | null;
   isLeader: boolean;
   score: number | null;
   workload: MemberWorkloadSummary;

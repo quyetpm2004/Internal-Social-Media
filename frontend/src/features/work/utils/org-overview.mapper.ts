@@ -3,7 +3,7 @@ import type {
   PeriodKey,
   ProjectRow,
   WorkloadRow,
-} from "@/features/work/data/org-overview.mock";
+} from "@/features/work/types/org-overview.type";
 import type {
   DepartmentHeatRow,
   HealthLevel,
@@ -102,6 +102,16 @@ export function toActivityItems(
     message: activityMessage(item),
     time: relativeTime(item.occurredAt, now),
     project: item.scopeName ?? "—",
+    actor:
+      item.actorId === null
+        ? null
+        : {
+            id: item.actorId,
+            name: item.actorName,
+            avatarUrl: item.actorAvatarUrl,
+            email: item.actorEmail,
+            departmentName: item.actorDepartmentName ?? "—",
+          },
     tone: activityTones[item.action] ?? "blue",
   }));
 }

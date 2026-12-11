@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import type { ActivityItem } from "@/features/work/data/org-overview.mock";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
+import type { ActivityItem } from "@/features/work/types/org-overview.type";
 
 type ActivityListProps = {
   items: ActivityItem[];
@@ -34,12 +35,24 @@ export default function ActivityList({
     >
       {items.map((item) => (
         <li key={item.id} className="flex min-w-0 gap-2.5">
-          <span
-            className={cn(
-              "mt-1.5 size-2 shrink-0 rounded-full",
-              toneClasses[item.tone],
-            )}
-          />
+          {item.actor ? (
+            <MemberAvatarCard
+              userId={item.actor.id}
+              name={item.actor.name}
+              avatarUrl={item.actor.avatarUrl}
+              email={item.actor.email}
+              departmentName={item.actor.departmentName}
+              tone={item.actor.id}
+              className="mt-0.5 shrink-0"
+            />
+          ) : (
+            <span
+              className={cn(
+                "mt-1.5 size-2 shrink-0 rounded-full",
+                toneClasses[item.tone],
+              )}
+            />
+          )}
           <div className="min-w-0">
             <p
               className={cn(

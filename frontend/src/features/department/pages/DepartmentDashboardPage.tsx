@@ -21,7 +21,7 @@ import { departmentOverviewApi } from "@/features/department/api/department-over
 import { useDepartmentScope } from "@/features/department/context/department-scope";
 import DepartmentTaskFormModal from "@/features/department/components/DepartmentTaskFormModal";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
-import MemberAvatar from "@/features/department/components/MemberAvatar";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import SegmentedControl from "@/features/department/components/SegmentedControl";
 import type {
   DepartmentOverview,
@@ -88,6 +88,8 @@ export default function DepartmentDashboardPage() {
   const loading = result?.period !== period;
   const data = loading ? null : result.data;
 
+  console.log("Data: ", data);
+
   const header = (
     <DepartmentPageHeader
       icon={LayoutDashboard}
@@ -152,6 +154,15 @@ export default function DepartmentDashboardPage() {
     .sort((left, right) => right.workload.open - left.workload.open)
     .map((member) => ({
       name: member.name,
+      member: {
+        userId: member.id,
+        href: `${basePath}/member-kpi?member=${member.id}`,
+        avatarUrl: member.avatarUrl,
+        email: member.email,
+        departmentName: data.department.name,
+        position: member.position ?? undefined,
+        tone: member.id,
+      },
       detail: t("department.dashboard.workloadDetail", {
         count: member.workload.open,
         hours: member.workload.remainingHours,
@@ -185,10 +196,21 @@ export default function DepartmentDashboardPage() {
     <ul className="space-y-2">
       {items.map(({ member, score }) => (
         <li key={member.id} className="flex items-center gap-2.5">
-          <MemberAvatar id={member.id} name={member.name} />
-          <span className="flex-1 truncate text-sm text-slate-700">
+          <MemberAvatarCard
+            userId={member.id}
+            name={member.name}
+            avatarUrl={member.avatarUrl}
+            email={member.email}
+            departmentName={data.department.name}
+            position={member.position ?? undefined}
+            tone={member.id}
+          />
+          <Link
+            to={`${basePath}/member-kpi?member=${member.id}`}
+            className="flex-1 truncate text-sm text-slate-700 hover:text-primary hover:underline"
+          >
             {member.name}
-          </span>
+          </Link>
           <span
             className={cn(
               "rounded-full px-2 py-0.5 text-xs font-semibold",

@@ -11,7 +11,6 @@ export type TaskListFilter = {
   statusIds?: number[];
   assigneeId?: number;
   reporterId?: number;
-  reviewerId?: number;
   date?: string;
 };
 
@@ -194,16 +193,6 @@ export function buildTaskWhere(
         some: {
           userId: filter.reporterId,
           taskRole: TemplateTaskRole.REPORTER,
-        },
-      },
-    });
-  }
-  if (filter.reviewerId) {
-    and.push({
-      members: {
-        some: {
-          userId: filter.reviewerId,
-          taskRole: TemplateTaskRole.REVIEWER,
         },
       },
     });

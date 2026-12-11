@@ -28,7 +28,7 @@ import {
   overviewPath,
   type OverviewSection,
 } from "@/features/work/data/org-overview-dashboard";
-import type { PeriodKey } from "@/features/work/data/org-overview.mock";
+import type { PeriodKey } from "@/features/work/types/org-overview.type";
 import { useOverviewPeriod } from "@/features/work/hooks/use-overview-period";
 import type {
   OrgDashboard,

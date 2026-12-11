@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import type { PeriodKey } from "@/features/work/data/org-overview.mock";
+import type { PeriodKey } from "@/features/work/types/org-overview.type";
 
 const periods: PeriodKey[] = ["week", "month", "quarter"];
 

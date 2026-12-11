@@ -1,5 +1,6 @@
 import prisma from "@/shared/utils/prisma";
 import { Status, TemplateTaskRole, WorkflowStatusCategory } from "@prisma/client";
+import { overdueWhere } from "@/shared/utils/overdue";
 
 /**
  * Các task user được giao thực hiện (ASSIGNEE) có hạn chót trong khoảng [from, to].
@@ -30,6 +31,17 @@ export function findAssignedTasks(userId: number, from: Date, to: Date) {
       status: { select: { category: true } },
     },
     orderBy: { dueDate: "asc" },
+  });
+}
+
+export function countOverdueAssignedTasks(userId: number, today: Date) {
+  return prisma.task.count({
+    where: {
+      ...overdueWhere(today),
+      members: {
+        some: { userId, taskRole: TemplateTaskRole.ASSIGNEE },
+      },
+    },
   });
 }
 

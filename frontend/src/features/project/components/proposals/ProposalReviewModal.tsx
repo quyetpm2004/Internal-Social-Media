@@ -51,7 +51,6 @@ type Draft = {
   dueDate: string;
   estimatedMinutes: string;
   assignees: AssigneeDraft[];
-  reviewerIds: number[];
 };
 
 type Errors = Partial<
@@ -98,7 +97,6 @@ function initialDraft(
       proposed && roleId
         ? [{ projectRoleId: roleId, userId: String(proposed.userId) }]
         : [],
-    reviewerIds: [],
   };
 }
 
@@ -243,7 +241,6 @@ export default function ProposalReviewModal({
         projectRoleId: row.projectRoleId,
         userId: Number(row.userId),
       })),
-      reviewerIds: draft.reviewerIds,
       phaseId: proposal.phase?.id ?? null,
     };
   };
@@ -528,56 +525,6 @@ export default function ProposalReviewModal({
                 {t("taskProposal.overloadWarning")}
               </p>
             )}
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-slate-700">
-              {t("taskProposal.reviewers")}
-            </p>
-            {draft.reviewerIds.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {draft.reviewerIds.map((userId) => (
-                  <span
-                    key={userId}
-                    className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700"
-                  >
-                    {members.find((member) => member.userId === userId)
-                      ?.fullName ?? userId}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        patch({
-                          reviewerIds: draft.reviewerIds.filter(
-                            (id) => id !== userId,
-                          ),
-                        })
-                      }
-                      className="cursor-pointer rounded-full p-0.5 hover:bg-sky-100"
-                      aria-label={String(userId)}
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <Select
-              value=""
-              onChange={(event) => {
-                const userId = Number(event.target.value);
-                if (!userId || draft.reviewerIds.includes(userId)) return;
-                patch({ reviewerIds: [...draft.reviewerIds, userId] });
-              }}
-            >
-              <option value="">{t("pages.projects.tasks.form.addReviewer")}</option>
-              {members
-                .filter((member) => !draft.reviewerIds.includes(member.userId))
-                .map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    {member.fullName}
-                  </option>
-                ))}
-            </Select>
           </div>
 
           {rejecting && (

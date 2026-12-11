@@ -9,7 +9,7 @@ export const myTaskListQuerySchema = z.object({
     .optional()
     .transform((value) => (value ? value : undefined)),
   projectId: z.coerce.number().int().positive().optional(),
-  role: z.enum(["ASSIGNEE", "REVIEWER", "REPORTER"]).optional(),
+  role: z.enum(["ASSIGNEE", "REPORTER"]).optional(),
   due: z.enum(["overdue", "today", "week", "none"]).optional(),
 });
 

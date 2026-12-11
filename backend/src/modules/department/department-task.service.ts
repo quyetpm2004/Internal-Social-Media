@@ -208,8 +208,12 @@ export async function listTasks(actor: PermissionActor, departmentId: number) {
     taskRepository.listDepartmentTasks(department.id),
     memberRepository.findMembers(department.id),
   ]);
+  const avatarUrls = await avatarUrlMap(
+    tasks.map((task) => task.members[0]?.user.profile?.avatarKey),
+  );
   return {
-    tasks: tasks.map(mapDepartmentTaskListItem),
+    department: { id: department.id, name: department.name },
+    tasks: tasks.map((task) => mapDepartmentTaskListItem(task, avatarUrls)),
     members: members.map((member) => ({
       id: member.id,
       name: member.fullName,

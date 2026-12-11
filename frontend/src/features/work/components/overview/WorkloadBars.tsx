@@ -5,23 +5,14 @@ import {
   OVERLOAD_THRESHOLD,
   WORKLOAD_CAPACITY,
 } from "@/features/work/data/org-overview-dashboard";
-import {
-  avatarTones,
-  type WorkloadRow,
-} from "@/features/work/data/org-overview.mock";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
+import type { WorkloadRow } from "@/features/work/types/org-overview.type";
 
 type WorkloadBarsProps = {
   rows: WorkloadRow[];
   limit?: number;
   className?: string;
 };
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  const last = parts[parts.length - 1] ?? "";
-  const first = parts[0]?.[0] ?? "";
-  return `${first}${last[0] ?? ""}`.toUpperCase();
-}
 
 export default function WorkloadBars({
   rows,
@@ -42,14 +33,15 @@ export default function WorkloadBars({
           const index = rows.findIndex((item) => item.id === row.id);
           return (
             <li key={row.id} className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold text-white",
-                  avatarTones[index % avatarTones.length],
-                )}
-              >
-                {initials(row.name)}
-              </span>
+              <MemberAvatarCard
+                userId={Number(row.id)}
+                name={row.name}
+                avatarUrl={row.avatarUrl}
+                email={row.email}
+                departmentName={row.departmentName ?? "—"}
+                tone={index}
+                className="shrink-0"
+              />
               <span className="w-28 shrink-0 truncate text-xs font-medium text-slate-700">
                 {row.name}
               </span>

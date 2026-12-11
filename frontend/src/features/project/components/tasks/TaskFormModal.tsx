@@ -70,7 +70,6 @@ type TaskDraft = {
   estimatedMinutes: string;
   assignees: AssigneeDraft[];
   reporterId: string;
-  reviewerIds: number[];
   dependencies: DependencyDraft[];
   files: TaskAttachment[];
 };
@@ -114,7 +113,6 @@ function emptyDraft(
     estimatedMinutes: "",
     assignees: [],
     reporterId: reporter,
-    reviewerIds: [],
     dependencies: [],
     files: [],
   };
@@ -138,7 +136,6 @@ function draftFromDetail(detail: TaskDetail): TaskDraft {
       userId: String(assignee.userId),
     })),
     reporterId: detail.reporter ? String(detail.reporter.userId) : "",
-    reviewerIds: detail.reviewers.map((reviewer) => reviewer.userId),
     dependencies: [],
     files: [],
   };
@@ -337,9 +334,6 @@ export default function TaskFormModal({
     const map = new Map<number, string>();
     for (const member of members) map.set(member.userId, member.fullName);
     if (detail?.reporter) map.set(detail.reporter.userId, detail.reporter.fullName);
-    for (const reviewer of detail?.reviewers ?? []) {
-      map.set(reviewer.userId, reviewer.fullName);
-    }
     for (const assignee of detail?.assignees ?? []) {
       map.set(assignee.userId, assignee.fullName);
     }
@@ -462,7 +456,6 @@ export default function TaskFormModal({
         userId: Number(row.userId),
       })),
       reporterId: Number(draft.reporterId),
-      reviewerIds: draft.reviewerIds,
       attachmentIds: draft.files.map((file) => file.id),
       ...(mode === "create" ? { dependencies: dependencyResult.payloads } : {}),
     };
@@ -1021,61 +1014,6 @@ export default function TaskFormModal({
                   ))}
                 </Select>
               </Field>
-
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-slate-700">
-                  {t("pages.projects.tasks.form.reviewer")}
-                </p>
-                {draft.reviewerIds.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {draft.reviewerIds.map((userId) => (
-                      <span
-                        key={userId}
-                        className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
-                      >
-                        {people.find((person) => person.userId === userId)?.fullName ??
-                          userId}
-                        {!readOnly && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              patch({
-                                reviewerIds: draft.reviewerIds.filter(
-                                  (id) => id !== userId,
-                                ),
-                              })
-                            }
-                            className="cursor-pointer rounded-full p-0.5 hover:bg-slate-200"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {!readOnly && (
-                  <Select
-                    value=""
-                    onChange={(event) => {
-                      const userId = Number(event.target.value);
-                      if (!userId || draft.reviewerIds.includes(userId)) return;
-                      patch({ reviewerIds: [...draft.reviewerIds, userId] });
-                    }}
-                  >
-                    <option value="">
-                      {t("pages.projects.tasks.form.addReviewer")}
-                    </option>
-                    {people
-                      .filter((person) => !draft.reviewerIds.includes(person.userId))
-                      .map((person) => (
-                        <option key={person.userId} value={person.userId}>
-                          {person.fullName}
-                        </option>
-                      ))}
-                  </Select>
-                )}
-              </div>
 
               <Field
                 label={t("pages.projects.tasks.form.startDate")}

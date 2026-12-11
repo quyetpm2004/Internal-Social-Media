@@ -270,11 +270,11 @@
       "title": "{{name}} overview",
       "subtitle": "Work status, workload and KPI of the department.",
       "running": "In progress",
-      "runningHint": "{{count}} department members",
+      "runningHint": "Includes backlog from previous periods · {{count}} members",
       "done": "Completed",
       "doneHint": "{{percent}}% of tasks assigned in the period",
       "overdue": "Overdue",
-      "overdueHint": "Past due and not completed",
+      "overdueHint": "Includes backlog from previous periods, not completed",
       "onTime": "On time",
       "onTimeHint": "On-time completion rate",
       "workload": "Workload distribution",
@@ -286,7 +286,7 @@
       "openCount": "{{count}} tasks",
       "viewAll": "View all",
       "progress": "Completion status",
-      "assigned": "Assigned",
+      "assigned": "Assigned in period",
       "doneShort": "Done",
       "lateShort": "Late",
       "reopened": "Reopened",
@@ -1357,7 +1357,6 @@
         "anyPerson": "Anyone",
         "assignee": "Assignee",
         "reporter": "Reporter",
-        "reviewer": "Reviewer",
         "date": "Date",
         "filter": "Filter",
         "filterTitle": "Filters",
@@ -1426,8 +1425,6 @@
           "priority": "Priority",
           "reporter": "Reporter",
           "pickReporter": "Choose a reporter",
-          "reviewer": "Reviewer",
-          "addReviewer": "Add a reviewer",
           "sprint": "Sprint",
           "noSprint": "No sprint",
           "noSprintYet": "No sprints yet",
@@ -1748,7 +1745,6 @@
         "roleFallback": "Role #{{id}}",
         "taskRoles": {
           "ASSIGNEE": "Assignee",
-          "REVIEWER": "Reviewer",
           "REPORTER": "Reporter"
         },
         "taskTypes": "Task types",
@@ -1865,6 +1861,9 @@
       "colTotal": "Total",
       "activity": "Recent activity",
       "searchActivity": "Search activity...",
+      "activityDate": "Filter by date",
+      "clearDate": "Clear selected date",
+      "activityRetention": "Activity data is only kept for the last {{days}} days.",
       "projectTag": "Project",
       "noMatch": "Nothing matches"
     },
@@ -1895,6 +1894,10 @@
         "late": "Late",
         "idle": "Idle",
         "kpi": "KPI score"
+      },
+      "memberCard": {
+        "position": "Employee",
+        "message": "Message"
       },
       "risk": {
         "title": "Organization risk score",
@@ -1946,6 +1949,7 @@
         "done": "Completed",
         "onTime": "On time",
         "late": "Late",
+        "overdue": "Overdue",
         "reopened": "Reopened"
       },
       "vsTarget": "Progress against targets",
@@ -2048,7 +2052,6 @@
       },
       "role": {
         "ASSIGNEE": "Assignee",
-        "REVIEWER": "Approver",
         "REPORTER": "Assigner"
       },
       "bucket": {
@@ -2229,7 +2232,6 @@
     "addAssignee": "Add assignee",
     "role": "Responsibility",
     "person": "Person",
-    "reviewers": "Reviewers",
     "workflow": "Workflow",
     "assigneeRequired": "Select at least one assignee",
     "workflowRequired": "Select a workflow",

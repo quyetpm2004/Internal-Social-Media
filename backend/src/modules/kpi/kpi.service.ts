@@ -233,11 +233,14 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
   const previousRange = rangeOf(period, addDays(range.from, -1));
 
   // Một truy vấn cho cả kỳ hiện tại và kỳ trước.
-  const rows = await kpiRepository.findAssignedTasks(
-    userId,
-    utcDate(previousRange.from),
-    utcDate(range.to),
-  );
+  const [rows, overdueCount] = await Promise.all([
+    kpiRepository.findAssignedTasks(
+      userId,
+      utcDate(previousRange.from),
+      utcDate(range.to),
+    ),
+    kpiRepository.countOverdueAssignedTasks(userId, utcDate(todayIso)),
+  ]);
   const all = rows.map((row) => toFacts(row, todayIso));
   const current = all.filter((item) => item.dueIso >= range.from);
   const previous = all.filter((item) => item.dueIso < range.from);
@@ -336,6 +339,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
       done: now.done.length,
       onTime: now.onTime.length,
       late: now.late.length,
+      overdue: overdueCount,
       reopened: countReopened(now.active, reopenedIds),
     },
     metrics: {

@@ -37,6 +37,7 @@ const workflowSelect = {
 const personSelect = {
   id: true,
   fullName: true,
+  email: true,
   profile: { select: { avatarKey: true } },
 } satisfies Prisma.UserSelect;
 

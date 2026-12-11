@@ -30,6 +30,7 @@ import type {
   UpdateMemberInput,
 } from "@/modules/department/department.schema";
 import * as memberRepository from "@/modules/department/department-member.repository";
+import { getFileUrl } from "@/modules/file/file.service";
 import { currentWeekPercentByUser } from "@/modules/workload/workload.service";
 import type {
   MemberRow,
@@ -49,6 +50,21 @@ function toMember(member: MemberRow, managerId: number | null) {
     avatarKey: member.profile?.avatarKey ?? null,
     isLeader: member.id === managerId,
   };
+}
+
+const AVATAR_URL_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+async function withAvatarUrls<T extends { avatarKey: string | null }>(
+  members: T[],
+) {
+  return Promise.all(
+    members.map(async (member) => ({
+      ...member,
+      avatarUrl: member.avatarKey
+        ? await getFileUrl(member.avatarKey, AVATAR_URL_TTL_SECONDS)
+        : null,
+    })),
+  );
 }
 
 async function requireDepartment(
@@ -168,9 +184,11 @@ export async function listMembers(
     return {
       department: { id: department.id, name: department.name },
       range: null,
-      items: members
-        .slice(skip, skip + take)
-        .map((member) => toMember(member, department.managerId)),
+      items: await withAvatarUrls(
+        members
+          .slice(skip, skip + take)
+          .map((member) => toMember(member, department.managerId)),
+      ),
       pagination: buildPagination(query.page, take, members.length),
     };
   }
@@ -236,7 +254,7 @@ export async function listMembers(
   return {
     department: { id: department.id, name: department.name },
     range,
-    items: sorted.slice(skip, skip + take),
+    items: await withAvatarUrls(sorted.slice(skip, skip + take)),
     pagination: buildPagination(query.page, take, sorted.length),
   };
 }

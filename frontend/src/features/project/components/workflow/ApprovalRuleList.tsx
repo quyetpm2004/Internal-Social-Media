@@ -17,7 +17,7 @@ import type {
 } from "@/features/project/types/project.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
 
-const TASK_ROLES: WorkflowTaskRole[] = ["ASSIGNEE", "REVIEWER", "REPORTER"];
+const TASK_ROLES: WorkflowTaskRole[] = ["ASSIGNEE", "REPORTER"];
 
 type ApprovalRuleListProps = {
   projectId: number;
@@ -189,7 +189,7 @@ function RuleGroup({
     roles.length > 0 ? "PROJECT_ROLE" : "TASK_ROLE",
   );
   const [projectRoleId, setProjectRoleId] = useState("");
-  const [taskRole, setTaskRole] = useState<WorkflowTaskRole>("REVIEWER");
+  const [taskRole, setTaskRole] = useState<WorkflowTaskRole>("ASSIGNEE");
   const [rejectStatusId, setRejectStatusId] = useState("");
 
   const rejectOptions = workflow.statuses.filter(

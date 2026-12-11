@@ -25,6 +25,7 @@ import DepartmentTaskFormModal from "@/features/department/components/Department
 import TaskConfigModal from "@/features/department/components/TaskConfigModal";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
 import FilterSelect from "@/features/department/components/FilterSelect";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import type { TaskPriority } from "@/features/department/types/department.type";
 import type {
   DepartmentTaskConfig,
@@ -67,6 +68,7 @@ export default function DepartmentTasksPage() {
 
   const [tasks, setTasks] = useState<DepartmentTaskItem[]>([]);
   const [members, setMembers] = useState<DepartmentTaskMember[]>([]);
+  const [departmentName, setDepartmentName] = useState("");
   const [config, setConfig] = useState<DepartmentTaskConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<ViewMode>("list");
@@ -93,6 +95,7 @@ export default function DepartmentTasksPage() {
       ]);
       setTasks(list.data.tasks);
       setMembers(list.data.members);
+      setDepartmentName(list.data.department.name);
       setConfig(nextConfig.data);
     } catch (error) {
       toastApiError(error);
@@ -166,9 +169,6 @@ export default function DepartmentTasksPage() {
       toastApiError(error);
     }
   };
-
-  const assigneeName = (task: DepartmentTaskItem) =>
-    task.assignee?.name ?? null;
 
   const statusSelect = (task: DepartmentTaskItem) => {
     const current = statuses.find((status) => status.id === task.statusId);
@@ -392,7 +392,20 @@ export default function DepartmentTasksPage() {
                   </span>
                 </TableCell>
                 <TableCell className="text-slate-600">
-                  {assigneeName(task) ?? (
+                  {task.assignee ? (
+                    <div className="flex items-center gap-2">
+                      <MemberAvatarCard
+                        userId={task.assignee.id}
+                        name={task.assignee.name}
+                        avatarUrl={task.assignee.avatarUrl}
+                        email={task.assignee.email}
+                        departmentName={departmentName}
+                        tone={task.assignee.id}
+                        className="size-7"
+                      />
+                      <span className="truncate">{task.assignee.name}</span>
+                    </div>
+                  ) : (
                     <span className="text-xs text-slate-400">
                       {t("department.tasks.unassigned")}
                     </span>
@@ -465,9 +478,26 @@ export default function DepartmentTasksPage() {
                         </span>
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-2">
-                        <span className="truncate text-xs text-slate-600">
-                          {assigneeName(task) ?? t("department.tasks.unassigned")}
-                        </span>
+                        {task.assignee ? (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <MemberAvatarCard
+                              userId={task.assignee.id}
+                              name={task.assignee.name}
+                              avatarUrl={task.assignee.avatarUrl}
+                              email={task.assignee.email}
+                              departmentName={departmentName}
+                              tone={task.assignee.id}
+                              className="size-6"
+                            />
+                            <span className="truncate text-xs text-slate-600">
+                              {task.assignee.name}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="truncate text-xs text-slate-600">
+                            {t("department.tasks.unassigned")}
+                          </span>
+                        )}
                         {statusSelect(task)}
                       </div>
                     </li>

@@ -1,4 +1,44 @@
-import type { PeriodKey } from "@/features/work/data/org-overview.mock";
+export type PeriodKey = "week" | "month" | "quarter";
+
+export type ProjectRow = {
+  id: string;
+  name: string;
+  sprint: string;
+  start: string;
+  end: string;
+  progress: number;
+  tasksDone: number;
+  tasksTotal: number;
+  tasksLate: number;
+  status: "slow" | "onTrack" | "done";
+  archived?: boolean;
+};
+
+export type WorkloadRow = {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+  email?: string | null;
+  departmentName?: string | null;
+  inProject: number;
+  outside: number;
+  overdue: number;
+};
+
+export type ActivityItem = {
+  id: string;
+  message: { vi: string; en: string };
+  time: { vi: string; en: string };
+  project: string;
+  actor: {
+    id: number;
+    name: string;
+    avatarUrl: string | null;
+    email: string | null;
+    departmentName: string;
+  } | null;
+  tone: "blue" | "emerald" | "violet" | "amber";
+};
 
 export type OrgDashboardCard = {
   value: number | null;
@@ -6,11 +46,7 @@ export type OrgDashboardCard = {
 };
 
 export type OrgDashboardCardKey =
-  | "onTime"
-  | "running"
-  | "lateProjects"
-  | "overdueTasks"
-  | "slowPeople";
+  "onTime" | "running" | "lateProjects" | "overdueTasks" | "slowPeople";
 
 export type OrgDashboardProject = {
   id: number;
@@ -38,6 +74,10 @@ export type OrgDashboardDepartment = {
 export type OrgDashboardWorkload = {
   id: number;
   name: string;
+  email: string | null;
+  avatarUrl: string | null;
+  departmentId: number | null;
+  departmentName: string | null;
   inProject: number;
   outside: number;
   overdue: number;
@@ -51,7 +91,11 @@ export type OrgDashboardTrend = {
 export type OrgDashboardActivity = {
   id: string;
   action: string;
+  actorId: number | null;
   actorName: string;
+  actorEmail: string | null;
+  actorAvatarUrl: string | null;
+  actorDepartmentName: string | null;
   taskCode: string;
   taskTitle: string;
   scopeName: string | null;
@@ -73,10 +117,24 @@ export type OrgDashboard = {
 };
 
 export type OrgDetailDepartment = OrgDashboardDepartment & {
-  members: Array<{ id: number; name: string; late: number; idle: number }>;
+  members: Array<{
+    id: number;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+    late: number;
+    idle: number;
+  }>;
 };
 
-export type OrgDetailWorkload = OrgDashboardWorkload & {
+export type OrgDetailWorkload = OrgDashboardWorkload;
+
+export type OrgTaskAssignee = {
+  id: number;
+  name: string;
+  email: string | null;
+  avatarUrl: string | null;
+  departmentId: number | null;
   departmentName: string | null;
 };
 
@@ -92,7 +150,21 @@ export type OrgDetail = {
   activities: OrgDashboardActivity[];
   slowTasks: {
     total: number;
-    items: Array<{ id: number; title: string; dueDate: string }>;
+    items: Array<{
+      id: number;
+      title: string;
+      dueDate: string;
+      projectId: number | null;
+      departmentId: number | null;
+      assignees: OrgTaskAssignee[];
+    }>;
   };
-  freshTasks: Array<{ id: number; title: string; createdAt: string }>;
+  freshTasks: Array<{
+    id: number;
+    title: string;
+    createdAt: string;
+    projectId: number | null;
+    departmentId: number | null;
+    assignees: OrgTaskAssignee[];
+  }>;
 };

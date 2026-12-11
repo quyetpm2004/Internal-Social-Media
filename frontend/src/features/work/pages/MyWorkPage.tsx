@@ -8,7 +8,6 @@ import type {
   MyTask,
   WorkCategory,
   WorkDue,
-  WorkRole,
   WorkScope,
 } from "@/features/work/types/work.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
@@ -28,8 +27,6 @@ const DUE_ORDER: DueBucket[] = [
   "finished",
   "none",
 ];
-const MINE_ROLES: WorkRole[] = ["ASSIGNEE", "REVIEWER"];
-const ASSIGNED_ROLES: WorkRole[] = ["REPORTER"];
 
 const categoryTone: Record<WorkCategory, { dot: string; active: string }> = {
   TODO: { dot: "bg-blue-500", active: "border-blue-500 text-blue-600" },
@@ -130,7 +127,6 @@ export default function MyWorkPage() {
   const [query, setQuery] = useState("");
   const [keyword, setKeyword] = useState("");
   const [projectId, setProjectId] = useState<number | "all">("all");
-  const [role, setRole] = useState<"all" | WorkRole>("all");
   const [due, setDue] = useState<DueFilter>("all");
   const [categories, setCategories] = useState<WorkCategory[]>(OPEN_CATEGORIES);
   const [groupBy, setGroupBy] = useState<GroupBy>("due");
@@ -142,7 +138,6 @@ export default function MyWorkPage() {
 
   const today = vietnamTodayIso();
   const weekEnd = addIsoDays(today, 7);
-  const roleOptions = tab === "mine" ? MINE_ROLES : ASSIGNED_ROLES;
   const openPreset = sameCategories(categories, OPEN_CATEGORIES);
   const allPreset = sameCategories(categories, CATEGORIES);
 
@@ -161,7 +156,6 @@ export default function MyWorkPage() {
       .getMyTasks({
         scope: tab,
         q: keyword || undefined,
-        role: role === "all" ? undefined : role,
         due: due === "all" ? undefined : due,
       })
       .then((response) => {
@@ -185,7 +179,7 @@ export default function MyWorkPage() {
       .finally(() => {
         if (requestId === requestRef.current) setLoading(false);
       });
-  }, [tab, keyword, role, due]);
+  }, [tab, keyword, due]);
 
   const projects = useMemo(() => {
     const names = new Map<number, string>();
@@ -275,7 +269,6 @@ export default function MyWorkPage() {
                 setTasks([]);
                 setTab(key);
                 setProjectId("all");
-                setRole("all");
               }}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-2 border-b-2 pb-2.5 text-sm font-medium",
@@ -321,18 +314,6 @@ export default function MyWorkPage() {
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          value={role}
-          label={t("pages.myWork.allRoles")}
-          onChange={(value) => setRole(value as "all" | WorkRole)}
-        >
-          <option value="all">{t("pages.myWork.allRoles")}</option>
-          {roleOptions.map((item) => (
-            <option key={item} value={item}>
-              {t(`pages.myWork.role.${item}`)}
             </option>
           ))}
         </SelectField>

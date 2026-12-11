@@ -35,7 +35,7 @@ type StatusFlags = {
 type ApprovalRuleFields = {
   approverType: "PROJECT_ROLE" | "TASK_ROLE";
   projectRoleId: number | null;
-  taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER" | null;
+  taskRole: "ASSIGNEE" | "REPORTER" | null;
   minApprovals: number;
   onRejectStatusId: number;
 };

@@ -10,7 +10,14 @@ const departmentSelect = {
   description: true,
   createdAt: true,
   updatedAt: true,
-  manager: { select: { id: true, fullName: true, email: true } },
+  manager: {
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      profile: { select: { avatarKey: true } },
+    },
+  },
   _count: { select: { users: true } },
 } as const;
 

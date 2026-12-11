@@ -9,8 +9,12 @@ function toIsoDate(value: Date | null) {
   return value ? value.toISOString().slice(0, 10) : null;
 }
 
-export function mapDepartmentTaskListItem(task: DepartmentTaskListRow) {
+export function mapDepartmentTaskListItem(
+  task: DepartmentTaskListRow,
+  avatarUrls: Map<string, string>,
+) {
   const assignee = task.members[0]?.user;
+  const avatarKey = assignee?.profile?.avatarKey;
   return {
     id: task.id,
     code: task.code,
@@ -23,7 +27,14 @@ export function mapDepartmentTaskListItem(task: DepartmentTaskListRow) {
     estimatedMinutes: task.estimatedMinutes,
     completedAt: task.completedAt,
     createdAt: task.createdAt,
-    assignee: assignee ? { id: assignee.id, name: assignee.fullName } : null,
+    assignee: assignee
+      ? {
+          id: assignee.id,
+          name: assignee.fullName,
+          email: assignee.email,
+          avatarUrl: avatarKey ? (avatarUrls.get(avatarKey) ?? null) : null,
+        }
+      : null,
   };
 }
 

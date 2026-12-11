@@ -9,9 +9,28 @@ import type {
 } from "@/modules/department/department.schema";
 import { AUDIT_ACTIONS } from "@/shared/audit";
 import * as departmentRepo from "@/modules/department/department.repository";
+import { getFileUrl } from "@/modules/file/file.service";
+
+const AVATAR_URL_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+type DepartmentRecord = NonNullable<
+  Awaited<ReturnType<typeof departmentRepo.findDepartmentById>>
+>;
+
+async function presentDepartment(department: DepartmentRecord) {
+  const { manager, ...rest } = department;
+  if (!manager) return { ...rest, manager: null };
+
+  const { profile, ...managerInfo } = manager;
+  const avatarUrl = profile?.avatarKey
+    ? await getFileUrl(profile.avatarKey, AVATAR_URL_TTL_SECONDS)
+    : null;
+  return { ...rest, manager: { ...managerInfo, avatarUrl } };
+}
 
 export async function getAllDepartments() {
-  return departmentRepo.findAllDepartments();
+  const departments = await departmentRepo.findAllDepartments();
+  return Promise.all(departments.map(presentDepartment));
 }
 
 async function requireDepartment(departmentId: number) {
@@ -29,7 +48,7 @@ async function assertNameAvailable(name: string, exceptId?: number) {
 
 export async function createDepartment(input: CreateDepartmentInput) {
   await assertNameAvailable(input.name);
-  return departmentRepo.createDepartment(input);
+  return presentDepartment(await departmentRepo.createDepartment(input));
 }
 
 export async function updateDepartment(
@@ -40,7 +59,9 @@ export async function updateDepartment(
   if (input.name !== undefined) {
     await assertNameAvailable(input.name, departmentId);
   }
-  return departmentRepo.updateDepartment(departmentId, input);
+  return presentDepartment(
+    await departmentRepo.updateDepartment(departmentId, input),
+  );
 }
 
 export async function deleteDepartment(departmentId: number) {
@@ -117,7 +138,7 @@ export async function appointManager(
       targetEmail: user.email,
     },
   });
-  return requireDepartment(department.id);
+  return presentDepartment(await requireDepartment(department.id));
 }
 
 export async function dismissManager(actorId: number, departmentId: number) {
@@ -137,5 +158,5 @@ export async function dismissManager(actorId: number, departmentId: number) {
       userId: department.manager.id,
     },
   });
-  return requireDepartment(department.id);
+  return presentDepartment(await requireDepartment(department.id));
 }

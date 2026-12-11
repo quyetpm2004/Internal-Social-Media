@@ -803,7 +803,6 @@ export default function WorkflowPanel({
                     className={selectClass}
                   >
                     <option value="ASSIGNEE">ASSIGNEE</option>
-                    <option value="REVIEWER">REVIEWER</option>
                     <option value="REPORTER">REPORTER</option>
                   </select>
                 )}

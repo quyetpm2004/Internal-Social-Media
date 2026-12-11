@@ -1233,7 +1233,7 @@ export function findDuplicateProjectApprovalRule(input: {
   transitionId: number;
   approverType: "PROJECT_ROLE" | "TASK_ROLE";
   projectRoleId: number | null;
-  taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER" | null;
+  taskRole: "ASSIGNEE" | "REPORTER" | null;
   excludeId?: number;
 }) {
   return prisma.projectApprovalRule.findFirst({
@@ -1263,7 +1263,7 @@ export function createProjectApprovalRule(
     transitionId: number;
     approverType: "PROJECT_ROLE" | "TASK_ROLE";
     projectRoleId: number | null;
-    taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER" | null;
+    taskRole: "ASSIGNEE" | "REPORTER" | null;
     minApprovals: number;
     onRejectStatusId: number;
   },
@@ -1284,7 +1284,7 @@ export function updateProjectApprovalRule(
   data: {
     approverType: "PROJECT_ROLE" | "TASK_ROLE";
     projectRoleId: number | null;
-    taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER" | null;
+    taskRole: "ASSIGNEE" | "REPORTER" | null;
     minApprovals: number;
     onRejectStatusId: number;
   },

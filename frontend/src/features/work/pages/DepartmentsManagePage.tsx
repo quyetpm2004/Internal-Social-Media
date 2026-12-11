@@ -25,6 +25,7 @@ import {
   type OrgMember,
 } from "@/features/department/api/department-org.api";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -43,9 +44,18 @@ function ManagerLine({
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5">
       <div className="flex min-w-0 items-center gap-2 text-sm">
-        <Crown
-          className={manager ? "size-4 text-amber-500" : "size-4 text-slate-300"}
-        />
+        {manager ? (
+          <MemberAvatarCard
+            userId={manager.id}
+            name={manager.fullName}
+            avatarUrl={manager.avatarUrl}
+            departmentName={department.name}
+            position={t("director.positionManager")}
+            tone={manager.id}
+          />
+        ) : (
+          <Crown className="size-4 text-slate-300" />
+        )}
         <span className="truncate font-medium text-slate-700">
           {manager?.fullName ?? t("director.noManager")}
         </span>
@@ -75,10 +85,6 @@ function ManagerLine({
   );
 }
 
-/**
- * Giám đốc: quản lý cơ cấu tổ chức. Bổ nhiệm/miễn nhiệm trưởng phòng là một thao tác
- * duy nhất ở backend (đổi role, gán managerId, đổi chức danh, chuyển phòng).
- */
 export default function DepartmentsManagePage() {
   const { t } = useTranslation();
   const [departments, setDepartments] = useState<OrgDepartment[]>([]);
@@ -86,19 +92,25 @@ export default function DepartmentsManagePage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
-  const [formTarget, setFormTarget] = useState<OrgDepartment | "new" | null>(null);
+  const [formTarget, setFormTarget] = useState<OrgDepartment | "new" | null>(
+    null,
+  );
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
 
   const [deleting, setDeleting] = useState<OrgDepartment | null>(null);
   const [dismissing, setDismissing] = useState<OrgDepartment | null>(null);
 
-  const [appointTarget, setAppointTarget] = useState<OrgDepartment | null>(null);
+  const [appointTarget, setAppointTarget] = useState<OrgDepartment | null>(
+    null,
+  );
   const [appointQuery, setAppointQuery] = useState("");
   const [appointees, setAppointees] = useState<Appointee[]>([]);
   const [candidateId, setCandidateId] = useState<number | null>(null);
 
-  const [transferTarget, setTransferTarget] = useState<OrgDepartment | null>(null);
+  const [transferTarget, setTransferTarget] = useState<OrgDepartment | null>(
+    null,
+  );
   const [transferMembers, setTransferMembers] = useState<OrgMember[]>([]);
   const [transferTo, setTransferTo] = useState<Record<number, string>>({});
 
@@ -189,13 +201,20 @@ export default function DepartmentsManagePage() {
 
   const saveForm = async () => {
     if (!formTarget || !name.trim()) return;
-    const payload = { name: name.trim(), description: description.trim() || null };
+    const payload = {
+      name: name.trim(),
+      description: description.trim() || null,
+    };
     const ok = await run(
       () =>
         formTarget === "new"
           ? departmentOrgApi.create(payload)
           : departmentOrgApi.update(formTarget.id, payload),
-      t(formTarget === "new" ? "director.toast.created" : "director.toast.updated"),
+      t(
+        formTarget === "new"
+          ? "director.toast.created"
+          : "director.toast.updated",
+      ),
     );
     if (ok) setFormTarget(null);
   };
@@ -241,7 +260,9 @@ export default function DepartmentsManagePage() {
       t("director.toast.transferred", { name: member.name }),
     );
     if (ok) {
-      setTransferMembers((list) => list.filter((item) => item.id !== member.id));
+      setTransferMembers((list) =>
+        list.filter((item) => item.id !== member.id),
+      );
     }
   };
 
@@ -256,7 +277,9 @@ export default function DepartmentsManagePage() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900">
               {t("director.title")}
             </h1>
-            <p className="mt-0.5 text-sm text-slate-500">{t("director.subtitle")}</p>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {t("director.subtitle")}
+            </p>
           </div>
         </div>
         <button
@@ -303,7 +326,9 @@ export default function DepartmentsManagePage() {
       </section>
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-slate-400">{t("common.loading")}</p>
+        <p className="py-10 text-center text-sm text-slate-400">
+          {t("common.loading")}
+        </p>
       ) : (
         <section className="grid gap-4 lg:grid-cols-2">
           {departments.map((department) => (
@@ -397,7 +422,10 @@ export default function DepartmentsManagePage() {
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
-          <Field label={t("director.form.description")} htmlFor="department-description">
+          <Field
+            label={t("director.form.description")}
+            htmlFor="department-description"
+          >
             <Input
               id="department-description"
               value={description}
@@ -444,7 +472,8 @@ export default function DepartmentsManagePage() {
                     </span>
                     <span className="block truncate text-xs text-slate-400">
                       {person.email} ·{" "}
-                      {person.department?.name ?? t("director.form.noDepartment")}
+                      {person.department?.name ??
+                        t("director.form.noDepartment")}
                     </span>
                   </span>
                 </label>
@@ -458,7 +487,9 @@ export default function DepartmentsManagePage() {
       <Modal
         open={transferTarget !== null}
         onClose={() => setTransferTarget(null)}
-        title={t("director.transfer.title", { name: transferTarget?.name ?? "" })}
+        title={t("director.transfer.title", {
+          name: transferTarget?.name ?? "",
+        })}
         size="xl"
         hideFooter
       >
@@ -473,12 +504,22 @@ export default function DepartmentsManagePage() {
                 key={member.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5"
               >
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-slate-800">
-                    {member.name}
-                  </span>
-                  <span className="block truncate text-xs text-slate-400">
-                    {member.position?.name ?? member.email}
+                <span className="flex min-w-0 items-center gap-3">
+                  <MemberAvatarCard
+                    userId={member.id}
+                    name={member.name}
+                    avatarUrl={member.avatarUrl}
+                    departmentName={transferTarget?.name ?? ""}
+                    position={member.position?.name}
+                    tone={member.id}
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-slate-800">
+                      {member.name}
+                    </span>
+                    <span className="block truncate text-xs text-slate-400">
+                      {member.position?.name ?? member.email}
+                    </span>
                   </span>
                 </span>
                 {member.isLeader ? (
@@ -497,7 +538,9 @@ export default function DepartmentsManagePage() {
                           }))
                         }
                       >
-                        <option value="">{t("director.transfer.choose")}</option>
+                        <option value="">
+                          {t("director.transfer.choose")}
+                        </option>
                         {departments
                           .filter((item) => item.id !== transferTarget?.id)
                           .map((item) => (
@@ -539,7 +582,9 @@ export default function DepartmentsManagePage() {
       <ConfirmModal
         open={deleting !== null}
         title={t("director.deleteTitle")}
-        description={t("director.deleteDescription", { name: deleting?.name ?? "" })}
+        description={t("director.deleteDescription", {
+          name: deleting?.name ?? "",
+        })}
         confirmText={t("common.delete")}
         loading={saving}
         onCancel={() => setDeleting(null)}

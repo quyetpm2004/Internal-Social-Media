@@ -1,9 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import {
-  periodRanges,
-  type PeriodKey,
-} from "@/features/work/data/org-overview.mock";
+import type { PeriodKey } from "@/features/work/types/org-overview.type";
 
 type PeriodSwitchProps = {
   period: PeriodKey;
@@ -16,16 +13,17 @@ const periods: PeriodKey[] = ["week", "month", "quarter"];
 export default function PeriodSwitch({
   period,
   onChange,
-  range: customRange,
+  range,
 }: PeriodSwitchProps) {
   const { t } = useTranslation();
-  const range = customRange ?? periodRanges[period];
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span className="text-sm text-slate-500 tabular-nums">
-        {range.from} → {range.to}
-      </span>
+      {range && (
+        <span className="text-sm text-slate-500 tabular-nums">
+          {range.from} → {range.to}
+        </span>
+      )}
       <div className="inline-flex rounded-xl bg-slate-100 p-1">
         {periods.map((key) => (
           <button

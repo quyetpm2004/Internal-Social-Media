@@ -26,7 +26,7 @@ import { useDepartmentScope } from "@/features/department/context/department-sco
 import { departmentMemberKpiApi } from "@/features/department/api/department-member-kpi.api";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
 import FilterSelect from "@/features/department/components/FilterSelect";
-import MemberAvatar from "@/features/department/components/MemberAvatar";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import SegmentedControl from "@/features/department/components/SegmentedControl";
 import type {
   DepartmentKpi,
@@ -314,7 +314,16 @@ export default function DepartmentKpiPage() {
                       to={`${basePath}/member-kpi?member=${item.id}`}
                       className="flex items-center gap-2.5 hover:underline"
                     >
-                      <MemberAvatar id={item.id} name={item.name} />
+                      <MemberAvatarCard
+                        userId={item.id}
+                        name={item.name}
+                        avatarUrl={item.avatarUrl}
+                        email={item.email}
+                        departmentName={data.department.name}
+                        position={item.position ?? undefined}
+                        tone={item.id}
+                        className="size-8"
+                      />
                       <span className="font-medium text-slate-800">
                         {item.name}
                       </span>
@@ -438,7 +447,16 @@ export default function DepartmentKpiPage() {
                     key={item.id}
                     className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
                   >
-                    <MemberAvatar id={item.id} name={item.name} />
+                    <MemberAvatarCard
+                      userId={item.id}
+                      name={item.name}
+                      avatarUrl={item.avatarUrl}
+                      email={item.email}
+                      departmentName={data.department.name}
+                      position={item.position ?? undefined}
+                      tone={item.id}
+                      className="size-8"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-800">
                         {item.name}

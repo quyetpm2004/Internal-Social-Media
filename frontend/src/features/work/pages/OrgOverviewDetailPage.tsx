@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Loader2, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Info,
+  Loader2,
+  Search,
+  X,
+} from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import ActivityList from "@/features/work/components/overview/ActivityList";
 import DepartmentHeatmap from "@/features/work/components/overview/DepartmentHeatmap";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import OverviewPanel from "@/features/work/components/overview/OverviewPanel";
 import PeriodSwitch from "@/features/work/components/overview/PeriodSwitch";
 import ProjectHealthChart from "@/features/work/components/overview/ProjectHealthChart";
@@ -19,12 +27,12 @@ import {
   type OverviewSection,
   type ProjectHealth,
 } from "@/features/work/data/org-overview-dashboard";
-import {
-  avatarTones,
-  type PeriodKey,
-} from "@/features/work/data/org-overview.mock";
+import type { PeriodKey } from "@/features/work/types/org-overview.type";
 import { useOverviewPeriod } from "@/features/work/hooks/use-overview-period";
-import type { OrgDetail } from "@/features/work/types/org-overview.type";
+import type {
+  OrgDetail,
+  OrgTaskAssignee,
+} from "@/features/work/types/org-overview.type";
 import {
   relativeAge,
   toActivityItems,
@@ -32,6 +40,15 @@ import {
   toProjectHealthList,
   toShortDayMonth,
 } from "@/features/work/utils/org-overview.mapper";
+
+const MAX_DEPARTMENT_MEMBERS = 5;
+const ACTIVITY_RETENTION_DAYS = 90;
+
+function toLocalDay(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
 function pickText(language: string, value: { vi: string; en: string }) {
   return language.startsWith("en") ? value.en : value.vi;
@@ -64,7 +81,7 @@ function ProjectCard({ project }: { project: ProjectHealth }) {
   const color = healthColors[project.level];
 
   return (
-    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <article className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-slate-900">
@@ -81,7 +98,7 @@ function ProjectCard({ project }: { project: ProjectHealth }) {
           {t(`pages.orgDashboard.health.${project.level}`)}
         </span>
       </div>
-      <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
+      <div className="mt-2.5 flex items-center justify-between text-xs text-slate-500">
         <span>{t("pages.workOverview.colProgress")}</span>
         <span className="font-semibold text-slate-800 tabular-nums">
           {project.progress}%
@@ -97,7 +114,7 @@ function ProjectCard({ project }: { project: ProjectHealth }) {
           style={{ left: `${project.elapsed}%` }}
         />
       </div>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
         <span>
           {t("pages.workOverview.colTasks")}:{" "}
           <span className="font-semibold text-slate-800">
@@ -124,25 +141,25 @@ function ProjectsSection({ data }: { data: OrgDetail }) {
   const levels: HealthLevel[] = ["danger", "warn", "ok"];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="grid gap-3 xl:grid-cols-12">
         <OverviewPanel
           title={t("pages.orgDashboard.health.title")}
-          className="xl:col-span-6"
+          className="xl:col-span-5"
         >
-          <ProjectHealthChart projects={active} />
+          <ProjectHealthChart projects={active} className="h-80" />
         </OverviewPanel>
-        <section className="grid gap-3 sm:grid-cols-3 xl:col-span-6 xl:grid-cols-1 xl:grid-rows-3">
+        <section className="grid gap-3 sm:grid-cols-3 xl:col-span-7 xl:grid-cols-1 xl:grid-rows-3">
           {levels.map((level) => {
             const items = active.filter((item) => item.level === level);
             return (
               <article
                 key={level}
-                className="flex flex-col justify-center rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+                className="flex flex-col justify-center rounded-2xl border border-slate-200/80 bg-white px-4 py-2 shadow-sm"
               >
                 <div className="flex items-baseline gap-2">
                   <span
-                    className="text-3xl font-bold tabular-nums"
+                    className="text-2xl font-bold tabular-nums"
                     style={{ color: healthColors[level] }}
                   >
                     {items.length}
@@ -151,7 +168,7 @@ function ProjectsSection({ data }: { data: OrgDetail }) {
                     {t(`pages.orgDashboard.health.${level}`)}
                   </span>
                 </div>
-                <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                   {items.map((item) => item.name).join(" · ")}
                 </p>
               </article>
@@ -191,13 +208,6 @@ function metricTone(value: number | null, metric: "late" | "idle" | "kpi") {
   return "bg-slate-50 text-slate-400";
 }
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  const last = parts[parts.length - 1] ?? "";
-  const first = parts[0]?.[0] ?? "";
-  return `${first}${last[0] ?? ""}`.toUpperCase();
-}
-
 function DepartmentsSection({ data }: { data: OrgDetail }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -234,7 +244,12 @@ function DepartmentsSection({ data }: { data: OrgDetail }) {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-slate-900">
-                  {row.name}
+                  <Link
+                    to={`/work/departments/${row.id}`}
+                    className="hover:text-primary hover:underline"
+                  >
+                    {row.name}
+                  </Link>
                 </h3>
                 <span className="text-xs text-slate-400">
                   {t("pages.orgDashboard.members", { count: row.headcount })}
@@ -259,32 +274,55 @@ function DepartmentsSection({ data }: { data: OrgDetail }) {
                 ))}
               </div>
               <ul className="mt-3 space-y-1.5">
-                {source?.members.map((member) => (
-                  <li
-                    key={member.id}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
-                  >
-                    <span className="truncate font-medium text-slate-700">
-                      {member.name}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      {member.late > 0 && (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-600">
-                          {t("pages.orgDashboard.heat.late")} {member.late}
-                        </span>
-                      )}
-                      {member.idle > 0 && (
-                        <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-700">
-                          {t("pages.orgDashboard.heat.idle")} {member.idle}
-                        </span>
-                      )}
-                      {member.late === 0 && member.idle === 0 && (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </span>
-                  </li>
-                ))}
+                {source?.members
+                  .slice(0, MAX_DEPARTMENT_MEMBERS)
+                  .map((member, index) => (
+                    <li
+                      key={member.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <MemberAvatarCard
+                          userId={member.id}
+                          name={member.name}
+                          avatarUrl={member.avatarUrl}
+                          email={member.email}
+                          departmentName={row.name}
+                          tone={index}
+                        />
+                        <Link
+                          to={`/work/departments/${row.id}/member-kpi?member=${member.id}`}
+                          className="truncate font-medium text-slate-700 hover:text-primary hover:underline"
+                        >
+                          {member.name}
+                        </Link>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {member.late > 0 && (
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-600">
+                            {t("pages.orgDashboard.heat.late")} {member.late}
+                          </span>
+                        )}
+                        {member.idle > 0 && (
+                          <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-700">
+                            {t("pages.orgDashboard.heat.idle")} {member.idle}
+                          </span>
+                        )}
+                        {member.late === 0 && member.idle === 0 && (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
               </ul>
+              <div className="mt-3 flex justify-end">
+                <Link
+                  to={`/work/departments/${row.id}`}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {t("pages.workOverview.seeAll")}
+                </Link>
+              </div>
             </article>
           );
         })}
@@ -312,7 +350,7 @@ function WorkloadSection({ data }: { data: OrgDetail }) {
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+        <table className="w-full min-w-140 text-left text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-xs text-slate-400">
               <th className="px-2 py-2 font-medium">
@@ -352,16 +390,21 @@ function WorkloadSection({ data }: { data: OrgDetail }) {
                   className="border-b border-slate-50 last:border-0"
                 >
                   <td className="px-2 py-2.5">
-                    <span className="inline-flex items-center gap-2.5 font-medium text-slate-800">
-                      <span
-                        className={cn(
-                          "flex size-7 items-center justify-center rounded-full text-[10px] font-semibold text-white",
-                          avatarTones[index % avatarTones.length],
-                        )}
+                    <span className="flex min-w-0 items-center gap-2">
+                      <MemberAvatarCard
+                        userId={row.id}
+                        name={row.name}
+                        avatarUrl={row.avatarUrl}
+                        email={row.email}
+                        departmentName={row.departmentName || ""}
+                        tone={index}
+                      />
+                      <Link
+                        to={`/work/departments/${row.departmentId}/member-kpi?member=${row.id}`}
+                        className="truncate font-medium text-slate-800 hover:text-primary hover:underline"
                       >
-                        {initials(row.name)}
-                      </span>
-                      {row.name}
+                        {row.name}
+                      </Link>
                     </span>
                   </td>
                   <td className="px-2 py-2.5 text-slate-600">
@@ -395,7 +438,17 @@ function WorkloadSection({ data }: { data: OrgDetail }) {
 function ActivitySection({ data }: { data: OrgDetail }) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
-  const items = toActivityItems(data.activities).filter((item) => {
+  const [day, setDay] = useState("");
+  const today = new Date();
+  const maxDay = toLocalDay(today);
+  const earliest = new Date(today);
+  earliest.setDate(earliest.getDate() - ACTIVITY_RETENTION_DAYS);
+  const minDay = toLocalDay(earliest);
+  const items = toActivityItems(
+    data.activities.filter(
+      (activity) => !day || toLocalDay(new Date(activity.occurredAt)) === day,
+    ),
+  ).filter((item) => {
     const needle = query.trim().toLowerCase();
     return (
       pickText(i18n.language, item.message).toLowerCase().includes(needle) ||
@@ -407,13 +460,43 @@ function ActivitySection({ data }: { data: OrgDetail }) {
     <OverviewPanel
       title={t("pages.orgDashboard.activity.title")}
       extra={
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          placeholder={t("pages.workOverview.searchActivity")}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-400">
+            <CalendarDays className="size-3.5" />
+            <input
+              type="date"
+              value={day}
+              min={minDay}
+              max={maxDay}
+              onChange={(event) => setDay(event.target.value)}
+              aria-label={t("pages.workOverview.activityDate")}
+              className="bg-transparent text-slate-700 outline-none"
+            />
+            {day && (
+              <button
+                type="button"
+                onClick={() => setDay("")}
+                aria-label={t("pages.workOverview.clearDate")}
+                className="cursor-pointer text-slate-400 hover:text-slate-700"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </label>
+          <SearchBox
+            value={query}
+            onChange={setQuery}
+            placeholder={t("pages.workOverview.searchActivity")}
+          />
+        </div>
       }
     >
+      <p className="mb-3 flex items-center gap-1.5 text-xs text-slate-400">
+        <Info className="size-3.5 shrink-0" />
+        {t("pages.workOverview.activityRetention", {
+          days: ACTIVITY_RETENTION_DAYS,
+        })}
+      </p>
       {items.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-400">
           {t("pages.workOverview.noMatch")}
@@ -425,6 +508,74 @@ function ActivitySection({ data }: { data: OrgDetail }) {
         />
       )}
     </OverviewPanel>
+  );
+}
+
+function AssigneeList({
+  assignees,
+  className,
+}: {
+  assignees: OrgTaskAssignee[];
+  className?: string;
+}) {
+  if (assignees.length === 0) return null;
+
+  return (
+    <span className={cn("flex min-w-0 items-center gap-2", className)}>
+      {assignees.map((assignee, index) => (
+        <span key={assignee.id} className="flex min-w-0 items-center gap-1.5">
+          <MemberAvatarCard
+            userId={assignee.id}
+            name={assignee.name}
+            avatarUrl={assignee.avatarUrl}
+            email={assignee.email}
+            departmentName={assignee.departmentName ?? "—"}
+            tone={assignee.id + index}
+            className="shrink-0"
+          />
+          <span className="min-w-0 truncate text-xs font-medium text-slate-600">
+            {assignee.name}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function taskPath(task: {
+  id: number;
+  projectId: number | null;
+  departmentId: number | null;
+}) {
+  if (task.projectId !== null) {
+    return `/projects/${task.projectId}?tab=tasks&task=${task.id}`;
+  }
+  if (task.departmentId !== null) {
+    return `/work/departments/${task.departmentId}/tasks?task=${task.id}`;
+  }
+  return null;
+}
+
+function TaskTitle({
+  task,
+  className,
+}: {
+  task: {
+    id: number;
+    title: string;
+    projectId: number | null;
+    departmentId: number | null;
+  };
+  className?: string;
+}) {
+  const path = taskPath(task);
+  if (!path) return <p className={className}>{task.title}</p>;
+  return (
+    <p className={className}>
+      <Link to={path} className="hover:text-primary hover:underline">
+        {task.title}
+      </Link>
+    </p>
   );
 }
 
@@ -457,9 +608,11 @@ function RisksSection({ data }: { data: OrgDetail }) {
                 className="flex items-center gap-3 rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2.5"
               >
                 <span className="size-2 shrink-0 rounded-full bg-rose-500" />
-                <p className="min-w-0 flex-1 text-sm text-slate-700">
-                  {task.title}
-                </p>
+                <TaskTitle
+                  task={task}
+                  className="min-w-0 flex-1 text-sm text-slate-700"
+                />
+                <AssigneeList assignees={task.assignees} className="shrink-0" />
                 <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-rose-600">
                   {t("pages.workOverview.lateSince", {
                     date: toShortDayMonth(task.dueDate),
@@ -479,10 +632,13 @@ function RisksSection({ data }: { data: OrgDetail }) {
                 key={item.id}
                 className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5"
               >
-                <p className="text-sm text-slate-700">{item.title}</p>
-                <p className="text-xs text-slate-400">
-                  {t(`pages.workOverview.${age.unit}`, { count: age.count })}
-                </p>
+                <TaskTitle task={item} className="text-sm text-slate-700" />
+                <div className="flex items-center justify-between gap-2">
+                  <AssigneeList assignees={item.assignees} />
+                  <p className="shrink-0 text-xs text-slate-400">
+                    {t(`pages.workOverview.${age.unit}`, { count: age.count })}
+                  </p>
+                </div>
               </li>
             );
           })}
