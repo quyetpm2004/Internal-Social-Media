@@ -5,19 +5,13 @@ import Modal from "@/components/shared/Modal";
 import Select from "@/components/shared/Select";
 import type {
   ProjectWorkflowApprovalRule,
-  ProjectWorkflowRole,
   ProjectWorkflowStatusDetail,
   SaveProjectApprovalRulePayload,
-  WorkflowApproverType,
-  WorkflowTaskRole,
 } from "@/features/project/types/project.type";
-
-const TASK_ROLES: WorkflowTaskRole[] = ["ASSIGNEE", "REPORTER"];
 
 type ApprovalRuleFormModalProps = {
   open: boolean;
   rule: ProjectWorkflowApprovalRule | null;
-  roles: ProjectWorkflowRole[];
   statuses: ProjectWorkflowStatusDetail[];
   toStatusId: number;
   submitting: boolean;
@@ -28,7 +22,6 @@ type ApprovalRuleFormModalProps = {
 export default function ApprovalRuleFormModal({
   open,
   rule,
-  roles,
   statuses,
   toStatusId,
   submitting,
@@ -36,10 +29,6 @@ export default function ApprovalRuleFormModal({
   onSubmit,
 }: ApprovalRuleFormModalProps) {
   const { t } = useTranslation();
-  const [approverType, setApproverType] =
-    useState<WorkflowApproverType>("PROJECT_ROLE");
-  const [projectRoleId, setProjectRoleId] = useState("");
-  const [taskRole, setTaskRole] = useState<WorkflowTaskRole>("ASSIGNEE");
   const [rejectStatusId, setRejectStatusId] = useState("");
   const [error, setError] = useState("");
 
@@ -47,9 +36,6 @@ export default function ApprovalRuleFormModal({
 
   useEffect(() => {
     if (!open || !rule) return;
-    setApproverType(rule.approverType);
-    setProjectRoleId(rule.projectRoleId ? String(rule.projectRoleId) : "");
-    setTaskRole(rule.taskRole ?? "ASSIGNEE");
     setRejectStatusId(String(rule.onRejectStatusId));
     setError("");
   }, [open, rule]);
@@ -60,18 +46,7 @@ export default function ApprovalRuleFormModal({
       setError(t("pages.projects.workflowPanel.rejectRequired"));
       return;
     }
-    if (approverType === "PROJECT_ROLE" && !projectRoleId) {
-      setError(t("pages.projects.workflowPanel.roleRequired"));
-      return;
-    }
-    onSubmit({
-      approverType,
-      projectRoleId:
-        approverType === "PROJECT_ROLE" ? Number(projectRoleId) : null,
-      taskRole: approverType === "TASK_ROLE" ? taskRole : null,
-      minApprovals: 1,
-      onRejectStatusId: Number(rejectStatusId),
-    });
+    onSubmit({ onRejectStatusId: Number(rejectStatusId) });
   };
 
   return (
@@ -91,55 +66,6 @@ export default function ApprovalRuleFormModal({
           className="space-y-4"
           onSubmit={handleSubmit}
         >
-          <Field label={t("pages.projects.workflowPanel.approverType")}>
-            <Select
-              value={approverType}
-              onChange={(event) => {
-                setApproverType(event.target.value as WorkflowApproverType);
-                setProjectRoleId("");
-              }}
-            >
-              <option value="PROJECT_ROLE" disabled={roles.length === 0}>
-                {t("pages.projects.workflowPanel.projectRole")}
-              </option>
-              <option value="TASK_ROLE">
-                {t("pages.projects.workflowPanel.taskRole")}
-              </option>
-            </Select>
-          </Field>
-          {approverType === "PROJECT_ROLE" ? (
-            <Field label={t("pages.projects.workflowPanel.role")}>
-              <Select
-                value={projectRoleId}
-                onChange={(event) => setProjectRoleId(event.target.value)}
-                required
-              >
-                <option value="">
-                  {t("pages.projects.workflowPanel.chooseRole")}
-                </option>
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : (
-            <Field label={t("pages.projects.workflowPanel.role")}>
-              <Select
-                value={taskRole}
-                onChange={(event) =>
-                  setTaskRole(event.target.value as WorkflowTaskRole)
-                }
-              >
-                {TASK_ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {t(`pages.projects.workflowPanel.taskRoles.${role}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
           <Field label={t("pages.projects.workflowPanel.rejectStatus")}>
             <Select
               value={rejectStatusId}

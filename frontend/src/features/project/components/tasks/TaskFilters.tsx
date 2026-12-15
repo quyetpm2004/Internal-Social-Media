@@ -23,8 +23,10 @@ type TaskFiltersProps = {
   statusIds: number[];
   assigneeId: number | null;
   reporterId: number | null;
+  reviewerId: number | null;
   onAssigneeChange: (value: number | null) => void;
   onReporterChange: (value: number | null) => void;
+  onReviewerChange: (value: number | null) => void;
   onClearPeople: () => void;
   date: string;
   onDateChange: (value: string) => void;
@@ -57,8 +59,10 @@ export default function TaskFilters({
   statusIds,
   assigneeId,
   reporterId,
+  reviewerId,
   onAssigneeChange,
   onReporterChange,
+  onReviewerChange,
   onClearPeople,
   date,
   onDateChange,
@@ -118,6 +122,14 @@ export default function TaskFilters({
           name: memberName(members, reporterId),
           role: t("pages.projects.tasks.reporter"),
           onRemove: () => onReporterChange(null),
+        }
+      : null,
+    reviewerId != null
+      ? {
+          id: "reviewer",
+          name: memberName(members, reviewerId),
+          role: t("pages.projects.tasks.reviewer"),
+          onRemove: () => onReviewerChange(null),
         }
       : null,
   ].filter((item) => item != null);
@@ -309,6 +321,12 @@ export default function TaskFilters({
                   value={reporterId}
                   members={members}
                   onChange={onReporterChange}
+                />
+                <PersonSection
+                  label={t("pages.projects.tasks.reviewer")}
+                  value={reviewerId}
+                  members={members}
+                  onChange={onReviewerChange}
                 />
               </div>
             </div>

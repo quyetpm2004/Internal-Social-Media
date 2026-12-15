@@ -53,6 +53,7 @@ export type ApproveTaskProposalPayload = {
   dueDate: string | null;
   estimatedMinutes: number | null;
   assignees: Array<{ projectRoleId: number; userId: number }>;
+  reviewerId: number | null;
   phaseId?: number | null;
   dependencies?: NewDependencyPayload[];
 };

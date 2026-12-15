@@ -6,6 +6,7 @@ import {
 } from "@/modules/notification/notification.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
 import { authMiddleware } from "@/shared/middlewares/auth.middleware";
+import { requirePermission } from "@/shared/middlewares/role.middleware";
 import {
   validateParams,
   validateQuery,
@@ -13,7 +14,7 @@ import {
 
 const router = Router();
 
-router.use(authMiddleware);
+router.use(authMiddleware, requirePermission("social.use"));
 
 router.get(
   "/",

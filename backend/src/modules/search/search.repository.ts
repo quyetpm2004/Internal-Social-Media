@@ -1,4 +1,10 @@
-import { GroupMemberStatus, GroupStatus, Prisma, Status } from "@prisma/client";
+import {
+  GroupMemberStatus,
+  GroupStatus,
+  Prisma,
+  Role,
+  Status,
+} from "@prisma/client";
 import prisma from "@/shared/utils/prisma";
 
 const searchUserSelect = {
@@ -34,6 +40,7 @@ export const countUsers = (where: Prisma.UserWhereInput) =>
 
 export const buildUserSearchWhere = (userId: number, query: string) => ({
   status: Status.ACTIVE,
+  role: { not: Role.ADMIN },
   id: { not: userId },
   OR: [{ fullName: { contains: query } }, { email: { contains: query } }],
 });

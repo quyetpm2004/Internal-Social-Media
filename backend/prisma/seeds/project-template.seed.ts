@@ -1,8 +1,6 @@
 import {
-  ApprovalApproverType,
   PrismaClient,
   ProjectTemplateStatus,
-  TemplateTaskRole,
   WorkflowStatusCategory,
 } from "@prisma/client";
 import { clearProjects } from "./project-reset";
@@ -17,10 +15,6 @@ type StatusSeed = {
 };
 
 type ApprovalSeed = {
-  approverType: ApprovalApproverType;
-  projectRoleKey?: string;
-  taskRole?: TemplateTaskRole;
-  minApprovals: number;
   onReject: string;
 };
 
@@ -285,12 +279,7 @@ const templates: TemplateSeed[] = [
             from: "RESOLVED",
             to: "CLOSED",
             name: "Close",
-            approval: {
-              approverType: ApprovalApproverType.PROJECT_ROLE,
-              projectRoleKey: "QA",
-              minApprovals: 1,
-              onReject: "REOPENED",
-            },
+            approval: { onReject: "REOPENED" },
           },
           { from: "RESOLVED", to: "REOPENED", name: "Reopen" },
           { from: "REOPENED", to: "IN_PROGRESS", name: "Restart" },
@@ -384,12 +373,7 @@ const templates: TemplateSeed[] = [
             from: "CODE_REVIEW",
             to: "TESTING",
             name: "Ready for test",
-            approval: {
-              approverType: ApprovalApproverType.PROJECT_ROLE,
-              projectRoleKey: "QA",
-              minApprovals: 1,
-              onReject: "IN_PROGRESS",
-            },
+            approval: { onReject: "IN_PROGRESS" },
           },
           { from: "TESTING", to: "IN_PROGRESS", name: "Test failed" },
           { from: "TESTING", to: "DONE", name: "Accept" },
@@ -435,12 +419,7 @@ const templates: TemplateSeed[] = [
             from: "VERIFIED",
             to: "RELEASED",
             name: "Release",
-            approval: {
-              approverType: ApprovalApproverType.PROJECT_ROLE,
-              projectRoleKey: "PROJECT_MANAGER",
-              minApprovals: 1,
-              onReject: "FIXING",
-            },
+            approval: { onReject: "FIXING" },
           },
         ],
       },
@@ -508,9 +487,6 @@ async function createTemplate(
       include: { projectRoles: true },
     });
 
-    const roleIdByKey = new Map(
-      template.projectRoles.map((role) => [role.key, role.id]),
-    );
     const workflowIdByName = new Map<string, number>();
 
     for (const workflowSeed of seed.workflows) {
@@ -570,22 +546,9 @@ async function createTemplate(
           );
         }
 
-        const projectRoleId = approval.projectRoleKey
-          ? roleIdByKey.get(approval.projectRoleKey)
-          : null;
-        if (approval.projectRoleKey && !projectRoleId) {
-          throw new Error(
-            `${seed.key}: không tìm thấy role ${approval.projectRoleKey}`,
-          );
-        }
-
         await tx.templateApprovalRule.create({
           data: {
             transitionId: transition.id,
-            approverType: approval.approverType,
-            projectRoleId: projectRoleId ?? null,
-            taskRole: approval.taskRole ?? null,
-            minApprovals: approval.minApprovals,
             onRejectStatusId,
           },
         });

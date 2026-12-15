@@ -11,6 +11,7 @@ export type TaskListFilter = {
   statusIds?: number[];
   assigneeId?: number;
   reporterId?: number;
+  reviewerId?: number;
   date?: string;
 };
 
@@ -99,9 +100,6 @@ export const projectTaskDetailSelect = {
           approvalRules: {
             orderBy: { id: "asc" },
             select: {
-              approverType: true,
-              projectRoleId: true,
-              taskRole: true,
               onRejectStatusId: true,
             },
           },
@@ -197,6 +195,16 @@ export function buildTaskWhere(
       },
     });
   }
+  if (filter.reviewerId) {
+    and.push({
+      members: {
+        some: {
+          userId: filter.reviewerId,
+          taskRole: TemplateTaskRole.REVIEWER,
+        },
+      },
+    });
+  }
   if (filter.date) {
     and.push(dateWhere(filter.date));
   }
@@ -223,24 +231,9 @@ export function findTransitionApprovalRules(
       transition: { workflowId, fromStatusId, toStatusId, isActive: true },
     },
     select: {
-      approverType: true,
-      projectRoleId: true,
-      taskRole: true,
-      minApprovals: true,
       onRejectStatusId: true,
     },
   });
-}
-
-export async function findMemberProjectRoleIds(
-  projectId: number,
-  userId: number,
-) {
-  const rows = await prisma.projectMember.findMany({
-    where: { projectId, userId },
-    select: { projectRoleId: true },
-  });
-  return rows.map((row) => row.projectRoleId);
 }
 
 export function findWorkflowInProject(projectId: number, workflowId: number) {

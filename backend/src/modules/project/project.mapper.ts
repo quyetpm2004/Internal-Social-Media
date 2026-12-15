@@ -169,10 +169,6 @@ type WorkflowStatusRow = {
 
 type WorkflowApprovalRuleRow = {
   id: number;
-  approverType: "PROJECT_ROLE" | "TASK_ROLE";
-  projectRoleId: number | null;
-  taskRole: "ASSIGNEE" | "REPORTER" | null;
-  minApprovals: number;
   onRejectStatusId: number;
 };
 
@@ -213,10 +209,6 @@ export function mapProjectWorkflowStatus(status: WorkflowStatusRow) {
 export function mapProjectApprovalRule(rule: WorkflowApprovalRuleRow) {
   return {
     id: rule.id,
-    approverType: rule.approverType,
-    projectRoleId: rule.projectRoleId,
-    taskRole: rule.taskRole,
-    minApprovals: rule.minApprovals,
     onRejectStatusId: rule.onRejectStatusId,
   };
 }
@@ -303,7 +295,7 @@ type TaskAssigneeRow = {
 };
 
 type TaskMemberRow = TaskAssigneeRow & {
-  taskRole: "ASSIGNEE" | "REPORTER";
+  taskRole: "ASSIGNEE" | "REVIEWER" | "REPORTER";
 };
 
 function formatDateOnly(value: Date | null) {
@@ -468,6 +460,7 @@ export function mapProjectTaskDetail(
     avatarUrls,
   );
   const reporter = task.members.find((member) => member.taskRole === "REPORTER");
+  const reviewer = task.members.find((member) => member.taskRole === "REVIEWER");
 
   return {
     id: task.id,
@@ -503,6 +496,7 @@ export function mapProjectTaskDetail(
     phaseId: task.phaseId,
     assignees,
     reporter: reporter ? mapTaskPerson(reporter, avatarUrls) : null,
+    reviewer: reviewer ? mapTaskPerson(reviewer, avatarUrls) : null,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     canEdit: access.canEdit,

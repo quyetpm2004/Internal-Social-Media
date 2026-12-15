@@ -1,5 +1,4 @@
 import {
-  ApprovalApproverType,
   Prisma,
   ProjectPriority,
   TemplateTaskRole,
@@ -67,6 +66,12 @@ export function assertPeopleShape(input: SaveProjectTaskInput) {
   if (new Set(roleIds).size !== roleIds.length) {
     throw new AppError(400, "Mỗi quyền phụ trách chỉ chọn một lần");
   }
+  if (
+    input.reviewerId !== null &&
+    input.assignees.some((assignee) => assignee.userId === input.reviewerId)
+  ) {
+    throw new AppError(400, "Người duyệt không được là người phụ trách");
+  }
 }
 
 function memberRows(
@@ -86,6 +91,16 @@ function memberRows(
       taskRole: TemplateTaskRole.REPORTER,
       projectRoleId: null,
     },
+    ...(input.reviewerId !== null
+      ? [
+          {
+            taskId,
+            userId: input.reviewerId,
+            taskRole: TemplateTaskRole.REVIEWER,
+            projectRoleId: null,
+          },
+        ]
+      : []),
   ];
 }
 
@@ -195,6 +210,7 @@ async function assertAssigneesAndUsers(
     ...new Set([
       ...input.assignees.map((assignee) => assignee.userId),
       input.reporterId,
+      ...(input.reviewerId !== null ? [input.reviewerId] : []),
     ]),
   ];
   const members = await projectTaskRepository.findMemberUserIds(
@@ -264,6 +280,7 @@ function listFilter(projectId: number, query: ProjectTaskListQuery) {
     ],
     assigneeId: query.assigneeId,
     reporterId: query.reporterId,
+    reviewerId: query.reviewerId,
     date: query.date,
   };
 }
@@ -750,9 +767,6 @@ export async function updateProjectTask(
 }
 
 type ApprovalRuleLike = {
-  approverType: ApprovalApproverType;
-  projectRoleId: number | null;
-  taskRole: TemplateTaskRole | null;
   onRejectStatusId: number;
 };
 
@@ -762,67 +776,39 @@ type ApprovalTask = {
   members: Array<{ userId: number; taskRole: string }>;
 };
 
-/** Ngữ cảnh để xét tư cách người duyệt của một người trên một task. */
-async function approverContext(
+async function isTaskApprover(
   projectId: number,
   userId: number,
   task: ApprovalTask,
 ) {
-  const [member, projectRoleIds] = await Promise.all([
-    projectTaskRepository.isProjectMember(projectId, userId),
-    projectTaskRepository.findMemberProjectRoleIds(projectId, userId),
-  ]);
-  return {
-    isMember: Boolean(member),
-    projectRoleIds,
-    taskRoles: task.members
-      .filter((m) => m.userId === userId)
-      .map((m) => m.taskRole),
-  };
-}
-
-type ApproverContext = Awaited<ReturnType<typeof approverContext>>;
-
-/** Các quy tắc mà người này thỏa (phải là thành viên dự án). */
-function matchingApprovalRules<T extends ApprovalRuleLike>(
-  rules: T[],
-  ctx: ApproverContext,
-): T[] {
-  if (!ctx.isMember) return [];
-  return rules.filter((rule) =>
-    rule.approverType === ApprovalApproverType.PROJECT_ROLE
-      ? rule.projectRoleId !== null &&
-        ctx.projectRoleIds.includes(rule.projectRoleId)
-      : rule.taskRole !== null && ctx.taskRoles.includes(rule.taskRole),
+  const reviewer = task.members.find(
+    (member) => member.taskRole === TemplateTaskRole.REVIEWER,
   );
+  if (reviewer) return reviewer.userId === userId;
+  return projectRepository.canManageMembers(projectId, userId);
 }
 
-/**
- * Bước chuyển có quy tắc duyệt thì chỉ người duyệt hợp lệ mới được duyệt hoặc từ chối:
- * - PROJECT_ROLE: có đúng vai trò dự án được chỉ định.
- * - TASK_ROLE: giữ đúng vai trò trong task (người phụ trách / người tạo).
- * Khớp bất kỳ quy tắc nào của bước chuyển là đủ điều kiện.
- * Mỗi quy tắc chỉ cần 1 người duyệt (minApprovals luôn = 1), nên không cần lưu ai đã duyệt.
- * Duyệt = chuyển sang trạng thái đích. Từ chối = về onRejectStatus (rejectProjectTask).
- */
+async function findTransitionRule(task: ApprovalTask, toStatusId: number) {
+  const rules = await projectTaskRepository.findTransitionApprovalRules(
+    task.workflowId,
+    task.statusId,
+    toStatusId,
+  );
+  return rules[0] ?? null;
+}
+
 async function assertTransitionApprover(
   projectId: number,
   userId: number,
   task: ApprovalTask,
   toStatusId: number,
 ) {
-  const rules = await projectTaskRepository.findTransitionApprovalRules(
-    task.workflowId,
-    task.statusId,
-    toStatusId,
-  );
-  if (rules.length === 0) return;
-
-  const ctx = await approverContext(projectId, userId, task);
-  if (matchingApprovalRules(rules, ctx).length === 0) {
+  const rule = await findTransitionRule(task, toStatusId);
+  if (!rule) return;
+  if (!(await isTaskApprover(projectId, userId, task))) {
     throw new AppError(
       403,
-      "Bạn không thuộc nhóm được duyệt bước chuyển trạng thái này",
+      "Chỉ người duyệt của công việc mới được duyệt bước chuyển này",
     );
   }
 }
@@ -833,14 +819,9 @@ async function isTransitionApprover(
   task: ApprovalTask,
   toStatusId: number,
 ) {
-  const rules = await projectTaskRepository.findTransitionApprovalRules(
-    task.workflowId,
-    task.statusId,
-    toStatusId,
-  );
-  if (rules.length === 0) return false;
-  const ctx = await approverContext(projectId, userId, task);
-  return matchingApprovalRules(rules, ctx).length > 0;
+  const rule = await findTransitionRule(task, toStatusId);
+  if (!rule) return false;
+  return isTaskApprover(projectId, userId, task);
 }
 
 async function approvalView(
@@ -865,22 +846,20 @@ async function approvalView(
     return { approvalActions: [], blockedStatusIds: [] as number[] };
   }
 
-  const ctx = await approverContext(projectId, userId, task);
-  const approvalActions: Array<{ toStatusId: number; rejectStatusId: number }> =
-    [];
-  const blockedStatusIds: number[] = [];
-  for (const transition of guarded) {
-    const matched = matchingApprovalRules(transition.approvalRules, ctx);
-    if (matched.length > 0) {
-      approvalActions.push({
-        toStatusId: transition.toStatusId,
-        rejectStatusId: matched[0].onRejectStatusId,
-      });
-    } else {
-      blockedStatusIds.push(transition.toStatusId);
-    }
+  const approver = await isTaskApprover(projectId, userId, task);
+  if (!approver) {
+    return {
+      approvalActions: [],
+      blockedStatusIds: guarded.map((transition) => transition.toStatusId),
+    };
   }
-  return { approvalActions, blockedStatusIds };
+  return {
+    approvalActions: guarded.map((transition) => ({
+      toStatusId: transition.toStatusId,
+      rejectStatusId: transition.approvalRules[0].onRejectStatusId,
+    })),
+    blockedStatusIds: [] as number[],
+  };
 }
 
 function assertStatusMove(
@@ -1137,28 +1116,21 @@ export async function rejectProjectTask(
     throw new AppError(404, "Không tìm thấy công việc");
   }
 
-  const rules = await projectTaskRepository.findTransitionApprovalRules(
-    current.workflowId,
-    current.statusId,
-    input.toStatusId,
-  );
-  if (rules.length === 0) {
+  const rule = await findTransitionRule(current, input.toStatusId);
+  if (!rule) {
     throw new AppError(
       400,
       "Bước chuyển này không có quy tắc duyệt để từ chối",
     );
   }
-
-  const ctx = await approverContext(projectId, userId, current);
-  const matched = matchingApprovalRules(rules, ctx);
-  if (matched.length === 0) {
+  if (!(await isTaskApprover(projectId, userId, current))) {
     throw new AppError(
       403,
-      "Bạn không thuộc nhóm được duyệt bước chuyển trạng thái này",
+      "Chỉ người duyệt của công việc mới được từ chối bước chuyển này",
     );
   }
 
-  const rejectStatusId = matched[0].onRejectStatusId;
+  const rejectStatusId = rule.onRejectStatusId;
   if (rejectStatusId === current.statusId) {
     return loadDetail(projectId, taskId, userId);
   }

@@ -98,14 +98,6 @@ export async function deleteProjectRole(
     throw new AppError(404, "Không tìm thấy vai trò dự án");
   }
 
-  const ruleCount = await repo.countApprovalRulesByProjectRole(roleId);
-  if (ruleCount > 0) {
-    throw new AppError(
-      400,
-      "Không thể xóa vai trò đang được quy tắc duyệt sử dụng",
-    );
-  }
-
   await repo.deleteProjectRole(roleId);
   await touchTemplate(templateId, userId);
 }

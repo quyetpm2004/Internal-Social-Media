@@ -9,20 +9,14 @@ import { statusLabel } from "@/features/project/components/workflow/workflow-flo
 import type {
   ProjectWorkflow,
   ProjectWorkflowApprovalRule,
-  ProjectWorkflowRole,
   ProjectWorkflowTransition,
   SaveProjectApprovalRulePayload,
-  WorkflowApproverType,
-  WorkflowTaskRole,
 } from "@/features/project/types/project.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
-
-const TASK_ROLES: WorkflowTaskRole[] = ["ASSIGNEE", "REPORTER"];
 
 type ApprovalRuleListProps = {
   projectId: number;
   workflow: ProjectWorkflow;
-  roles: ProjectWorkflowRole[];
   canConfigure: boolean;
   onChanged: () => Promise<void>;
 };
@@ -30,7 +24,6 @@ type ApprovalRuleListProps = {
 export default function ApprovalRuleList({
   projectId,
   workflow,
-  roles,
   canConfigure,
   onChanged,
 }: ApprovalRuleListProps) {
@@ -44,20 +37,6 @@ export default function ApprovalRuleList({
     rule: ProjectWorkflowApprovalRule;
   } | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const approverLabel = (rule: ProjectWorkflowApprovalRule) => {
-    if (rule.approverType === "PROJECT_ROLE") {
-      return (
-        roles.find((role) => role.id === rule.projectRoleId)?.name ??
-        t("pages.projects.workflowPanel.roleFallback", {
-          id: rule.projectRoleId ?? "",
-        })
-      );
-    }
-    return rule.taskRole
-      ? t(`pages.projects.workflowPanel.taskRoles.${rule.taskRole}`)
-      : "";
-  };
 
   const handleSave = async (value: SaveProjectApprovalRulePayload) => {
     if (!editing) return;
@@ -105,6 +84,9 @@ export default function ApprovalRuleList({
       <h3 className="text-base font-semibold text-slate-900">
         {t("pages.projects.workflowPanel.rules")}
       </h3>
+      <p className="mt-1 text-sm text-slate-500">
+        {t("pages.projects.workflowPanel.reviewerHint")}
+      </p>
       {workflow.transitions.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">
           {t("pages.projects.workflowPanel.noTransitions")}
@@ -117,11 +99,9 @@ export default function ApprovalRuleList({
               projectId={projectId}
               workflow={workflow}
               transition={transition}
-              roles={roles}
               canConfigure={canConfigure}
               busy={busy}
               setBusy={setBusy}
-              approverLabel={approverLabel}
               onChanged={onChanged}
               onEdit={(rule) => setEditing({ transition, rule })}
               onDelete={(rule) => setRemoving({ transition, rule })}
@@ -133,7 +113,6 @@ export default function ApprovalRuleList({
       <ApprovalRuleFormModal
         open={editing != null}
         rule={editing?.rule ?? null}
-        roles={roles}
         statuses={workflow.statuses}
         toStatusId={editing?.transition.toStatusId ?? -1}
         submitting={busy}
@@ -163,11 +142,9 @@ function RuleGroup({
   projectId,
   workflow,
   transition,
-  roles,
   canConfigure,
   busy,
   setBusy,
-  approverLabel,
   onChanged,
   onEdit,
   onDelete,
@@ -175,50 +152,33 @@ function RuleGroup({
   projectId: number;
   workflow: ProjectWorkflow;
   transition: ProjectWorkflowTransition;
-  roles: ProjectWorkflowRole[];
   canConfigure: boolean;
   busy: boolean;
   setBusy: (value: boolean) => void;
-  approverLabel: (rule: ProjectWorkflowApprovalRule) => string;
   onChanged: () => Promise<void>;
   onEdit: (rule: ProjectWorkflowApprovalRule) => void;
   onDelete: (rule: ProjectWorkflowApprovalRule) => void;
 }) {
   const { t } = useTranslation();
-  const [approverType, setApproverType] = useState<WorkflowApproverType>(
-    roles.length > 0 ? "PROJECT_ROLE" : "TASK_ROLE",
-  );
-  const [projectRoleId, setProjectRoleId] = useState("");
-  const [taskRole, setTaskRole] = useState<WorkflowTaskRole>("ASSIGNEE");
   const [rejectStatusId, setRejectStatusId] = useState("");
 
+  const rule = transition.approvalRules[0] ?? null;
   const rejectOptions = workflow.statuses.filter(
     (status) => status.id !== transition.toStatusId,
   );
-  const projectRoleLocked = roles.length === 0;
 
   const handleAdd = async (event: FormEvent) => {
     event.preventDefault();
-    if (approverType === "PROJECT_ROLE" && projectRoleLocked) return;
     if (!rejectStatusId) return;
-    if (approverType === "PROJECT_ROLE" && !projectRoleId) return;
     setBusy(true);
     try {
       await projectApi.createApprovalRule(
         projectId,
         workflow.id,
         transition.id,
-        {
-          approverType,
-          projectRoleId:
-            approverType === "PROJECT_ROLE" ? Number(projectRoleId) : null,
-          taskRole: approverType === "TASK_ROLE" ? taskRole : null,
-          minApprovals: 1,
-          onRejectStatusId: Number(rejectStatusId),
-        },
+        { onRejectStatusId: Number(rejectStatusId) },
       );
       toast.success(t("pages.projects.workflowPanel.ruleCreated"));
-      setProjectRoleId("");
       setRejectStatusId("");
       await onChanged();
     } catch (error) {
@@ -235,114 +195,46 @@ function RuleGroup({
         {statusLabel(workflow.statuses, transition.fromStatusId)} →{" "}
         {statusLabel(workflow.statuses, transition.toStatusId)}
       </p>
-      {transition.approvalRules.length >= 2 && (
-        <p className="mt-2 text-xs text-slate-500">
-          {t("pages.projects.workflowPanel.rulesAnd")}
-        </p>
-      )}
-      {transition.approvalRules.length === 0 ? (
+      {rule ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
+          <span>
+            {t("pages.projects.workflowPanel.reviewerApproves")} ·{" "}
+            {t("pages.projects.workflowPanel.rejectShort", {
+              status: statusLabel(workflow.statuses, rule.onRejectStatusId),
+            })}
+          </span>
+          {canConfigure && (
+            <span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onEdit(rule)}
+                className="cursor-pointer px-2 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+              >
+                {t("pages.projects.workflowPanel.edit")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onDelete(rule)}
+                className="cursor-pointer px-2 text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50"
+              >
+                {t("common.delete")}
+              </button>
+            </span>
+          )}
+        </div>
+      ) : (
         <p className="mt-3 text-sm text-slate-500">
           {t("pages.projects.workflowPanel.noRules")}
         </p>
-      ) : (
-        <ul className="mt-3 space-y-2">
-          {transition.approvalRules.map((rule) => (
-            <li
-              key={rule.id}
-              className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700"
-            >
-              <span>
-                {approverLabel(rule)} ·{" "}
-                {t("pages.projects.workflowPanel.rejectShort", {
-                  status: statusLabel(
-                    workflow.statuses,
-                    rule.onRejectStatusId,
-                  ),
-                })}
-              </span>
-              {canConfigure && (
-                <span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onEdit(rule)}
-                    className="cursor-pointer px-2 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
-                  >
-                    {t("pages.projects.workflowPanel.edit")}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onDelete(rule)}
-                    className="cursor-pointer px-2 text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50"
-                  >
-                    {t("common.delete")}
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
 
-      {canConfigure && (
+      {canConfigure && !rule && (
         <form
           onSubmit={handleAdd}
           className="mt-3 flex flex-wrap items-center gap-2"
         >
-          <div className="w-40">
-            <Select
-              aria-label={t("pages.projects.workflowPanel.approverType")}
-              value={approverType}
-              onChange={(event) => {
-                setApproverType(event.target.value as WorkflowApproverType);
-                setProjectRoleId("");
-              }}
-            >
-              <option value="PROJECT_ROLE" disabled={projectRoleLocked}>
-                {t("pages.projects.workflowPanel.projectRole")}
-              </option>
-              <option value="TASK_ROLE">
-                {t("pages.projects.workflowPanel.taskRole")}
-              </option>
-            </Select>
-          </div>
-          {approverType === "PROJECT_ROLE" ? (
-            <div className="w-44">
-              <Select
-                aria-label={t("pages.projects.workflowPanel.role")}
-                value={projectRoleId}
-                onChange={(event) => setProjectRoleId(event.target.value)}
-                required
-                disabled={projectRoleLocked}
-              >
-                <option value="">
-                  {t("pages.projects.workflowPanel.chooseRole")}
-                </option>
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : (
-            <div className="w-44">
-              <Select
-                aria-label={t("pages.projects.workflowPanel.role")}
-                value={taskRole}
-                onChange={(event) =>
-                  setTaskRole(event.target.value as WorkflowTaskRole)
-                }
-              >
-                {TASK_ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {t(`pages.projects.workflowPanel.taskRoles.${role}`)}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
           <div className="w-44">
             <Select
               aria-label={t("pages.projects.workflowPanel.rejectStatus")}
@@ -362,20 +254,11 @@ function RuleGroup({
           </div>
           <button
             type="submit"
-            disabled={
-              busy ||
-              (approverType === "PROJECT_ROLE" && projectRoleLocked) ||
-              rejectOptions.length === 0
-            }
+            disabled={busy || rejectOptions.length === 0}
             className="h-10 cursor-pointer rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-60"
           >
-            {t("pages.projects.workflowPanel.add")}
+            {t("pages.projects.workflowPanel.requireApproval")}
           </button>
-          {approverType === "PROJECT_ROLE" && projectRoleLocked && (
-            <p className="text-sm text-slate-500">
-              {t("pages.projects.workflowPanel.noProjectRoles")}
-            </p>
-          )}
         </form>
       )}
     </div>

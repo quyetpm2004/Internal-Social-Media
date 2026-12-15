@@ -30,10 +30,7 @@ function getErrorMessage(error: unknown): string {
   return "Unexpected error";
 }
 
-function getPostStatusLabel(
-  status: string,
-  t: (key: string) => string,
-) {
+function getPostStatusLabel(status: string, t: (key: string) => string) {
   if (status === "ACTIVE") return t("common.active");
   if (status === "PENDING_REVIEW") return t("common.pendingReview");
   if (status === "HIDDEN") return t("pages.admin.commentHidden");
@@ -49,6 +46,7 @@ export default function AdminPostsPage() {
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [pinningId, setPinningId] = useState<number | null>(null);
 
   const fetchPosts = async (targetPage = page) => {
     setLoading(true);
@@ -88,9 +86,32 @@ export default function AdminPostsPage() {
     }
   };
 
+  const handleTogglePin = async (post: AdminPost) => {
+    setPinningId(post.id);
+    try {
+      await adminApi.pinPost(post.id, !post.isPinned);
+      toast.success(
+        t(
+          post.isPinned ? "pages.admin.postUnpinned" : "pages.admin.postPinned",
+        ),
+      );
+      setPosts((prev) =>
+        prev.map((item) =>
+          item.id === post.id ? { ...item, isPinned: !post.isPinned } : item,
+        ),
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setPinningId(null);
+    }
+  };
+
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-semibold">{t("pages.admin.postsTitle")}</h1>
+      <h1 className="mb-6 text-2xl font-semibold">
+        {t("pages.admin.postsTitle")}
+      </h1>
 
       <SearchFilter>
         <form onSubmit={handleSearch} className="flex min-w-0 flex-1 gap-2">
@@ -119,7 +140,9 @@ export default function AdminPostsPage() {
                 <TableHead>{t("common.author")}</TableHead>
                 <TableHead>{t("common.group")}</TableHead>
                 <TableHead>{t("common.status")}</TableHead>
-                <TableHead className="text-right">{t("common.actions")}</TableHead>
+                <TableHead className="text-right">
+                  {t("common.actions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -129,12 +152,12 @@ export default function AdminPostsPage() {
                     {post.content.replace(/<[^>]*>/g, "")}
                   </TableCell>
                   <TableCell>{post.user.fullName}</TableCell>
-                  <TableCell>{post.group?.groupName ?? t("pages.admin.newsFeed")}</TableCell>
+                  <TableCell>
+                    {post.group?.groupName ?? t("pages.admin.newsFeed")}
+                  </TableCell>
                   <TableCell>
                     <Badge
-                      variant={
-                        post.status === "ACTIVE" ? "active" : "inactive"
-                      }
+                      variant={post.status === "ACTIVE" ? "active" : "inactive"}
                     >
                       {getPostStatusLabel(post.status, t)}
                     </Badge>
@@ -142,8 +165,24 @@ export default function AdminPostsPage() {
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
                       <Button size="sm" variant="outline" asChild>
-                        <Link to={`/admin/posts/${post.id}`}>{t("common.details")}</Link>
+                        <Link to={`/admin/posts/${post.id}`}>
+                          {t("common.details")}
+                        </Link>
                       </Button>
+                      {!post.group && post.status === "ACTIVE" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={pinningId === post.id}
+                          onClick={() => handleTogglePin(post)}
+                        >
+                          {t(
+                            post.isPinned
+                              ? "pages.admin.unpinPost"
+                              : "pages.admin.pinPost",
+                          )}
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="locked"

@@ -777,13 +777,9 @@ enum WorkflowTransitionMode {
   STRICT
 }
 
-enum ApprovalApproverType {
-  PROJECT_ROLE
-  TASK_ROLE
-}
-
 enum TemplateTaskRole {
   ASSIGNEE // Người thực hiện tác vụ
+  REVIEWER // Người duyệt tác vụ
   REPORTER // Người khởi tạo tác vụ
 }
 
@@ -825,8 +821,7 @@ model TemplateProjectRole {
   description String? @db.Text
   sortOrder   Int     @default(0) @map("sort_order")
 
-  template      ProjectTemplate        @relation(fields: [templateId], references: [id], onDelete: Restrict)
-  approvalRules TemplateApprovalRule[]
+  template ProjectTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -932,22 +927,16 @@ model TemplateWorkflowTransition {
 
 model TemplateApprovalRule {
   id               Int                  @id @default(autoincrement())
-  transitionId     Int                  @map("transition_id")
-  approverType     ApprovalApproverType @map("approver_type")
-  projectRoleId    Int?                 @map("project_role_id")
-  taskRole         TemplateTaskRole?    @map("task_role")
-  minApprovals     Int                  @default(1) @map("min_approvals")
-  onRejectStatusId Int                  @map("on_reject_status_id")
+  transitionId     Int @map("transition_id")
+  onRejectStatusId Int @map("on_reject_status_id")
 
   transition     TemplateWorkflowTransition @relation(fields: [transitionId], references: [id], onDelete: Cascade)
-  projectRole    TemplateProjectRole?       @relation(fields: [projectRoleId], references: [id], onDelete: Restrict)
   onRejectStatus TemplateWorkflowStatus     @relation("ApprovalRejectStatus", fields: [onRejectStatusId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([transitionId])
-  @@index([projectRoleId])
   @@index([onRejectStatusId])
   @@map("template_approval_rules")
 }
@@ -1021,9 +1010,8 @@ model ProjectRole {
   sortOrder   Int     @default(0) @map("sort_order")
 
   project       Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  members       ProjectMember[]
-  approvalRules ProjectApprovalRule[]
-  taskMembers   TaskMember[]
+  members     ProjectMember[]
+  taskMembers TaskMember[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1135,22 +1123,16 @@ model ProjectWorkflowTransition {
 
 model ProjectApprovalRule {
   id               Int                  @id @default(autoincrement())
-  transitionId     Int                  @map("transition_id")
-  approverType     ApprovalApproverType @map("approver_type")
-  projectRoleId    Int?                 @map("project_role_id")
-  taskRole         TemplateTaskRole?    @map("task_role")
-  minApprovals     Int                  @default(1) @map("min_approvals")
-  onRejectStatusId Int                  @map("on_reject_status_id")
+  transitionId     Int @map("transition_id")
+  onRejectStatusId Int @map("on_reject_status_id")
 
   transition     ProjectWorkflowTransition @relation(fields: [transitionId], references: [id], onDelete: Cascade)
-  projectRole    ProjectRole?              @relation(fields: [projectRoleId], references: [id], onDelete: Restrict)
   onRejectStatus WorkflowStatus     @relation("ProjectApprovalReject", fields: [onRejectStatusId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([transitionId])
-  @@index([projectRoleId])
   @@index([onRejectStatusId])
   @@map("project_approval_rules")
 }

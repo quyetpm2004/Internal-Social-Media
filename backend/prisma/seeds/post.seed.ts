@@ -80,7 +80,7 @@ export async function seedPosts(prisma: PrismaClient) {
   }
 
   const users = await prisma.user.findMany({
-    where: { status: "ACTIVE" },
+    where: { status: "ACTIVE", role: { not: "ADMIN" } },
     select: { id: true },
   });
   if (users.length < 3) {

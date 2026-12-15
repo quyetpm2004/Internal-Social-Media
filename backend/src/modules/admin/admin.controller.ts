@@ -8,6 +8,7 @@ import type {
   AdminGroupMembersQuery,
   AdminPostListQuery,
   AdminUserListQuery,
+  PinPostInput,
   ReviewPostInput,
   UpdateCommentStatusInput,
   UpdateUserRoleInput,
@@ -77,6 +78,16 @@ export async function reviewPost(req: Request, res: Response) {
       data.action === "approve"
         ? "Duyệt bài viết thành công"
         : "Từ chối bài viết thành công",
+    data: result,
+  });
+}
+
+export async function pinPost(req: Request, res: Response) {
+  const postId = Number(req.params.postId);
+  const data = req.validated as PinPostInput;
+  const result = await adminService.pinGlobalPost(req.user!.id, postId, data);
+  res.status(200).json({
+    message: data.isPinned ? "Ghim bài viết thành công" : "Bỏ ghim bài viết thành công",
     data: result,
   });
 }

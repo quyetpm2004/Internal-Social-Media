@@ -1,7 +1,5 @@
 import {
-  ApprovalApproverType,
   ProjectTemplateStatus,
-  TemplateTaskRole,
   WorkflowStatusCategory,
   WorkflowTransitionMode,
 } from "@prisma/client";
@@ -35,10 +33,6 @@ export type TaskTypeDetail = {
 
 export type ApprovalRuleDetail = {
   id: number;
-  approverType: ApprovalApproverType;
-  projectRoleId: number | null;
-  taskRole: TemplateTaskRole | null;
-  minApprovals: number;
   onRejectStatusId: number;
 };
 

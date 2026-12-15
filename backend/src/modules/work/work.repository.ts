@@ -16,7 +16,10 @@ export type MyTaskListFilter = {
   weekEnd: Date;
 };
 
-const MINE_ROLES: TemplateTaskRole[] = [TemplateTaskRole.ASSIGNEE];
+const MINE_ROLES: TemplateTaskRole[] = [
+  TemplateTaskRole.ASSIGNEE,
+  TemplateTaskRole.REVIEWER,
+];
 
 function dueFilter(
   due: MyTaskDue,

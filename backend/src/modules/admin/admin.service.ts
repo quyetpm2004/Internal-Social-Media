@@ -12,12 +12,14 @@ import type {
   AdminGroupMembersQuery,
   AdminPostListQuery,
   AdminUserListQuery,
+  PinPostInput,
   ReviewPostInput,
   UpdateCommentStatusInput,
   UpdateUserRoleInput,
   UpdateUserStatusInput,
 } from "@/modules/admin/admin.schema";
 import * as adminRepo from "@/modules/admin/admin.repository";
+import { pinPostByUserId } from "@/modules/post/post.service";
 
 const paginate = (page: number, limit: number) => {
   const take = Math.max(limit, 1);
@@ -358,6 +360,12 @@ export const reviewPost = async (
 
   return { id: postId, status: PostStatus.DELETED };
 };
+
+export const pinGlobalPost = (
+  adminId: number,
+  postId: number,
+  data: PinPostInput,
+) => pinPostByUserId(postId, adminId, null, data.isPinned);
 
 export const listComments = async (query: AdminCommentListQuery) => {
   const { search, status, page, limit } = query;

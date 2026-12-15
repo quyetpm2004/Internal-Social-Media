@@ -225,12 +225,6 @@ export function deleteProjectRole(id: number) {
   return prisma.templateProjectRole.delete({ where: { id } });
 }
 
-export function countApprovalRulesByProjectRole(roleId: number) {
-  return prisma.templateApprovalRule.count({
-    where: { projectRoleId: roleId },
-  });
-}
-
 export function findTaskType(templateId: number, taskTypeId: number) {
   return prisma.templateTaskType.findFirst({
     where: { id: taskTypeId, templateId },
@@ -526,6 +520,10 @@ export function findApprovalRule(transitionId: number, ruleId: number) {
   });
 }
 
+export function countApprovalRules(transitionId: number) {
+  return prisma.templateApprovalRule.count({ where: { transitionId } });
+}
+
 export function createApprovalRule(data: Prisma.TemplateApprovalRuleCreateInput) {
   return prisma.templateApprovalRule.create({ data });
 }
@@ -581,9 +579,8 @@ export function duplicateTemplateInTransaction(
       },
     });
 
-    const roleIdMap = new Map<number, number>();
     for (const role of source.projectRoles) {
-      const created = await tx.templateProjectRole.create({
+      await tx.templateProjectRole.create({
         data: {
           templateId: newTemplate.id,
           key: role.key,
@@ -592,7 +589,6 @@ export function duplicateTemplateInTransaction(
           sortOrder: role.sortOrder,
         },
       });
-      roleIdMap.set(role.id, created.id);
     }
 
     const workflowIdMap = new Map<number, number>();
@@ -655,12 +651,6 @@ export function duplicateTemplateInTransaction(
           await tx.templateApprovalRule.create({
             data: {
               transitionId: newTransitionId,
-              approverType: rule.approverType,
-              projectRoleId: rule.projectRoleId
-                ? roleIdMap.get(rule.projectRoleId)!
-                : null,
-              taskRole: rule.taskRole,
-              minApprovals: rule.minApprovals,
               onRejectStatusId: statusIdMap.get(rule.onRejectStatusId)!,
             },
           });

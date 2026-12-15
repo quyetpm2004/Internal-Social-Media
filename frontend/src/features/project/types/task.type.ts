@@ -98,6 +98,7 @@ export type TaskListParams = {
   statusIds?: number[];
   assigneeId?: number;
   reporterId?: number;
+  reviewerId?: number;
   date?: string;
 };
 
@@ -113,6 +114,7 @@ export type SaveTaskPayload = {
   estimatedMinutes: number | null;
   assignees: Array<{ projectRoleId: number; userId: number }>;
   reporterId: number;
+  reviewerId: number | null;
   attachmentIds: number[];
   phaseId: number | null;
 };
@@ -167,6 +169,7 @@ export type TaskDetail = {
   phaseId: number | null;
   assignees: TaskAssignee[];
   reporter: TaskPerson | null;
+  reviewer: TaskPerson | null;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;

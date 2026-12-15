@@ -67,10 +67,6 @@ export function mapTemplateDetail(
         isActive: transition.isActive,
         approvalRules: transition.approvalRules.map((rule) => ({
           id: rule.id,
-          approverType: rule.approverType,
-          projectRoleId: rule.projectRoleId,
-          taskRole: rule.taskRole,
-          minApprovals: rule.minApprovals,
           onRejectStatusId: rule.onRejectStatusId,
         })),
       })),

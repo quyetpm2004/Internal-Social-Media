@@ -2,10 +2,8 @@ import { axiosClient } from "@/lib/axios";
 import type { ApiResponse } from "@/types/api.type";
 import type {
   ApprovalRule,
-  ApproverType,
   ProjectRole,
   StatusCategory,
-  TaskRole,
   TaskType,
   TemplateDetail,
   TemplateListResponse,
@@ -288,13 +286,7 @@ export const projectTemplateApi = {
     templateId: number,
     workflowId: number,
     transitionId: number,
-    data: {
-      approverType: ApproverType;
-      projectRoleId?: number;
-      taskRole?: TaskRole;
-      minApprovals: number;
-      onRejectStatusId: number;
-    },
+    data: { onRejectStatusId: number },
   ) {
     return axiosClient.post<ApiResponse<ApprovalRule>>(
       `/project-templates/${templateId}/workflows/${workflowId}/transitions/${transitionId}/approval-rules`,
@@ -307,13 +299,7 @@ export const projectTemplateApi = {
     workflowId: number,
     transitionId: number,
     ruleId: number,
-    data: {
-      approverType?: ApproverType;
-      projectRoleId?: number;
-      taskRole?: TaskRole;
-      minApprovals?: number;
-      onRejectStatusId?: number;
-    },
+    data: { onRejectStatusId: number },
   ) {
     return axiosClient.patch<ApiResponse<ApprovalRule>>(
       `/project-templates/${templateId}/workflows/${workflowId}/transitions/${transitionId}/approval-rules/${ruleId}`,

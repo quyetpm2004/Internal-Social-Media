@@ -89,6 +89,13 @@ export const adminApi = {
     );
   },
 
+  pinPost(postId: number, isPinned: boolean) {
+    return axiosClient.patch<ApiResponse<AdminPost>>(
+      `/admin/posts/${postId}/pin`,
+      { isPinned },
+    );
+  },
+
   deletePost(postId: number) {
     return axiosClient.delete<ApiResponse<boolean>>(`/admin/posts/${postId}`);
   },

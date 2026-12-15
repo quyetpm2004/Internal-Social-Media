@@ -941,6 +941,15 @@ export default function TaskDetailView({
             <span className="text-slate-400">{empty}</span>
           )}
         </SideRow>
+        <SideRow label={t("pages.projects.tasks.form.reviewer")}>
+          {task.reviewer ? (
+            <PersonLine person={task.reviewer} />
+          ) : (
+            <span className="text-slate-400">
+              {t("pages.projects.tasks.form.noReviewer")}
+            </span>
+          )}
+        </SideRow>
         <SideRow label={t("pages.projects.tasks.form.startDate")}>
           {task.startDate
             ? formatProjectDate(task.startDate, i18n.language)

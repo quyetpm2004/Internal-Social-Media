@@ -1,4 +1,4 @@
-import { Status } from "@prisma/client";
+import { Role, Status } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
 import { getFileUrl } from "@/modules/file/file.service";
 import * as chatRepo from "@/modules/chat/chat.repository";
@@ -51,6 +51,7 @@ export const searchChatUsers = async (
 
   const where = {
     status: Status.ACTIVE,
+    role: { not: Role.ADMIN },
     id: { not: userId },
     OR: [{ fullName: { contains: query } }, { email: { contains: query } }],
   };

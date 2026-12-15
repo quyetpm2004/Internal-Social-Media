@@ -1369,7 +1369,6 @@ async function createProject(
         },
       });
 
-      const roleIdByTemplateId = new Map<number, number>();
       const roleIdByKey = new Map<string, number>();
       for (const role of template.projectRoles) {
         const created = await tx.projectRole.create({
@@ -1381,7 +1380,6 @@ async function createProject(
             sortOrder: role.sortOrder,
           },
         });
-        roleIdByTemplateId.set(role.id, created.id);
         roleIdByKey.set(role.key, created.id);
       }
 
@@ -1482,12 +1480,6 @@ async function createProject(
             await tx.projectApprovalRule.create({
               data: {
                 transitionId: createdTransition.id,
-                approverType: rule.approverType,
-                projectRoleId: rule.projectRoleId
-                  ? (roleIdByTemplateId.get(rule.projectRoleId) ?? null)
-                  : null,
-                taskRole: rule.taskRole,
-                minApprovals: rule.minApprovals,
                 onRejectStatusId,
               },
             });
@@ -1612,6 +1604,10 @@ async function createProject(
           item.dueOffset == null ? null : shiftKey(today, item.dueOffset);
         const done = status.category === WorkflowStatusCategory.DONE;
         const reporterId = requireUser(reporterEmail);
+        const reviewerEmail = plan.members.find(
+          (member) =>
+            member.roleKey === "QA" && !item.assignees.includes(member.email),
+        )?.email;
 
         const created = await tx.task.create({
           data: {
@@ -1644,6 +1640,15 @@ async function createProject(
                   taskRole: TemplateTaskRole.REPORTER,
                   projectRoleId: null,
                 },
+                ...(reviewerEmail
+                  ? [
+                      {
+                        userId: requireUser(reviewerEmail),
+                        taskRole: TemplateTaskRole.REVIEWER,
+                        projectRoleId: null,
+                      },
+                    ]
+                  : []),
               ],
             },
           },

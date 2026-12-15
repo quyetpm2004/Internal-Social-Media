@@ -3,6 +3,7 @@ import {
   GroupMemberStatus,
   GroupStatus,
   GroupType,
+  Role,
 } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
 import { getFileUrl } from "@/modules/file/file.service";
@@ -42,6 +43,10 @@ export const addMemberToGroup = async (
 
   if (!user) {
     throw new AppError(404, "Không tìm thấy người dùng với email này");
+  }
+
+  if (user.role === Role.ADMIN) {
+    throw new AppError(400, "Không thể thêm quản trị hệ thống vào nhóm");
   }
 
   const targetUserId = user.id;

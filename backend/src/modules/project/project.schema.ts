@@ -167,9 +167,6 @@ const hexColorSchema = z
   .string()
   .regex(/^#[0-9A-Fa-f]{6}$/, "Màu phải là mã hex gồm # và 6 ký tự");
 
-const approverTypeSchema = z.enum(["PROJECT_ROLE", "TASK_ROLE"]);
-
-const taskRoleSchema = z.enum(["ASSIGNEE", "REPORTER"]);
 
 const hasAnyField = (data: Record<string, unknown>) =>
   Object.values(data).some((value) => value !== undefined);
@@ -276,40 +273,16 @@ export const updateProjectWorkflowTransitionSchema = z
   })
   .refine(hasAnyField, { message: "Cần ít nhất một trường để cập nhật" });
 
-export const createProjectApprovalRuleSchema = z.object({
-  approverType: approverTypeSchema,
-  projectRoleId: z.number().int().positive().nullable(),
-  taskRole: taskRoleSchema.nullable(),
-  minApprovals: z
-    .number()
-    .int()
-    .min(1)
-    .max(1, "Mỗi bước chỉ cần 1 người duyệt")
-    .default(1),
+const approvalRuleBodySchema = z.object({
   onRejectStatusId: z
     .number()
     .int()
     .positive("Trạng thái từ chối không hợp lệ"),
 });
 
-export const updateProjectApprovalRuleSchema = z
-  .object({
-    approverType: approverTypeSchema.optional(),
-    projectRoleId: z.number().int().positive().nullable().optional(),
-    taskRole: taskRoleSchema.nullable().optional(),
-    minApprovals: z
-      .number()
-      .int()
-      .min(1)
-      .max(1, "Mỗi bước chỉ cần 1 người duyệt")
-      .optional(),
-    onRejectStatusId: z
-      .number()
-      .int()
-      .positive("Trạng thái từ chối không hợp lệ")
-      .optional(),
-  })
-  .refine(hasAnyField, { message: "Cần ít nhất một trường để cập nhật" });
+export const createProjectApprovalRuleSchema = approvalRuleBodySchema;
+
+export const updateProjectApprovalRuleSchema = approvalRuleBodySchema;
 
 export type WorkflowIdParams = z.infer<typeof workflowIdParamsSchema>;
 export type StatusIdParams = z.infer<typeof statusIdParamsSchema>;
@@ -440,6 +413,7 @@ export const projectTaskListQuerySchema = z.object({
   }, z.array(z.coerce.number().int().positive()).optional()),
   assigneeId: z.coerce.number().int().positive().optional(),
   reporterId: z.coerce.number().int().positive().optional(),
+  reviewerId: z.coerce.number().int().positive().optional(),
   date: taskDateSchema.optional(),
 });
 
@@ -471,6 +445,7 @@ export const saveProjectTaskSchema = z.object({
     )
     .default([]),
   reporterId: z.number().int().positive(),
+  reviewerId: z.number().int().positive().nullable().default(null),
   attachmentIds: z
     .array(z.number().int().positive())
     .max(20, "Tối đa 20 tệp đính kèm")

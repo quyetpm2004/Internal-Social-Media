@@ -77,13 +77,6 @@ export function getMembershipRole(groupId: number, userId: number) {
   });
 }
 
-export function getUserRole(userId: number) {
-  return prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true },
-  });
-}
-
 export function getUserId(userId: number) {
   return prisma.user.findUnique({
     where: { id: userId },

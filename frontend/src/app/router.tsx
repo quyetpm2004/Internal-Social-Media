@@ -26,6 +26,7 @@ import ChatEmptyPage from "@/features/chat/pages/ChatEmptyPage";
 import ChatConversationPage from "@/features/chat/pages/ChatConversationPage";
 import RoleRoute from "@/components/common/RoleRoute";
 import AdminRoute from "@/components/common/AdminRoute";
+import NonAdminRoute from "@/components/common/NonAdminRoute";
 import AdminLayout from "@/components/layout/admin/AdminLayout";
 import AdminDashboardPage from "@/features/admin/pages/AdminDashboardPage";
 import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
@@ -83,190 +84,195 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       {
-        element: <MainLayout />,
+        element: <NonAdminRoute />,
         children: [
           {
-            path: "/",
-            element: <Navigate to="/news-feed" replace />,
-          },
-          {
-            path: "/profile/:userId",
-            element: <ProfilePage />,
-          },
-          {
-            path: "/news-feed",
-            element: <NewFeedPage />,
-          },
-          {
-            path: "/news-feed/:postId",
-            element: <PostDetailPage />,
-          },
-          {
-            path: "/stats",
-            element: <SavedPostsPage />,
-          },
-          {
-            path: "/search",
-            element: <SearchPage />,
-          },
-          {
-            path: "/messages",
-            element: <ChatLayout />,
+            element: <MainLayout />,
             children: [
               {
-                index: true,
-                element: <ChatEmptyPage />,
+                path: "/",
+                element: <Navigate to="/news-feed" replace />,
               },
               {
-                path: ":conversationId",
-                element: <ChatConversationPage />,
+                path: "/profile/:userId",
+                element: <ProfilePage />,
               },
-            ],
-          },
-          {
-            path: "/groups",
-            element: <GroupListPage />,
-          },
-          {
-            path: "/groups/:groupId",
-            element: <GroupDetailLayout />,
-            children: [
               {
-                index: true,
-                element: <GroupFeedPage />,
+                path: "/news-feed",
+                element: <NewFeedPage />,
               },
-
               {
-                path: "members",
-                element: <GroupMembersLayout />,
+                path: "/news-feed/:postId",
+                element: <PostDetailPage />,
+              },
+              {
+                path: "/stats",
+                element: <SavedPostsPage />,
+              },
+              {
+                path: "/search",
+                element: <SearchPage />,
+              },
+              {
+                path: "/messages",
+                element: <ChatLayout />,
                 children: [
                   {
                     index: true,
-                    element: <GroupMembersPage />,
+                    element: <ChatEmptyPage />,
                   },
                   {
-                    path: "requests",
-                    element: <GroupJoinRequestsPage />,
+                    path: ":conversationId",
+                    element: <ChatConversationPage />,
                   },
                 ],
               },
-
               {
-                path: "posts/:postId",
-                element: <PostDetailInGroupPage />,
-              },
-
-              {
-                path: "media",
-                element: <GroupMediaPage />,
-              },
-
-              {
-                path: "files",
-                element: <GroupFilesPage />,
-              },
-
-              {
-                path: "setting",
-                element: <GroupSettingPage />,
-              },
-
-              {
-                path: "review",
-                element: <GroupPostReviewPage />,
-              },
-            ],
-          },
-        ],
-      },
-      {
-        element: <WorkLayout />,
-        children: [
-          {
-            path: "/work",
-            element: <WorkHomePage />,
-          },
-          {
-            element: <RoleRoute allow={["DIRECTOR"]} />,
-            children: [
-              {
-                path: "/work/overview/:section",
-                element: <OrgOverviewDetailPage />,
+                path: "/groups",
+                element: <GroupListPage />,
               },
               {
-                path: "/work/departments",
-                element: <DepartmentsManagePage />,
-              },
-              {
-                path: "/work/departments/kpi",
-                element: <DepartmentKpiOverviewPage />,
-              },
-              {
-                path: "/work/departments/:departmentId",
-                element: <DirectorDepartmentLayout />,
+                path: "/groups/:groupId",
+                element: <GroupDetailLayout />,
                 children: [
-                  { index: true, element: <DepartmentDashboardPage /> },
-                  { path: "members", element: <DepartmentMembersPage /> },
-                  { path: "tasks", element: <DepartmentTasksPage /> },
-                  { path: "kpi", element: <DepartmentKpiPage /> },
-                  { path: "member-kpi", element: <KpiPage /> },
+                  {
+                    index: true,
+                    element: <GroupFeedPage />,
+                  },
+
+                  {
+                    path: "members",
+                    element: <GroupMembersLayout />,
+                    children: [
+                      {
+                        index: true,
+                        element: <GroupMembersPage />,
+                      },
+                      {
+                        path: "requests",
+                        element: <GroupJoinRequestsPage />,
+                      },
+                    ],
+                  },
+
+                  {
+                    path: "posts/:postId",
+                    element: <PostDetailInGroupPage />,
+                  },
+
+                  {
+                    path: "media",
+                    element: <GroupMediaPage />,
+                  },
+
+                  {
+                    path: "files",
+                    element: <GroupFilesPage />,
+                  },
+
+                  {
+                    path: "setting",
+                    element: <GroupSettingPage />,
+                  },
+
+                  {
+                    path: "review",
+                    element: <GroupPostReviewPage />,
+                  },
                 ],
               },
             ],
           },
           {
-            element: <RoleRoute allow={["EMPLOYEE"]} />,
+            element: <WorkLayout />,
             children: [
               {
-                path: "/work/my-department",
-                element: <MyDepartmentPage view="members" />,
+                path: "/work",
+                element: <WorkHomePage />,
               },
               {
-                path: "/work/my-department/tasks",
-                element: <MyDepartmentPage view="tasks" />,
-              },
-            ],
-          },
-          {
-            path: "/work/mine",
-            element: <MyWorkPage />,
-          },
-          {
-            path: "/work/kpi",
-            element: <KpiPage />,
-          },
-          {
-            element: <RoleRoute allow={["MANAGER"]} />,
-            children: [
-              {
-                path: "/work/department",
-                element: <DepartmentDashboardPage />,
-              },
-              {
-                path: "/work/department/members",
-                element: <DepartmentMembersPage />,
-              },
-              {
-                path: "/work/department/tasks",
-                element: <DepartmentTasksPage />,
-              },
-              {
-                path: "/work/department/kpi",
-                element: <DepartmentKpiPage />,
+                element: <RoleRoute allow={["DIRECTOR"]} />,
+                children: [
+                  {
+                    path: "/work/overview/:section",
+                    element: <OrgOverviewDetailPage />,
+                  },
+                  {
+                    path: "/work/departments",
+                    element: <DepartmentsManagePage />,
+                  },
+                  {
+                    path: "/work/departments/kpi",
+                    element: <DepartmentKpiOverviewPage />,
+                  },
+                  {
+                    path: "/work/departments/:departmentId",
+                    element: <DirectorDepartmentLayout />,
+                    children: [
+                      { index: true, element: <DepartmentDashboardPage /> },
+                      { path: "members", element: <DepartmentMembersPage /> },
+                      { path: "tasks", element: <DepartmentTasksPage /> },
+                      { path: "kpi", element: <DepartmentKpiPage /> },
+                      { path: "member-kpi", element: <KpiPage /> },
+                    ],
+                  },
+                ],
               },
               {
-                path: "/work/department/member-kpi",
+                element: <RoleRoute allow={["EMPLOYEE"]} />,
+                children: [
+                  {
+                    path: "/work/my-department",
+                    element: <MyDepartmentPage view="members" />,
+                  },
+                  {
+                    path: "/work/my-department/tasks",
+                    element: <MyDepartmentPage view="tasks" />,
+                  },
+                ],
+              },
+              {
+                path: "/work/mine",
+                element: <MyWorkPage />,
+              },
+              {
+                path: "/work/kpi",
                 element: <KpiPage />,
               },
+              {
+                element: <RoleRoute allow={["MANAGER"]} />,
+                children: [
+                  {
+                    path: "/work/department",
+                    element: <DepartmentDashboardPage />,
+                  },
+                  {
+                    path: "/work/department/members",
+                    element: <DepartmentMembersPage />,
+                  },
+                  {
+                    path: "/work/department/tasks",
+                    element: <DepartmentTasksPage />,
+                  },
+                  {
+                    path: "/work/department/kpi",
+                    element: <DepartmentKpiPage />,
+                  },
+                  {
+                    path: "/work/department/member-kpi",
+                    element: <KpiPage />,
+                  },
+                ],
+              },
+              {
+                path: "/projects",
+                element: <ProjectListPage />,
+              },
+              {
+                path: "/projects/:projectId",
+                element: <ProjectDetailPage />,
+              },
             ],
-          },
-          {
-            path: "/projects",
-            element: <ProjectListPage />,
-          },
-          {
-            path: "/projects/:projectId",
-            element: <ProjectDetailPage />,
           },
         ],
       },

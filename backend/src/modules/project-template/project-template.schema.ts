@@ -30,10 +30,6 @@ const workflowCategorySchema = z.enum([
 
 const workflowTransitionModeSchema = z.enum(["FREE", "STRICT"]);
 
-const approverTypeSchema = z.enum(["PROJECT_ROLE", "TASK_ROLE"]);
-
-const taskRoleSchema = z.enum(["ASSIGNEE", "REPORTER"]);
-
 export const templateIdParamsSchema = z.object({
   id: z.coerce.number().int().positive("ID template không hợp lệ"),
 });
@@ -208,25 +204,12 @@ export const updateTransitionSchema = z
   });
 
 export const createApprovalRuleSchema = z.object({
-  approverType: approverTypeSchema,
-  projectRoleId: z.coerce.number().int().positive().nullable().optional(),
-  taskRole: taskRoleSchema.nullable().optional(),
-  // Mỗi quy tắc chỉ cần 1 người duyệt (hệ thống không hỗ trợ nhiều người duyệt).
-  minApprovals: z.coerce.number().int().min(1).max(1, "Mỗi bước chỉ cần 1 người duyệt").default(1),
   onRejectStatusId: z.coerce.number().int().positive(),
 });
 
-export const updateApprovalRuleSchema = z
-  .object({
-    approverType: approverTypeSchema.optional(),
-    projectRoleId: z.coerce.number().int().positive().nullable().optional(),
-    taskRole: taskRoleSchema.nullable().optional(),
-    minApprovals: z.coerce.number().int().min(1).max(1, "Mỗi bước chỉ cần 1 người duyệt").optional(),
-    onRejectStatusId: z.coerce.number().int().positive().optional(),
-  })
-  .refine((data) => Object.values(data).some((v) => v !== undefined), {
-    message: "Cần ít nhất một trường để cập nhật",
-  });
+export const updateApprovalRuleSchema = z.object({
+  onRejectStatusId: z.coerce.number().int().positive(),
+});
 
 export type ListTemplatesQuery = z.infer<typeof listTemplatesQuerySchema>;
 export type CreateTemplateInput = z.infer<typeof createTemplateSchema>;

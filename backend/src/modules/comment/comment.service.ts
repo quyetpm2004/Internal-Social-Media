@@ -21,7 +21,6 @@ import {
   resolveMentionTargets,
 } from "@/shared/utils/mentions";
 import * as commentRepo from "@/modules/comment/comment.repository";
-import { can } from "@/shared/permissions";
 
 type GetPostCommentsParams = {
   userId: number;
@@ -100,12 +99,6 @@ const assertCanPinComment = async (postId: number, userId: number) => {
       (member.memberRole === GroupMemberRole.ADMIN ||
         member.memberRole === GroupMemberRole.MODERATOR)
     ) {
-      return;
-    }
-  } else {
-    const user = await commentRepo.getUserRole(userId);
-
-    if (user && can(user.role, "post.pin_global")) {
       return;
     }
   }

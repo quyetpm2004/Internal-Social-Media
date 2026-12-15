@@ -28,11 +28,12 @@ export async function seedGroups(prisma: PrismaClient) {
   }
 
   const byEmail = (email: string) => users.find((u) => u.email === email)?.id;
-  const adminId = byEmail("admin@company.com") ?? users[0].id;
-  const itManagerId = byEmail("manager.it@company.com") ?? adminId;
-  const hrManagerId = byEmail("manager.hr@company.com") ?? adminId;
-  const mktManagerId = byEmail("manager.mkt@company.com") ?? adminId;
-  const directorId = byEmail("director@company.com") ?? adminId;
+  const fallbackId =
+    users.find((u) => u.email !== "admin@company.com")?.id ?? users[0].id;
+  const itManagerId = byEmail("manager.it@company.com") ?? fallbackId;
+  const hrManagerId = byEmail("manager.hr@company.com") ?? fallbackId;
+  const mktManagerId = byEmail("manager.mkt@company.com") ?? fallbackId;
+  const directorId = byEmail("director@company.com") ?? fallbackId;
 
   const [itDept, hrDept, mktDept] = await Promise.all([
     prisma.department.findFirst({ where: { name: { contains: "Công nghệ" } } }),
@@ -65,7 +66,7 @@ export async function seedGroups(prisma: PrismaClient) {
       groupName: "Cộng đồng lập trình viên",
       description: `${GROUP_SEED_MARKER} | Chia sẻ React, Node.js, Prisma`,
       groupType: GroupType.PUBLIC,
-      createdBy: adminId,
+      createdBy: itManagerId,
       adminId: itManagerId,
       memberIds: pickMembers(employeeIds),
     },
@@ -139,16 +140,16 @@ export async function seedGroups(prisma: PrismaClient) {
       groupName: "Sự kiện & team building",
       description: `${GROUP_SEED_MARKER} | Lịch hoạt động công ty`,
       groupType: GroupType.PUBLIC,
-      createdBy: adminId,
-      adminId: adminId,
+      createdBy: hrManagerId,
+      adminId: hrManagerId,
       memberIds: pickMembers(employeeIds, 6, 10),
     },
     {
       groupName: "Thể thao cuối tuần",
       description: `${GROUP_SEED_MARKER} | Bóng đá, cầu lông, chạy bộ`,
       groupType: GroupType.PUBLIC,
-      createdBy: employeeIds[0] ?? adminId,
-      adminId: employeeIds[0] ?? adminId,
+      createdBy: employeeIds[0] ?? fallbackId,
+      adminId: employeeIds[0] ?? fallbackId,
       memberIds: pickMembers(employeeIds, 5, 8),
     },
     {
@@ -157,7 +158,7 @@ export async function seedGroups(prisma: PrismaClient) {
       groupType: GroupType.PRIVATE,
       createdBy: directorId,
       adminId: directorId,
-      memberIds: [itManagerId, hrManagerId, mktManagerId, adminId].filter(
+      memberIds: [itManagerId, hrManagerId, mktManagerId].filter(
         (id, i, arr) => arr.indexOf(id) === i,
       ),
     },

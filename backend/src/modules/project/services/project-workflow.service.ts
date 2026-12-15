@@ -32,14 +32,6 @@ type StatusFlags = {
   isFinal: boolean;
 };
 
-type ApprovalRuleFields = {
-  approverType: "PROJECT_ROLE" | "TASK_ROLE";
-  projectRoleId: number | null;
-  taskRole: "ASSIGNEE" | "REPORTER" | null;
-  minApprovals: number;
-  onRejectStatusId: number;
-};
-
 const TASK_IN_USE_MESSAGE = "Đang có công việc sử dụng dữ liệu này";
 
 function rethrowUnique(error: unknown, message: string): never {
@@ -145,24 +137,6 @@ function sameStatusIds(left: number[], right: number[]) {
   const seen = new Set(left);
   if (seen.size !== left.length) return false;
   return right.every((id) => seen.has(id));
-}
-
-function assertApprovalRuleShape(fields: ApprovalRuleFields) {
-  if (fields.minApprovals !== 1) {
-    throw new AppError(400, "Mỗi bước chỉ cần 1 người duyệt");
-  }
-
-  if (fields.approverType === "PROJECT_ROLE") {
-    if (!fields.projectRoleId || fields.taskRole != null) {
-      throw new AppError(400, "PROJECT_ROLE yêu cầu vai trò dự án");
-    }
-  }
-
-  if (fields.approverType === "TASK_ROLE") {
-    if (!fields.taskRole || fields.projectRoleId != null) {
-      throw new AppError(400, "TASK_ROLE yêu cầu vai trò trên công việc");
-    }
-  }
 }
 
 export async function getProjectWorkflows(projectId: number, userId: number) {
@@ -582,33 +556,20 @@ export async function deleteTransition(
   return true;
 }
 
-async function assertApprovalRuleTarget(
-  projectId: number,
+async function assertRejectStatus(
   workflowId: number,
   toStatusId: number,
-  fields: ApprovalRuleFields,
+  onRejectStatusId: number,
 ) {
-  assertApprovalRuleShape(fields);
-
-  if (fields.projectRoleId != null) {
-    const role = await projectRepository.findProjectRoleInProject(
-      projectId,
-      fields.projectRoleId,
-    );
-    if (!role) {
-      throw new AppError(400, "Vai trò không thuộc dự án này");
-    }
-  }
-
   const rejectStatus = await projectRepository.findProjectWorkflowStatus(
     workflowId,
-    fields.onRejectStatusId,
+    onRejectStatusId,
   );
   if (!rejectStatus) {
     throw new AppError(400, "Trạng thái từ chối không thuộc quy trình này");
   }
 
-  if (fields.onRejectStatusId === toStatusId) {
+  if (onRejectStatusId === toStatusId) {
     throw new AppError(
       400,
       "Trạng thái từ chối không được trùng trạng thái đích",
@@ -634,28 +595,17 @@ export async function createApprovalRule(
     throw new AppError(404, "Không tìm thấy đường đi");
   }
 
-  const fields: ApprovalRuleFields = {
-    approverType: input.approverType,
-    projectRoleId: input.projectRoleId,
-    taskRole: input.taskRole,
-    minApprovals: input.minApprovals,
-    onRejectStatusId: input.onRejectStatusId,
-  };
+  const fields = { onRejectStatusId: input.onRejectStatusId };
 
-  await assertApprovalRuleTarget(
-    projectId,
+  if ((await projectRepository.countProjectApprovalRules(transitionId)) > 0) {
+    throw new AppError(409, "Đường đi này đã yêu cầu duyệt");
+  }
+
+  await assertRejectStatus(
     workflowId,
     transition.toStatusId,
-    fields,
+    fields.onRejectStatusId,
   );
-
-  const duplicate = await projectRepository.findDuplicateProjectApprovalRule({
-    transitionId,
-    ...fields,
-  });
-  if (duplicate) {
-    throw new AppError(409, "Đường đi này đã có quy tắc cho người duyệt này");
-  }
 
   const rule = await projectRepository.createProjectApprovalRule({
     transitionId,
@@ -697,32 +647,13 @@ export async function updateApprovalRule(
     throw new AppError(404, "Không tìm thấy quy tắc duyệt");
   }
 
-  const fields: ApprovalRuleFields = {
-    approverType: input.approverType ?? current.approverType,
-    projectRoleId:
-      input.projectRoleId !== undefined
-        ? input.projectRoleId
-        : current.projectRoleId,
-    taskRole: input.taskRole !== undefined ? input.taskRole : current.taskRole,
-    minApprovals: input.minApprovals ?? current.minApprovals,
-    onRejectStatusId: input.onRejectStatusId ?? current.onRejectStatusId,
-  };
+  const fields = { onRejectStatusId: input.onRejectStatusId };
 
-  await assertApprovalRuleTarget(
-    projectId,
+  await assertRejectStatus(
     workflowId,
     transition.toStatusId,
-    fields,
+    fields.onRejectStatusId,
   );
-
-  const duplicate = await projectRepository.findDuplicateProjectApprovalRule({
-    transitionId,
-    ...fields,
-    excludeId: ruleId,
-  });
-  if (duplicate) {
-    throw new AppError(409, "Đường đi này đã có quy tắc cho người duyệt này");
-  }
 
   const rule = await projectRepository.updateProjectApprovalRule(ruleId, fields, configEvent(AUDIT_ACTIONS.CONFIG_UPDATED, {
     actorId: userId,

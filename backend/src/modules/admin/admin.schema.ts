@@ -72,6 +72,10 @@ export const reviewPostSchema = z.object({
   action: z.enum(["approve", "reject"]),
 });
 
+export const pinPostSchema = z.object({
+  isPinned: z.boolean(),
+});
+
 export const updateCommentStatusSchema = z.object({
   status: z.enum(["ACTIVE", "HIDDEN", "DELETED"]),
 });
@@ -85,4 +89,5 @@ export type AdminGroupMembersQuery = z.infer<typeof adminGroupMembersQuerySchema
 export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
 export type ReviewPostInput = z.infer<typeof reviewPostSchema>;
+export type PinPostInput = z.infer<typeof pinPostSchema>;
 export type UpdateCommentStatusInput = z.infer<typeof updateCommentStatusSchema>;

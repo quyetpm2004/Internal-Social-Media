@@ -578,7 +578,6 @@ export default function ProjectTemplateDetailPage() {
       <WorkflowPanel
         templateId={template.id}
         workflows={template.workflows}
-        projectRoles={template.projectRoles}
         isDraft={isDraft}
         onChanged={fetchTemplate}
       />

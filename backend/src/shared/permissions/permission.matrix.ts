@@ -41,6 +41,8 @@ export const PERMISSION_MATRIX = {
 
   "workload.view": { MANAGER: "OWN" },
 
+  "social.use": { DIRECTOR: "ALL", MANAGER: "ALL", EMPLOYEE: "ALL" },
+
   "self.work": { DIRECTOR: "ALL", MANAGER: "ALL", EMPLOYEE: "ALL" },
 
   "project.view_public": { DIRECTOR: "ALL", MANAGER: "ALL", EMPLOYEE: "ALL" },

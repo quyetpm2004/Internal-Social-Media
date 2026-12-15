@@ -371,7 +371,6 @@ export default function WorkflowTab({
               <ApprovalRuleList
                 projectId={projectId}
                 workflow={selected}
-                roles={config.projectRoles}
                 canConfigure={config.canConfigure}
                 onChanged={() => afterWrite(selected.id)}
               />

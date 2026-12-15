@@ -9,6 +9,7 @@ import {
   adminUserListQuerySchema,
   commentIdParamsSchema,
   groupIdParamsSchema,
+  pinPostSchema,
   postIdParamsSchema,
   reviewPostSchema,
   updateCommentStatusSchema,
@@ -74,6 +75,12 @@ router.patch(
   validateParams(postIdParamsSchema),
   validateBody(reviewPostSchema),
   asyncHandler(adminController.reviewPost),
+);
+router.patch(
+  "/posts/:postId/pin",
+  validateParams(postIdParamsSchema),
+  validateBody(pinPostSchema),
+  asyncHandler(adminController.pinPost),
 );
 router.delete(
   "/posts/:postId",

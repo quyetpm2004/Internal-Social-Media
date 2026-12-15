@@ -122,9 +122,6 @@ export type WorkflowStatusCategory =
   | "DONE"
   | "CANCELLED";
 
-export type WorkflowApproverType = "PROJECT_ROLE" | "TASK_ROLE";
-export type WorkflowTaskRole = "ASSIGNEE" | "REPORTER";
-
 export type ProjectWorkflowRole = {
   id: number;
   key: string;
@@ -166,10 +163,6 @@ export type CreateProjectTaskTypePayload = SaveProjectTaskTypePayload & {
 
 export type ProjectWorkflowApprovalRule = {
   id: number;
-  approverType: WorkflowApproverType;
-  projectRoleId: number | null;
-  taskRole: WorkflowTaskRole | null;
-  minApprovals: number;
   onRejectStatusId: number;
 };
 
@@ -249,10 +242,6 @@ export type CreateProjectWorkflowTransitionPayload = {
 };
 
 export type SaveProjectApprovalRulePayload = {
-  approverType: WorkflowApproverType;
-  projectRoleId: number | null;
-  taskRole: WorkflowTaskRole | null;
-  minApprovals: number;
   onRejectStatusId: number;
 };
 

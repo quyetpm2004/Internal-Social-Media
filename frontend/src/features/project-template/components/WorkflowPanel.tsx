@@ -4,10 +4,7 @@ import { useTranslation } from "react-i18next";
 import TransitionModePicker from "@/features/project/components/workflow/TransitionModePicker";
 import { projectTemplateApi } from "@/features/project-template/api/project-template.api";
 import type {
-  ApproverType,
-  ProjectRole,
   StatusCategory,
-  TaskRole,
   Workflow,
   WorkflowTransitionMode,
 } from "@/features/project-template/types/project-template.type";
@@ -27,7 +24,6 @@ import {
 type WorkflowPanelProps = {
   templateId: number;
   workflows: Workflow[];
-  projectRoles: ProjectRole[];
   isDraft: boolean;
   onChanged: () => void;
 };
@@ -45,7 +41,6 @@ const STATUS_CATEGORIES: StatusCategory[] = [
 export default function WorkflowPanel({
   templateId,
   workflows,
-  projectRoles,
   isDraft,
   onChanged,
 }: WorkflowPanelProps) {
@@ -73,10 +68,6 @@ export default function WorkflowPanel({
   const [trName, setTrName] = useState("");
 
   const [ruleTransitionId, setRuleTransitionId] = useState("");
-  const [ruleApproverType, setRuleApproverType] =
-    useState<ApproverType>("PROJECT_ROLE");
-  const [ruleProjectRoleId, setRuleProjectRoleId] = useState("");
-  const [ruleTaskRole, setRuleTaskRole] = useState<TaskRole>("ASSIGNEE");
   const [ruleRejectStatusId, setRuleRejectStatusId] = useState("");
 
   const selectedWorkflow = workflows.find((w) => w.id === selectedWorkflowId);
@@ -84,18 +75,6 @@ export default function WorkflowPanel({
   const getStatusName = (statusId: number) => {
     const status = selectedWorkflow?.statuses.find((s) => s.id === statusId);
     return status?.name ?? `#${statusId}`;
-  };
-
-  const getApproverLabel = (
-    approverType: ApproverType,
-    projectRoleId: number | null,
-    taskRole: TaskRole | null,
-  ) => {
-    if (approverType === "PROJECT_ROLE") {
-      const role = projectRoles.find((r) => r.id === projectRoleId);
-      return role?.name ?? t("pages.admin.projectTemplateProjectRole");
-    }
-    return taskRole ?? "";
   };
 
   const handleAddWorkflow = async (e: React.FormEvent) => {
@@ -272,20 +251,10 @@ export default function WorkflowPanel({
         templateId,
         selectedWorkflowId,
         Number(ruleTransitionId),
-        {
-          approverType: ruleApproverType,
-          projectRoleId:
-            ruleApproverType === "PROJECT_ROLE"
-              ? Number(ruleProjectRoleId)
-              : undefined,
-          taskRole: ruleApproverType === "TASK_ROLE" ? ruleTaskRole : undefined,
-          minApprovals: 1,
-          onRejectStatusId: Number(ruleRejectStatusId),
-        },
+        { onRejectStatusId: Number(ruleRejectStatusId) },
       );
       toast.success(t("pages.admin.projectTemplateApprovalRuleCreated"));
       setRuleTransitionId("");
-      setRuleProjectRoleId("");
       setRuleRejectStatusId("");
       onChanged();
     } catch (error) {
@@ -698,13 +667,9 @@ export default function WorkflowPanel({
                         {tr.approvalRules.map((rule) => (
                           <li key={rule.id} className="flex items-center gap-2">
                             <span>
-                              {getApproverLabel(
-                                rule.approverType,
-                                rule.projectRoleId,
-                                rule.taskRole,
-                              )}{" "}
-                              · reject:{" "}
-                              {getStatusName(rule.onRejectStatusId)}
+                              {t("pages.admin.projectTemplateRejectTo", {
+                                status: getStatusName(rule.onRejectStatusId),
+                              })}
                             </span>
                             {isDraft && (
                               <Button
@@ -748,6 +713,9 @@ export default function WorkflowPanel({
               <p className="mb-2 text-sm font-medium">
                 {t("pages.admin.projectTemplateAddApprovalRule")}
               </p>
+              <p className="mb-2 text-xs text-gray-500">
+                {t("pages.admin.projectTemplateReviewerApproves")}
+              </p>
               <div className="mb-3 flex flex-wrap gap-2">
                 <select
                   value={ruleTransitionId}
@@ -758,54 +726,14 @@ export default function WorkflowPanel({
                   <option value="">
                     {t("pages.admin.projectTemplateTransition")}
                   </option>
-                  {selectedWorkflow.transitions.map((tr) => (
-                    <option key={tr.id} value={tr.id}>
-                      {tr.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={ruleApproverType}
-                  onChange={(e) =>
-                    setRuleApproverType(e.target.value as ApproverType)
-                  }
-                  className={selectClass}
-                >
-                  <option value="PROJECT_ROLE">
-                    {t("pages.admin.projectTemplateProjectRole")}
-                  </option>
-                  <option value="TASK_ROLE">
-                    {t("pages.admin.projectTemplateTaskRole")}
-                  </option>
-                </select>
-                {ruleApproverType === "PROJECT_ROLE" ? (
-                  <select
-                    value={ruleProjectRoleId}
-                    onChange={(e) => setRuleProjectRoleId(e.target.value)}
-                    className={selectClass}
-                    required
-                  >
-                    <option value="">
-                      {t("pages.admin.projectTemplateSelectProjectRole")}
-                    </option>
-                    {projectRoles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
+                  {selectedWorkflow.transitions
+                    .filter((tr) => tr.approvalRules.length === 0)
+                    .map((tr) => (
+                      <option key={tr.id} value={tr.id}>
+                        {tr.name}
                       </option>
                     ))}
-                  </select>
-                ) : (
-                  <select
-                    value={ruleTaskRole}
-                    onChange={(e) =>
-                      setRuleTaskRole(e.target.value as TaskRole)
-                    }
-                    className={selectClass}
-                  >
-                    <option value="ASSIGNEE">ASSIGNEE</option>
-                    <option value="REPORTER">REPORTER</option>
-                  </select>
-                )}
+                </select>
                 <select
                   value={ruleRejectStatusId}
                   onChange={(e) => setRuleRejectStatusId(e.target.value)}

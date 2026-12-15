@@ -70,6 +70,7 @@ type TaskDraft = {
   estimatedMinutes: string;
   assignees: AssigneeDraft[];
   reporterId: string;
+  reviewerId: string;
   dependencies: DependencyDraft[];
   files: TaskAttachment[];
 };
@@ -113,6 +114,7 @@ function emptyDraft(
     estimatedMinutes: "",
     assignees: [],
     reporterId: reporter,
+    reviewerId: "",
     dependencies: [],
     files: [],
   };
@@ -136,6 +138,7 @@ function draftFromDetail(detail: TaskDetail): TaskDraft {
       userId: String(assignee.userId),
     })),
     reporterId: detail.reporter ? String(detail.reporter.userId) : "",
+    reviewerId: detail.reviewer ? String(detail.reviewer.userId) : "",
     dependencies: [],
     files: [],
   };
@@ -334,6 +337,7 @@ export default function TaskFormModal({
     const map = new Map<number, string>();
     for (const member of members) map.set(member.userId, member.fullName);
     if (detail?.reporter) map.set(detail.reporter.userId, detail.reporter.fullName);
+    if (detail?.reviewer) map.set(detail.reviewer.userId, detail.reviewer.fullName);
     for (const assignee of detail?.assignees ?? []) {
       map.set(assignee.userId, assignee.fullName);
     }
@@ -417,6 +421,12 @@ export default function TaskFormModal({
     if (!draft.reporterId) {
       next.reporterId = t("pages.projects.tasks.form.reporterRequired");
     }
+    if (
+      draft.reviewerId &&
+      draft.assignees.some((row) => row.userId === draft.reviewerId)
+    ) {
+      next.reviewerId = t("pages.projects.tasks.form.reviewerIsAssignee");
+    }
     if (draft.startDate && draft.dueDate && draft.dueDate < draft.startDate) {
       next.dates = t("pages.projects.tasks.form.dateOrder");
     }
@@ -456,6 +466,7 @@ export default function TaskFormModal({
         userId: Number(row.userId),
       })),
       reporterId: Number(draft.reporterId),
+      reviewerId: draft.reviewerId ? Number(draft.reviewerId) : null,
       attachmentIds: draft.files.map((file) => file.id),
       ...(mode === "create" ? { dependencies: dependencyResult.payloads } : {}),
     };
@@ -1012,6 +1023,37 @@ export default function TaskFormModal({
                       {person.fullName}
                     </option>
                   ))}
+                </Select>
+              </Field>
+
+              <Field
+                label={t("pages.projects.tasks.form.reviewer")}
+                htmlFor="task-reviewer"
+                error={errors.reviewerId}
+              >
+                <Select
+                  id="task-reviewer"
+                  value={draft.reviewerId}
+                  disabled={readOnly}
+                  aria-invalid={Boolean(errors.reviewerId)}
+                  onChange={(event) => patch({ reviewerId: event.target.value })}
+                >
+                  <option value="">
+                    {t("pages.projects.tasks.form.noReviewer")}
+                  </option>
+                  {people
+                    .filter(
+                      (person) =>
+                        String(person.userId) === draft.reviewerId ||
+                        !draft.assignees.some(
+                          (row) => row.userId === String(person.userId),
+                        ),
+                    )
+                    .map((person) => (
+                      <option key={person.userId} value={person.userId}>
+                        {person.fullName}
+                      </option>
+                    ))}
                 </Select>
               </Field>
 

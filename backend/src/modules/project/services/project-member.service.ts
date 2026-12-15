@@ -133,6 +133,9 @@ export async function addProjectMember(
   if (user.status !== "ACTIVE") {
     throw new AppError(400, "Người dùng không hoạt động");
   }
+  if (user.role === "ADMIN") {
+    throw new AppError(400, "Không thể thêm quản trị hệ thống vào dự án");
+  }
 
   await projectRepository.addProjectMember(projectId, input.userId, roleIds, {
     action: AUDIT_ACTIONS.PROJECT_MEMBER_ADDED,
@@ -373,18 +376,9 @@ export async function deleteProjectRole(
     throw new AppError(400, "Không thể xóa vai trò Quản trị dự án");
   }
 
-  const [memberCount, ruleCount] = await Promise.all([
-    projectRepository.countMembersUsingRole(roleId),
-    projectRepository.countApprovalRulesUsingRole(roleId),
-  ]);
+  const memberCount = await projectRepository.countMembersUsingRole(roleId);
   if (memberCount > 0) {
     throw new AppError(400, "Không thể xóa vai trò đang được gán cho thành viên");
-  }
-  if (ruleCount > 0) {
-    throw new AppError(
-      400,
-      "Không thể xóa vai trò đang được quy tắc duyệt sử dụng",
-    );
   }
 
   const taskCount = await projectTaskRepository.countTasksUsingProjectRole(

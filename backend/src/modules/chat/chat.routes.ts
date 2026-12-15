@@ -21,6 +21,7 @@ import {
 } from "@/modules/chat/chat.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
 import { authMiddleware } from "@/shared/middlewares/auth.middleware";
+import { requirePermission } from "@/shared/middlewares/role.middleware";
 import {
   validateBody,
   validateParams,
@@ -29,7 +30,7 @@ import {
 
 const router = Router();
 
-router.use(authMiddleware);
+router.use(authMiddleware, requirePermission("social.use"));
 
 router.get(
   "/search",

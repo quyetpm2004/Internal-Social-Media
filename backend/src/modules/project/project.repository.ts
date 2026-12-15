@@ -143,10 +143,6 @@ export async function findTemplateForClone(templateId: number) {
               approvalRules: {
                 select: {
                   id: true,
-                  approverType: true,
-                  projectRoleId: true,
-                  taskRole: true,
-                  minApprovals: true,
                   onRejectStatusId: true,
                 },
               },
@@ -253,13 +249,6 @@ export async function createProjectFromTemplate(
         await tx.projectApprovalRule.create({
           data: {
             transitionId: projectTransition.id,
-            approverType: templateApprovalRule.approverType,
-            projectRoleId:
-              templateApprovalRule.projectRoleId === null
-                ? null
-                : (roleMap.get(templateApprovalRule.projectRoleId) ?? null),
-            taskRole: templateApprovalRule.taskRole ?? null,
-            minApprovals: templateApprovalRule.minApprovals,
             onRejectStatusId: getMappedId(
               statusMap,
               templateApprovalRule.onRejectStatusId,
@@ -612,7 +601,7 @@ export async function getProjectManagerUserIds(projectId: number) {
 export async function getUserForInvite(userId: number) {
   return prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, role: true },
   });
 }
 
@@ -745,6 +734,7 @@ export async function searchMemberCandidates(
   const users = await prisma.user.findMany({
     where: {
       status: "ACTIVE",
+      role: { not: "ADMIN" },
       OR: [
         { fullName: { contains: keyword } },
         { email: { contains: keyword } },
@@ -783,10 +773,6 @@ const projectWorkflowStatusSelect = {
 
 const projectApprovalRuleSelect = {
   id: true,
-  approverType: true,
-  projectRoleId: true,
-  taskRole: true,
-  minApprovals: true,
   onRejectStatusId: true,
 } satisfies Prisma.ProjectApprovalRuleSelect;
 
@@ -1229,42 +1215,13 @@ export function findProjectApprovalRule(transitionId: number, ruleId: number) {
   });
 }
 
-export function findDuplicateProjectApprovalRule(input: {
-  transitionId: number;
-  approverType: "PROJECT_ROLE" | "TASK_ROLE";
-  projectRoleId: number | null;
-  taskRole: "ASSIGNEE" | "REPORTER" | null;
-  excludeId?: number;
-}) {
-  return prisma.projectApprovalRule.findFirst({
-    where: {
-      transitionId: input.transitionId,
-      approverType: input.approverType,
-      ...(input.excludeId !== undefined
-        ? { id: { not: input.excludeId } }
-        : {}),
-      ...(input.approverType === "PROJECT_ROLE"
-        ? { projectRoleId: input.projectRoleId }
-        : { taskRole: input.taskRole }),
-    },
-    select: { id: true },
-  });
-}
-
-export function findProjectRoleInProject(projectId: number, roleId: number) {
-  return prisma.projectRole.findFirst({
-    where: { id: roleId, projectId },
-    select: { id: true },
-  });
+export function countProjectApprovalRules(transitionId: number) {
+  return prisma.projectApprovalRule.count({ where: { transitionId } });
 }
 
 export function createProjectApprovalRule(
   data: {
     transitionId: number;
-    approverType: "PROJECT_ROLE" | "TASK_ROLE";
-    projectRoleId: number | null;
-    taskRole: "ASSIGNEE" | "REPORTER" | null;
-    minApprovals: number;
     onRejectStatusId: number;
   },
   audit: (created: { id: number }) => AuditEventInput,
@@ -1282,10 +1239,6 @@ export function createProjectApprovalRule(
 export function updateProjectApprovalRule(
   ruleId: number,
   data: {
-    approverType: "PROJECT_ROLE" | "TASK_ROLE";
-    projectRoleId: number | null;
-    taskRole: "ASSIGNEE" | "REPORTER" | null;
-    minApprovals: number;
     onRejectStatusId: number;
   },
   audit: AuditEventInput,
@@ -1381,10 +1334,6 @@ export function deleteProjectRole(roleId: number, audit: AuditEventInput) {
 
 export function countMembersUsingRole(roleId: number) {
   return prisma.projectMember.count({ where: { projectRoleId: roleId } });
-}
-
-export function countApprovalRulesUsingRole(roleId: number) {
-  return prisma.projectApprovalRule.count({ where: { projectRoleId: roleId } });
 }
 
 export function findProjectTaskType(projectId: number, taskTypeId: number) {

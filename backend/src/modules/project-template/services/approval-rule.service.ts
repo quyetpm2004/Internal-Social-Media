@@ -1,4 +1,3 @@
-import { ApprovalApproverType, Prisma } from "@prisma/client";
 import { AppError } from "@/shared/errors/app-error";
 import * as repo from "@/modules/project-template/project-template.repository";
 import type {
@@ -9,50 +8,6 @@ import {
   ensureDraftTemplate,
   touchTemplate,
 } from "@/modules/project-template/services/template.service";
-
-type RuleFields = {
-  approverType: ApprovalApproverType;
-  projectRoleId: number | null;
-  taskRole: CreateApprovalRuleInput["taskRole"] | null;
-  minApprovals: number;
-  onRejectStatusId: number;
-};
-
-function validateApprovalRuleFields(
-  templateId: number,
-  workflowId: number,
-  toStatusId: number,
-  fields: RuleFields,
-) {
-  if (fields.minApprovals !== 1) {
-    throw new AppError(400, "Mỗi bước chỉ cần 1 người duyệt");
-  }
-
-  if (fields.approverType === ApprovalApproverType.PROJECT_ROLE) {
-    if (!fields.projectRoleId) {
-      throw new AppError(400, "PROJECT_ROLE yêu cầu projectRoleId");
-    }
-    if (fields.taskRole != null) {
-      throw new AppError(400, "PROJECT_ROLE không được có taskRole");
-    }
-  }
-
-  if (fields.approverType === ApprovalApproverType.TASK_ROLE) {
-    if (!fields.taskRole) {
-      throw new AppError(400, "TASK_ROLE yêu cầu taskRole");
-    }
-    if (fields.projectRoleId != null) {
-      throw new AppError(400, "TASK_ROLE không được có projectRoleId");
-    }
-  }
-
-  if (fields.onRejectStatusId === toStatusId) {
-    throw new AppError(
-      400,
-      "Trạng thái từ chối không được trùng trạng thái đích",
-    );
-  }
-}
 
 async function ensureTransitionInTemplate(
   templateId: number,
@@ -72,20 +27,17 @@ async function ensureTransitionInTemplate(
   return transition;
 }
 
-async function assertProjectRoleInTemplate(
-  templateId: number,
-  projectRoleId: number,
-) {
-  const role = await repo.findProjectRole(templateId, projectRoleId);
-  if (!role) {
-    throw new AppError(400, "Project role không thuộc template này");
-  }
-}
-
-async function assertRejectStatusInWorkflow(
+async function assertRejectStatus(
   workflowId: number,
+  toStatusId: number,
   onRejectStatusId: number,
 ) {
+  if (onRejectStatusId === toStatusId) {
+    throw new AppError(
+      400,
+      "Trạng thái từ chối không được trùng trạng thái đích",
+    );
+  }
   const status = await repo.findStatus(workflowId, onRejectStatusId);
   if (!status) {
     throw new AppError(400, "Trạng thái từ chối không thuộc workflow này");
@@ -107,36 +59,19 @@ export async function createApprovalRule(
     transitionId,
   );
 
-  const fields: RuleFields = {
-    approverType: input.approverType,
-    projectRoleId: input.projectRoleId ?? null,
-    taskRole: input.taskRole ?? null,
-    minApprovals: input.minApprovals,
-    onRejectStatusId: input.onRejectStatusId,
-  };
-
-  validateApprovalRuleFields(
-    templateId,
-    workflowId,
-    transition.toStatusId,
-    fields,
-  );
-
-  if (fields.projectRoleId) {
-    await assertProjectRoleInTemplate(templateId, fields.projectRoleId);
+  if ((await repo.countApprovalRules(transitionId)) > 0) {
+    throw new AppError(409, "Bước chuyển này đã yêu cầu duyệt");
   }
 
-  await assertRejectStatusInWorkflow(workflowId, fields.onRejectStatusId);
+  await assertRejectStatus(
+    workflowId,
+    transition.toStatusId,
+    input.onRejectStatusId,
+  );
 
   const rule = await repo.createApprovalRule({
     transition: { connect: { id: transitionId } },
-    approverType: fields.approverType,
-    ...(fields.projectRoleId
-      ? { projectRole: { connect: { id: fields.projectRoleId } } }
-      : {}),
-    taskRole: fields.taskRole,
-    minApprovals: fields.minApprovals,
-    onRejectStatus: { connect: { id: fields.onRejectStatusId } },
+    onRejectStatus: { connect: { id: input.onRejectStatusId } },
   });
 
   await touchTemplate(templateId, userId);
@@ -164,53 +99,18 @@ export async function updateApprovalRule(
     throw new AppError(404, "Không tìm thấy quy tắc duyệt");
   }
 
-  const fields: RuleFields = {
-    approverType: input.approverType ?? rule.approverType,
-    projectRoleId:
-      input.projectRoleId !== undefined
-        ? input.projectRoleId
-        : rule.projectRoleId,
-    taskRole:
-      input.taskRole !== undefined ? input.taskRole : rule.taskRole,
-    minApprovals: input.minApprovals ?? rule.minApprovals,
-    onRejectStatusId: input.onRejectStatusId ?? rule.onRejectStatusId,
-  };
-
-  validateApprovalRuleFields(
-    templateId,
+  await assertRejectStatus(
     workflowId,
     transition.toStatusId,
-    fields,
+    input.onRejectStatusId,
   );
 
-  if (fields.projectRoleId) {
-    await assertProjectRoleInTemplate(templateId, fields.projectRoleId);
-  }
+  const updated = await repo.updateApprovalRule(ruleId, {
+    onRejectStatus: { connect: { id: input.onRejectStatusId } },
+  });
 
-  await assertRejectStatusInWorkflow(workflowId, fields.onRejectStatusId);
-
-  try {
-    const updated = await repo.updateApprovalRule(ruleId, {
-      approverType: fields.approverType,
-      ...(fields.projectRoleId
-        ? { projectRole: { connect: { id: fields.projectRoleId } } }
-        : { projectRole: { disconnect: true } }),
-      taskRole: fields.taskRole,
-      minApprovals: fields.minApprovals,
-      onRejectStatus: { connect: { id: fields.onRejectStatusId } },
-    });
-
-    await touchTemplate(templateId, userId);
-    return updated;
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      throw new AppError(409, "Quy tắc duyệt không hợp lệ");
-    }
-    throw error;
-  }
+  await touchTemplate(templateId, userId);
+  return updated;
 }
 
 export async function deleteApprovalRule(

@@ -1,5 +1,4 @@
 import {
-  ApprovalApproverType,
   WorkflowStatusCategory,
   WorkflowTransitionMode,
 } from "@prisma/client";
@@ -93,56 +92,8 @@ function validateApprovalRuleFields(
   rule: ActivationTemplate["workflows"][number]["transitions"][number]["approvalRules"][number],
   transition: ActivationTemplate["workflows"][number]["transitions"][number],
   workflow: ActivationTemplate["workflows"][number],
-  template: ActivationTemplate,
   errors: ActivationError[],
 ) {
-  if (rule.minApprovals !== 1) {
-    errors.push({
-      field: "approval",
-      message: `Quy tắc duyệt trên transition "${transition.name}" trong workflow "${workflow.name}" chỉ được cần 1 người duyệt (minApprovals = 1)`,
-    });
-  }
-
-  if (rule.approverType === ApprovalApproverType.PROJECT_ROLE) {
-    if (!rule.projectRoleId) {
-      errors.push({
-        field: "approval",
-        message: `Quy tắc duyệt PROJECT_ROLE trên transition "${transition.name}" thiếu projectRoleId`,
-      });
-    } else {
-      const role = template.projectRoles.find((r) => r.id === rule.projectRoleId);
-      if (!role || role.templateId !== template.id) {
-        errors.push({
-          field: "approval",
-          message: `Project role trong quy tắc duyệt transition "${transition.name}" không hợp lệ`,
-        });
-      }
-    }
-
-    if (rule.taskRole !== null) {
-      errors.push({
-        field: "approval",
-        message: `Quy tắc duyệt PROJECT_ROLE trên transition "${transition.name}" không được có taskRole`,
-      });
-    }
-  }
-
-  if (rule.approverType === ApprovalApproverType.TASK_ROLE) {
-    if (!rule.taskRole) {
-      errors.push({
-        field: "approval",
-        message: `Quy tắc duyệt TASK_ROLE trên transition "${transition.name}" thiếu taskRole`,
-      });
-    }
-
-    if (rule.projectRoleId !== null) {
-      errors.push({
-        field: "approval",
-        message: `Quy tắc duyệt TASK_ROLE trên transition "${transition.name}" không được có projectRoleId`,
-      });
-    }
-  }
-
   const rejectStatus = workflow.statuses.find(
     (s) => s.id === rule.onRejectStatusId,
   );
@@ -270,8 +221,14 @@ export function validateTemplateForActivation(
     }
 
     for (const transition of workflow.transitions.filter((t) => t.isActive)) {
+      if (transition.approvalRules.length > 1) {
+        errors.push({
+          field: "approval",
+          message: `Transition "${transition.name}" trong workflow "${workflow.name}" chỉ được có 1 quy tắc duyệt`,
+        });
+      }
       for (const rule of transition.approvalRules) {
-        validateApprovalRuleFields(rule, transition, workflow, template, errors);
+        validateApprovalRuleFields(rule, transition, workflow, errors);
       }
     }
   }

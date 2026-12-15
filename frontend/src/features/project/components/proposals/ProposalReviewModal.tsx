@@ -51,6 +51,7 @@ type Draft = {
   dueDate: string;
   estimatedMinutes: string;
   assignees: AssigneeDraft[];
+  reviewerId: string;
 };
 
 type Errors = Partial<
@@ -97,6 +98,7 @@ function initialDraft(
       proposed && roleId
         ? [{ projectRoleId: roleId, userId: String(proposed.userId) }]
         : [],
+    reviewerId: "",
   };
 }
 
@@ -241,6 +243,7 @@ export default function ProposalReviewModal({
         projectRoleId: row.projectRoleId,
         userId: Number(row.userId),
       })),
+      reviewerId: draft.reviewerId ? Number(draft.reviewerId) : null,
       phaseId: proposal.phase?.id ?? null,
     };
   };
@@ -526,6 +529,33 @@ export default function ProposalReviewModal({
               </p>
             )}
           </div>
+
+          <Field
+            label={t("pages.projects.tasks.form.reviewer")}
+            htmlFor="review-reviewer"
+          >
+            <Select
+              id="review-reviewer"
+              value={draft.reviewerId}
+              onChange={(event) => patch({ reviewerId: event.target.value })}
+            >
+              <option value="">
+                {t("pages.projects.tasks.form.noReviewer")}
+              </option>
+              {members
+                .filter(
+                  (member) =>
+                    !draft.assignees.some(
+                      (row) => row.userId === String(member.userId),
+                    ),
+                )
+                .map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.fullName}
+                  </option>
+                ))}
+            </Select>
+          </Field>
 
           {rejecting && (
             <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/50 p-4">

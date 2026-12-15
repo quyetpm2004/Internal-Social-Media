@@ -186,7 +186,7 @@ export async function seedChat(prisma: PrismaClient) {
 
   const byEmail = (email: string) => users.find((u) => u.email === email);
 
-  const admin = byEmail("admin@company.com");
+  const director = byEmail("director@company.com");
   const itManager = byEmail("manager.it@company.com");
   const hrManager = byEmail("manager.hr@company.com");
   const mktManager = byEmail("manager.mkt@company.com");
@@ -195,7 +195,7 @@ export async function seedChat(prisma: PrismaClient) {
     .slice(0, 4);
 
   if (
-    !admin ||
+    !director ||
     !itManager ||
     !hrManager ||
     !mktManager ||
@@ -207,9 +207,9 @@ export async function seedChat(prisma: PrismaClient) {
 
   const [emp1, emp2, emp3] = employees;
 
-  // Idempotency: nếu admin đã có message thì coi như đã seed
+  // Idempotency: nếu director đã có message thì coi như đã seed
   const existingMessages = await prisma.message.count({
-    where: { senderId: admin.id },
+    where: { senderId: director.id },
   });
 
   if (existingMessages > 0) {
@@ -218,16 +218,16 @@ export async function seedChat(prisma: PrismaClient) {
   }
 
   // --------------------------------------------------------------------
-  // DIRECT 1: admin <-> itManager  (text + pdf + ảnh)
+  // DIRECT 1: director <-> itManager  (text + pdf + ảnh)
   // --------------------------------------------------------------------
   await createConversationWithMessages(prisma, {
     type: ConversationType.DIRECT,
-    createdById: admin.id,
+    createdById: director.id,
     members: [
-      { userId: admin.id, role: ConversationMemberRole.MEMBER },
+      { userId: director.id, role: ConversationMemberRole.MEMBER },
       { userId: itManager.id, role: ConversationMemberRole.MEMBER },
     ],
-    unreadForUserId: admin.id,
+    unreadForUserId: director.id,
     messages: [
       {
         from: itManager.id,
@@ -235,7 +235,7 @@ export async function seedChat(prisma: PrismaClient) {
         content: `Chào sếp, em vừa tổng hợp báo cáo Q1 cho dự án Alpha ạ. [${CHAT_SEED_MARKER}]`,
       },
       {
-        from: admin.id,
+        from: director.id,
         offsetMinutes: 12,
         content: "Ok em, gửi file cho anh xem qua nhé.",
       },
@@ -246,7 +246,7 @@ export async function seedChat(prisma: PrismaClient) {
         attachments: [FILE_BUDGET],
       },
       {
-        from: admin.id,
+        from: director.id,
         offsetMinutes: 45,
         content: "Anh đã xem. Phần chi phí hạ tầng có thể giảm 10% được không?",
       },
@@ -257,7 +257,7 @@ export async function seedChat(prisma: PrismaClient) {
           "Để em rà soát lại danh sách dịch vụ và phản hồi sếp trong tuần này ạ.",
       },
       {
-        from: admin.id,
+        from: director.id,
         offsetMinutes: 60,
         content: "Tiện đây, gửi anh xin tấm hình họp team hôm thứ Sáu với.",
       },
@@ -271,13 +271,13 @@ export async function seedChat(prisma: PrismaClient) {
   });
 
   // --------------------------------------------------------------------
-  // DIRECT 2: admin <-> hrManager (text + video)
+  // DIRECT 2: director <-> hrManager (text + video)
   // --------------------------------------------------------------------
   await createConversationWithMessages(prisma, {
     type: ConversationType.DIRECT,
-    createdById: admin.id,
+    createdById: director.id,
     members: [
-      { userId: admin.id, role: ConversationMemberRole.MEMBER },
+      { userId: director.id, role: ConversationMemberRole.MEMBER },
       { userId: hrManager.id, role: ConversationMemberRole.MEMBER },
     ],
     messages: [
@@ -287,7 +287,7 @@ export async function seedChat(prisma: PrismaClient) {
         content: `Chào anh, em vừa quay xong video onboarding mới ạ.`,
       },
       {
-        from: admin.id,
+        from: director.id,
         offsetMinutes: 125,
         content: "Cho anh xem thử với.",
       },
@@ -298,7 +298,7 @@ export async function seedChat(prisma: PrismaClient) {
         attachments: [VID_DEMO],
       },
       {
-        from: admin.id,
+        from: director.id,
         offsetMinutes: 200,
         content:
           "Video làm tốt lắm em. Có thể chiếu cho batch intern tháng sau được rồi.",
@@ -349,7 +349,7 @@ export async function seedChat(prisma: PrismaClient) {
   });
 
   // --------------------------------------------------------------------
-  // GROUP 1: "Đội kỹ thuật" — admin + itManager + 2 employees
+  // GROUP 1: "Đội kỹ thuật" — director + itManager + 2 employees
   // --------------------------------------------------------------------
   await createConversationWithMessages(prisma, {
     type: ConversationType.GROUP,
@@ -357,11 +357,11 @@ export async function seedChat(prisma: PrismaClient) {
     createdById: itManager.id,
     members: [
       { userId: itManager.id, role: ConversationMemberRole.ADMIN },
-      { userId: admin.id, role: ConversationMemberRole.MEMBER },
+      { userId: director.id, role: ConversationMemberRole.MEMBER },
       { userId: emp1.id, role: ConversationMemberRole.MEMBER },
       { userId: emp2.id, role: ConversationMemberRole.MEMBER },
     ],
-    unreadForUserId: admin.id,
+    unreadForUserId: director.id,
     messages: [
       {
         from: itManager.id,
@@ -386,7 +386,7 @@ export async function seedChat(prisma: PrismaClient) {
         attachments: [IMG_TEAM],
       },
       {
-        from: admin.id,
+        from: director.id,
         offsetMinutes: 30,
         content:
           "Đội mình quá xịn 🎉. Anh gửi kèm budget Q1 để mọi người tham khảo:",
