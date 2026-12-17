@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/shared/Table";
 import TrendChart from "@/features/work/components/TrendChart";
+import KpiQualityNotice from "@/features/work/components/KpiQualityNotice";
 import { useDepartmentScope } from "@/features/department/context/department-scope";
 import { departmentMemberKpiApi } from "@/features/department/api/department-member-kpi.api";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
@@ -65,7 +66,6 @@ export default function DepartmentKpiPage() {
   const [from, setFrom] = useState(shiftIso(today, -13));
   const [to, setTo] = useState(today);
   const [sortKey, setSortKey] = useState<SortKey>("score");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{
     key: string;
@@ -103,6 +103,7 @@ export default function DepartmentKpiPage() {
       icon={Gauge}
       title={t("department.kpi.title")}
       subtitle={t("department.kpi.subtitle")}
+      departmentName={data?.department.name}
       actions={
         <>
           {range === "custom" && (
@@ -182,38 +183,21 @@ export default function DepartmentKpiPage() {
     return member ? [member] : [];
   });
 
-  const selected = members.find((member) => member.id === selectedId) ?? null;
-
   const labels = data.trend.map((point) => bucketLabel(point.from));
-  const trendSeries = selected
-    ? [
-        {
-          key: "member",
-          label: selected.name,
-          color: COLORS.primary,
-          values: selected.trend.map((value) => value ?? 0),
-        },
-        {
-          key: "team",
-          label: t("department.kpi.teamAverage"),
-          color: COLORS.slate,
-          values: data.trend.map((point) => point.score ?? 0),
-        },
-      ]
-    : [
-        {
-          key: "completion",
-          label: t("department.kpi.completionRate"),
-          color: COLORS.emerald,
-          values: data.trend.map((point) => point.completionRate ?? 0),
-        },
-        {
-          key: "onTime",
-          label: t("department.kpi.onTimeRate"),
-          color: COLORS.primary,
-          values: data.trend.map((point) => point.onTimeRate ?? 0),
-        },
-      ];
+  const trendSeries = [
+    {
+      key: "completion",
+      label: t("department.kpi.completionRate"),
+      color: COLORS.emerald,
+      values: data.trend.map((point) => point.completionRate ?? 0),
+    },
+    {
+      key: "onTime",
+      label: t("department.kpi.onTimeRate"),
+      color: COLORS.primary,
+      values: data.trend.map((point) => point.onTimeRate ?? 0),
+    },
+  ];
 
   const averageScore = summary.score ?? 0;
   const totalDelta = averageScore - (summary.previousScore ?? averageScore);
@@ -221,6 +205,7 @@ export default function DepartmentKpiPage() {
   return (
     <main className="@container space-y-4 px-4 py-5 sm:px-6 sm:py-6">
       {header}
+      <KpiQualityNotice available={summary.qualityAvailable} />
 
       <section className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-4">
         <StatCard
@@ -267,6 +252,7 @@ export default function DepartmentKpiPage() {
           <FilterSelect
             value={sortKey}
             label={t("department.kpi.sortBy")}
+            showLabel
             onChange={(value) => {
               setSortKey(value as SortKey);
               setPage(1);
@@ -400,34 +386,8 @@ export default function DepartmentKpiPage() {
       </DashboardCard>
 
       <section className="grid gap-4 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <DashboardCard
-          title={
-            selected
-              ? t("department.kpi.trendOf", { name: selected.name })
-              : t("department.kpi.trend")
-          }
-          extra={
-            <FilterSelect
-              value={selectedId === null ? "all" : String(selectedId)}
-              label={t("department.kpi.trendFilter")}
-              onChange={(value) =>
-                setSelectedId(value === "all" ? null : Number(value))
-              }
-            >
-              <option value="all">{t("department.kpi.allMembers")}</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </FilterSelect>
-          }
-        >
-          <TrendChart
-            labels={labels}
-            series={trendSeries}
-            valueSuffix={selected ? "" : "%"}
-          />
+        <DashboardCard title={t("department.kpi.trend")}>
+          <TrendChart labels={labels} series={trendSeries} valueSuffix="%" />
         </DashboardCard>
 
         <DashboardCard title={t("department.kpi.needSupport")}>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  AlarmClock,
   Briefcase,
   Building2,
   ChevronDown,
@@ -59,6 +60,7 @@ const directorLinks: NavItem[] = [
     labelKey: "nav.departmentKpiOverview",
     icon: Target,
   },
+  { to: "/work/overdue", labelKey: "nav.overdueTasks", icon: AlarmClock },
 ];
 
 // Nhân viên: xem chỉ đọc phòng ban của mình.
@@ -95,6 +97,7 @@ const departmentLinks: NavItem[] = [
     icon: ClipboardList,
   },
   { to: "/work/department/kpi", labelKey: "nav.departmentKpi", icon: Target },
+  { to: "/work/overdue", labelKey: "nav.overdueTasks", icon: AlarmClock },
 ];
 
 // Ai cũng có
@@ -313,7 +316,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <div className="flex items-center justify-between">
           <LanguageSwitcher />
           <div className="flex items-center gap-1">
-            <div className="[&_.absolute]:!left-full [&_.absolute]:!right-auto [&_.absolute]:ml-2">
+            <div className="[&_.absolute]:left-full! [&_.absolute]:right-auto! [&_.absolute]:ml-2">
               <NotificationBell />
             </div>
             <WorkUserMenu placement="up" />

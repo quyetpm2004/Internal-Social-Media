@@ -1,10 +1,11 @@
-import type { LucideIcon } from "lucide-react";
+import { Building2, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 type DepartmentPageHeaderProps = {
   icon: LucideIcon;
   title: string;
   subtitle: string;
+  departmentName?: string;
   actions?: ReactNode;
 };
 
@@ -12,6 +13,7 @@ export default function DepartmentPageHeader({
   icon: Icon,
   title,
   subtitle,
+  departmentName,
   actions,
 }: DepartmentPageHeaderProps) {
   return (
@@ -20,11 +22,21 @@ export default function DepartmentPageHeader({
         <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Icon className="size-5" />
         </span>
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             {title}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {departmentName ? (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                <Building2 className="size-3.5 shrink-0" />
+                <span className="truncate">{departmentName}</span>
+              </span>
+            ) : null}
+            {subtitle ? (
+              <p className="text-sm text-slate-500">{subtitle}</p>
+            ) : null}
+          </div>
         </div>
       </div>
       {actions ? (

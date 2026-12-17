@@ -58,6 +58,7 @@ export type DepartmentTaskDetail = {
   status: TaskStatusInfo;
   statusOptions: TaskStatusInfo[];
   workflow: { id: number; name: string };
+  department: { id: number; name: string };
   startDate: string | null;
   dueDate: string | null;
   estimatedMinutes: number | null;

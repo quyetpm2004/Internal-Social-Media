@@ -173,6 +173,7 @@
     "social": "Mạng xã hội",
     "work": "Công việc",
     "orgOverview": "Tổng quan tổ chức",
+    "overdueTasks": "Việc trễ hạn",
     "myWork": "Nhiệm vụ của tôi",
     "spaces": "Không gian",
     "personal": "Cá nhân",
@@ -298,7 +299,7 @@
     },
     "members": {
       "title": "Nhân sự phòng ban",
-      "subtitle": "{{name}} · {{count}} thành viên",
+      "subtitle": "{{count}} thành viên",
       "add": "Thêm thành viên",
       "edit": "Sửa",
       "remove": "Xóa",
@@ -348,6 +349,16 @@
       "unassigned": "Chưa giao",
       "overdue": "Quá hạn",
       "atRisk": "Nguy cơ chậm",
+      "summary": {
+        "progress": "Tiến độ hoàn thành",
+        "progressHint": "{{done}}/{{total}} công việc đã hoàn thành",
+        "hint": {
+          "all": "{{open}} việc đang mở",
+          "overdue": "Đã qua hạn, cần xử lý",
+          "atRisk": "Đến hạn trong 3 ngày tới",
+          "unassigned": "Chưa có người thực hiện"
+        }
+      },
       "quick": {
         "all": "Tất cả",
         "overdue": "Quá hạn",
@@ -402,10 +413,6 @@
       },
       "tableHint": "Bấm vào tên nhân viên để xem KPI chi tiết.",
       "trend": "Xu hướng hiệu suất",
-      "trendOf": "Xu hướng của {{name}}",
-      "teamAverage": "Trung bình phòng ban",
-      "trendFilter": "Lọc theo nhân viên",
-      "allMembers": "Tất cả nhân viên",
       "clearSelection": "Bỏ chọn",
       "completionRate": "Hoàn thành",
       "onTimeRate": "Đúng hạn",
@@ -1947,7 +1954,15 @@
       },
       "vsTarget": "Tiến độ so với mục tiêu",
       "targetMet": "Đạt mục tiêu",
-      "targetMissed": "Chưa đạt mục tiêu",
+      "achieved": "Đạt",
+      "achievedHint": "Mức đạt so với mục tiêu: 100% là đạt mục tiêu",
+      "targetNote": "Phần trăm bên phải là mức đạt so với mục tiêu (100% = đạt). Với Trễ TB và Làm lại, càng thấp càng tốt.",
+      "gapBelow": "Còn thiếu {{gap}} để đạt mục tiêu",
+      "gapAbove": "Cao hơn mục tiêu {{gap}}",
+      "gapUnit": {
+        "percent": "{{count}} điểm %",
+        "days": "{{count}} ngày"
+      },
       "targetOf": {
         "completionRate": "mục tiêu ≥ {{target}}%",
         "onTimeRate": "mục tiêu ≥ {{target}}%",
@@ -2011,10 +2026,36 @@
         "overEffort": "Vượt {{count}}% effort"
       },
       "loadFailed": "Không tải được dữ liệu KPI",
+      "qualityUnavailable": "Chưa tính chỉ số mở lại do lỗi dữ liệu log, điểm được tính trên các chỉ số còn lại.",
       "noData": "Chưa có dữ liệu",
       "noProjects": "Chưa có nhiệm vụ nào trong kỳ này",
       "noAttention": "Không có nhiệm vụ nào cần chú ý",
       "pendingReopen": "Chưa có task nào trong kỳ này để thống kê mở lại."
+    },
+    "overdue": {
+      "title": "Việc trễ hạn",
+      "subtitle": "Việc chưa hoàn thành đã qua hạn, tính theo phòng ban của người thực hiện.",
+      "byDepartment": "Phòng ban đang có việc trễ",
+      "byDepartmentHint": "Bấm vào một phòng để xem danh sách việc trễ của phòng đó",
+      "viewDepartment": "Xem các việc trễ hạn của phòng",
+      "all": "Tất cả phòng ban",
+      "searchTask": "Tìm theo tên hoặc mã công việc...",
+      "searchAssignee": "Tìm theo tên hoặc email người thực hiện...",
+      "dueFrom": "Hạn từ",
+      "dueTo": "đến",
+      "clear": "Xóa bộ lọc",
+      "empty": "Không có việc nào trễ hạn.",
+      "emptyFiltered": "Không có việc trễ hạn phù hợp với bộ lọc.",
+      "departmentTask": "Việc phòng {{name}}",
+      "unassigned": "Chưa giao",
+      "lateDays": "Trễ {{count}} ngày",
+      "columns": {
+        "task": "Công việc",
+        "assignee": "Người thực hiện",
+        "due": "Hạn",
+        "late": "Đã trễ",
+        "status": "Trạng thái"
+      }
     },
     "myWork": {
       "title": "Nhiệm vụ của tôi",
@@ -2041,7 +2082,7 @@
         "TODO": "Chưa bắt đầu",
         "IN_PROGRESS": "Đang làm",
         "DONE": "Hoàn thành",
-        "CANCELLED": "Không áp dụng"
+        "CANCELLED": "Đã hủy"
       },
       "role": {
         "ASSIGNEE": "Người thực hiện",
@@ -2133,7 +2174,7 @@
         "members": "Nhân sự",
         "late": "Việc trễ hạn",
         "scoreHint": "Kỳ trước: {{previous}} điểm",
-        "departmentsHint": "Cao nhất: {{name}}",
+        "departmentsHint": "{{managed}}/{{total}} phòng đã có trưởng phòng",
         "noData": "Chưa có dữ liệu",
         "membersHint": "Trung bình {{count}} người mỗi phòng",
         "lateHint": "Trên {{count}} việc đã giao trong kỳ"
@@ -2159,6 +2200,7 @@
   "myDepartment": {
     "membersTitle": "Nhân sự phòng ban",
     "tasksTitle": "Công việc phòng ban",
+    "tasksSubtitle": "Công việc chung của phòng, không thuộc dự án.",
     "readOnly": "Chỉ xem",
     "canUpdate": "Bạn được giao, có thể cập nhật trạng thái",
     "statusUpdated": "Đã cập nhật trạng thái",

@@ -10,7 +10,6 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import BudgetMeter from "@/components/shared/dashboard/BudgetMeter";
 import DashboardCard from "@/components/shared/dashboard/DashboardCard";
 import MeterList, {
   type MeterRow,
@@ -38,6 +37,8 @@ import type { MemberKpiResponse } from "@/features/department/types/department.t
 import ForbiddenPage from "@/features/forbidden/pages/ForbiddenPage";
 import { toastApiError } from "@/features/project-template/utils/api-error";
 import { kpiApi } from "@/features/work/api/kpi.api";
+import KpiQualityNotice from "@/features/work/components/KpiQualityNotice";
+import KpiTargetMeter from "@/features/work/components/KpiTargetMeter";
 import TrendChart from "@/features/work/components/TrendChart";
 import type {
   KpiAttentionItem,
@@ -89,13 +90,6 @@ function formatMetric(id: KpiMetricId, value: number) {
     default:
       return `${value}%`;
   }
-}
-
-function targetPercent(id: KpiMetricId, value: number, target: number) {
-  const ratio = HIGHER_IS_BETTER[id]
-    ? value / target
-    : target / Math.max(value, 0.01);
-  return Math.round(Math.max(0, Math.min(1, ratio)) * 100);
 }
 
 function scoreBadge(score: number) {
@@ -326,6 +320,7 @@ export default function KpiPage() {
     <main className="@container space-y-4 px-4 py-5 sm:px-6 sm:py-6">
       {header}
       {memberBanner}
+      <KpiQualityNotice available={data.qualityAvailable} />
 
       <section className="grid gap-4 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <DashboardCard
@@ -389,6 +384,9 @@ export default function KpiPage() {
         </DashboardCard>
 
         <DashboardCard title={t("pages.kpi.vsTarget")}>
+          <p className="-mt-2 mb-4 text-xs text-slate-400">
+            {t("pages.kpi.targetNote")}
+          </p>
           <div className="grid gap-x-6 gap-y-5 @2xl:grid-cols-2">
             {METRIC_IDS.map((id) => {
               const value = data.metrics[id].value;
@@ -416,19 +414,22 @@ export default function KpiPage() {
                 );
               }
 
-              const percent = targetPercent(id, value, target);
               return (
-                <BudgetMeter
+                <KpiTargetMeter
                   key={id}
-                  usedLabel={`${label}: ${formatMetric(id, value)}`}
-                  totalLabel={targetLabel}
-                  percent={percent}
-                  over={percent < 100}
-                  status={t(
-                    percent >= 100
-                      ? "pages.kpi.targetMet"
-                      : "pages.kpi.targetMissed",
-                  )}
+                  label={label}
+                  valueLabel={
+                    id === "avgDelayDays"
+                      ? t("pages.kpi.gapUnit.days", {
+                          count: Number(value.toFixed(1)),
+                        })
+                      : formatMetric(id, value)
+                  }
+                  targetLabel={targetLabel}
+                  value={value}
+                  target={target}
+                  higherIsBetter={HIGHER_IS_BETTER[id]}
+                  unit={id === "avgDelayDays" ? "days" : "percent"}
                 />
               );
             })}

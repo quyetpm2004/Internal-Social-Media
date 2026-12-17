@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
+import Lightbox from "yet-another-react-lightbox";
+import "yet-another-react-lightbox/styles.css";
 import MentionText from "@/features/mention/components/MentionText";
 import {
   containsMentionHtml,
@@ -16,6 +18,7 @@ type RichTextContentProps = {
   content: string;
   contentFormat?: PostContentFormat | null;
   className?: string;
+  zoomImages?: boolean;
 };
 
 const RICH_TEXT_DISPLAY_CLASS =
@@ -40,7 +43,10 @@ const RichTextContent = ({
   content,
   contentFormat,
   className = "",
+  zoomImages = false,
 }: RichTextContentProps) => {
+  const [slides, setSlides] = useState<{ src: string }[]>([]);
+  const [index, setIndex] = useState(-1);
   const rendered = useMemo(() => {
     if (!content?.trim()) return null;
 
@@ -87,11 +93,38 @@ const RichTextContent = ({
     );
   }
 
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof HTMLImageElement)) return;
+    const images = Array.from(event.currentTarget.querySelectorAll("img"));
+    event.preventDefault();
+    event.stopPropagation();
+    setSlides(images.map((image) => ({ src: image.src })));
+    setIndex(images.indexOf(event.target));
+  };
+
+  if (!zoomImages) {
+    return (
+      <div
+        className={`${RICH_TEXT_DISPLAY_CLASS} ${className}`}
+        dangerouslySetInnerHTML={{ __html: rendered.html }}
+      />
+    );
+  }
+
   return (
-    <div
-      className={`${RICH_TEXT_DISPLAY_CLASS} ${className}`}
-      dangerouslySetInnerHTML={{ __html: rendered.html }}
-    />
+    <>
+      <div
+        className={`${RICH_TEXT_DISPLAY_CLASS} [&_img]:cursor-zoom-in ${className}`}
+        onClick={handleClick}
+        dangerouslySetInnerHTML={{ __html: rendered.html }}
+      />
+      <Lightbox
+        index={index}
+        open={index >= 0}
+        close={() => setIndex(-1)}
+        slides={slides}
+      />
+    </>
   );
 };
 

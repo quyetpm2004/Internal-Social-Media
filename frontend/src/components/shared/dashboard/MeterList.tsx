@@ -16,6 +16,7 @@ export type MeterRow = {
   detail: string;
   percent: number;
   color: string;
+  barColor?: string;
   member?: MeterRowMember;
 };
 
@@ -59,7 +60,10 @@ export default function MeterList({ rows }: MeterListProps) {
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-full rounded-full bg-primary"
-                style={{ width: `${Math.max(0, Math.min(100, row.percent))}%` }}
+                style={{
+                  width: `${Math.max(0, Math.min(100, row.percent))}%`,
+                  backgroundColor: row.barColor,
+                }}
               />
             </div>
           </div>

@@ -52,6 +52,7 @@ export type KpiResponse = {
   targets: KpiTargets;
   score: number | null;
   previousScore: number | null;
+  qualityAvailable: boolean;
   rank: number | null;
   teamSize: number | null;
   counts: {

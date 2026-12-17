@@ -38,5 +38,5 @@ export const env: EnvConfig = {
   auditMaxAttempts: Number(process.env.AUDIT_MAX_ATTEMPTS) || 5,
   auditRetentionDays: Number(process.env.AUDIT_RETENTION_DAYS) || 7,
   auditClickhouseRetentionDays:
-    Number(process.env.AUDIT_CLICKHOUSE_RETENTION_DAYS) || 90,
+    Number(process.env.AUDIT_CLICKHOUSE_RETENTION_DAYS) || 190,
 };

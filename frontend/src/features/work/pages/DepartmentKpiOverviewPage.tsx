@@ -21,6 +21,8 @@ import {
 } from "@/features/department/api/department-org.api";
 import { scoreBadge } from "@/features/department/utils/department-task";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import KpiQualityNotice from "@/features/work/components/KpiQualityNotice";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import type { KpiPeriod } from "@/features/work/types/kpi.type";
 
 const PERIODS: KpiPeriod[] = ["week", "month", "quarter"];
@@ -54,9 +56,9 @@ export default function DepartmentKpiOverviewPage() {
   const loading = result?.period !== period;
   const data = loading ? null : result.data;
   const summary = data?.summary;
-  const topDepartment = data?.departments.find(
-    (department) => department.id === data.topDepartments[0],
-  );
+  const managedCount =
+    data?.departments.filter((department) => department.manager !== null)
+      .length ?? 0;
   // Màu thẻ điểm theo mức điểm, cùng ngưỡng với huy hiệu điểm trong bảng.
   const scoreTone: StatTone =
     summary?.score == null
@@ -102,6 +104,8 @@ export default function DepartmentKpiOverviewPage() {
         </div>
       </header>
 
+      {summary && <KpiQualityNotice available={summary.qualityAvailable} />}
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label={t("director.kpi.orgAverage")}
@@ -120,9 +124,10 @@ export default function DepartmentKpiOverviewPage() {
           label={t("director.kpi.summary.departments")}
           value={summary ? String(summary.departmentCount) : "—"}
           hint={
-            topDepartment
+            summary
               ? t("director.kpi.summary.departmentsHint", {
-                  name: topDepartment.name,
+                  managed: managedCount,
+                  total: summary.departmentCount,
                 })
               : t("director.kpi.summary.noData")
           }
@@ -207,7 +212,23 @@ export default function DepartmentKpiOverviewPage() {
                     </span>
                   </td>
                   <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
-                    {row.manager?.fullName ?? t("director.noManager")}
+                    {row.manager ? (
+                      <div className="flex items-center gap-2.5">
+                        <MemberAvatarCard
+                          userId={row.manager.id}
+                          name={row.manager.fullName}
+                          avatarUrl={row.manager.avatarUrl}
+                          email={row.manager.email}
+                          departmentName={row.name}
+                          position={row.manager.position ?? undefined}
+                          tone={row.manager.id}
+                          className="size-8"
+                        />
+                        <span>{row.manager.fullName}</span>
+                      </div>
+                    ) : (
+                      t("director.noManager")
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {row.score === null ? (

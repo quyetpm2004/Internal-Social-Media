@@ -165,12 +165,12 @@ function memberRows(
 }
 
 async function loadDetail(
-  departmentId: number,
+  department: { id: number; name: string },
   taskId: number,
   actor: PermissionActor,
 ) {
   const task = await taskRepository.findDepartmentTaskDetail(
-    departmentId,
+    department.id,
     taskId,
   );
   if (!task) throw new AppError(404, "Không tìm thấy công việc");
@@ -187,6 +187,7 @@ async function loadDetail(
   const detail = mapDepartmentTaskDetail(task, avatarUrls);
   return {
     ...detail,
+    department: { id: department.id, name: department.name },
     description: await presentDescription(detail.description),
     attachments,
     // Manager quản lý mọi việc của phòng; Employee chỉ tự đổi trạng thái việc được giao.
@@ -231,7 +232,7 @@ export async function getTask(
     departmentId,
     "department.tasks.view",
   );
-  return loadDetail(department.id, taskId, actor);
+  return loadDetail(department, taskId, actor);
 }
 
 export async function createTask(
@@ -326,7 +327,7 @@ export async function createTask(
     attachmentFailure(error);
   }
 
-  return loadDetail(department.id, taskId, actor);
+  return loadDetail(department, taskId, actor);
 }
 
 export async function updateTask(
@@ -465,7 +466,7 @@ export async function updateTask(
     attachmentFailure(error);
   }
 
-  return loadDetail(department.id, taskId, actor);
+  return loadDetail(department, taskId, actor);
 }
 
 export async function updateTaskStatus(
@@ -495,7 +496,7 @@ export async function updateTaskStatus(
     );
   }
   if (current.statusId === input.statusId) {
-    return loadDetail(department.id, taskId, actor);
+    return loadDetail(department, taskId, actor);
   }
 
   const workflow = await ensureWorkflow(department.id);
@@ -542,7 +543,7 @@ export async function updateTaskStatus(
       },
     );
   });
-  return loadDetail(department.id, taskId, actor);
+  return loadDetail(department, taskId, actor);
 }
 
 export async function deleteTask(

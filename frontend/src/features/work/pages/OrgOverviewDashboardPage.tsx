@@ -100,6 +100,7 @@ type KpiCard = {
   icon: LucideIcon;
   tone: KpiTone;
   section: OverviewSection;
+  href?: string;
 };
 
 const kpiCards: KpiCard[] = [
@@ -134,6 +135,7 @@ const kpiCards: KpiCard[] = [
     icon: Clock3,
     tone: "amber",
     section: "risks",
+    href: "/work/overdue",
   },
   {
     key: "slowPeople",
@@ -236,7 +238,7 @@ export default function OrgOverviewDashboardPage() {
           return (
             <Link
               key={card.key}
-              to={overviewPath(card.section, period)}
+              to={card.href ?? overviewPath(card.section, period)}
               className={cn(
                 "flex min-w-0 flex-col justify-between gap-2 rounded-2xl p-3 transition-shadow hover:shadow-md",
                 tone.card,

@@ -17,6 +17,7 @@ import ProgressRing from "@/components/shared/dashboard/ProgressRing";
 import ShareBars from "@/components/shared/dashboard/ShareBars";
 import StatCard from "@/components/shared/dashboard/StatCard";
 import TrendChart from "@/features/work/components/TrendChart";
+import KpiQualityNotice from "@/features/work/components/KpiQualityNotice";
 import { departmentOverviewApi } from "@/features/department/api/department-overview.api";
 import { useDepartmentScope } from "@/features/department/context/department-scope";
 import DepartmentTaskFormModal from "@/features/department/components/DepartmentTaskFormModal";
@@ -169,6 +170,7 @@ export default function DepartmentDashboardPage() {
       }),
       percent: percentOf(member.workload.open, maxOpen),
       color: member.workload.overdue > 0 ? COLORS.rose : COLORS.emerald,
+      barColor: member.workload.overdue > 0 ? COLORS.rose : COLORS.emerald,
     }));
 
   const statusTotal = Object.values(data.status).reduce(
@@ -227,6 +229,7 @@ export default function DepartmentDashboardPage() {
   return (
     <main className="@container space-y-4 px-4 py-5 sm:px-6 sm:py-6">
       {header}
+      <KpiQualityNotice available={summary.qualityAvailable} />
 
       <section className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-5">
         <StatCard
@@ -247,13 +250,19 @@ export default function DepartmentDashboardPage() {
           icon={<CheckCircle2 className="size-4" />}
           tone="emerald"
         />
-        <StatCard
-          label={t("department.dashboard.overdue")}
-          value={String(summary.overdue)}
-          hint={t("department.dashboard.overdueHint")}
-          icon={<AlertTriangle className="size-4" />}
-          tone="rose"
-        />
+        <Link
+          to={`/work/overdue?departmentId=${data.department.id}`}
+          title={t("pages.overdue.viewDepartment")}
+          className="rounded-2xl transition hover:ring-2 hover:ring-rose-200"
+        >
+          <StatCard
+            label={t("department.dashboard.overdue")}
+            value={String(summary.overdue)}
+            hint={t("department.dashboard.overdueHint")}
+            icon={<AlertTriangle className="size-4" />}
+            tone="rose"
+          />
+        </Link>
         <StatCard
           label={t("department.dashboard.dueToday")}
           value={String(summary.dueToday)}

@@ -106,7 +106,6 @@ export type UpdateProjectPayload = {
 };
 
 export type ProjectTab =
-  | "chat"
   | "phases"
   | "tasks"
   | "proposals"

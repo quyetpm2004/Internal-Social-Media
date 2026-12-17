@@ -23,7 +23,6 @@ import {
   Lightbulb,
   ListTodo,
   Lock,
-  MessageCircle,
   Pencil,
   Plus,
   Sparkles,
@@ -66,14 +65,13 @@ import { toastApiError } from "@/features/project-template/utils/api-error";
 import { cn } from "@/lib/utils";
 
 const TABS: ProjectTab[] = [
-  "chat",
-  "phases",
+  "overview",
   "tasks",
   "proposals",
-  "milestones",
   "members",
   "workflow",
-  "overview",
+  "phases",
+  "milestones",
   "info",
 ];
 
@@ -87,19 +85,12 @@ const TAB_STYLE: Record<
     line: string;
   }
 > = {
-  chat: {
-    icon: MessageCircle,
-    idle: "bg-sky-50 text-sky-600",
-    active: "bg-sky-100 text-sky-700",
-    text: "text-sky-700",
-    line: "border-sky-500",
-  },
-  phases: {
-    icon: Layers,
-    idle: "bg-violet-50 text-violet-600",
-    active: "bg-violet-100 text-violet-700",
-    text: "text-violet-700",
-    line: "border-violet-500",
+  overview: {
+    icon: LayoutDashboard,
+    idle: "bg-blue-50 text-blue-600",
+    active: "bg-blue-100 text-blue-700",
+    text: "text-blue-700",
+    line: "border-blue-500",
   },
   tasks: {
     icon: ListTodo,
@@ -115,13 +106,7 @@ const TAB_STYLE: Record<
     text: "text-rose-700",
     line: "border-rose-500",
   },
-  milestones: {
-    icon: Flag,
-    idle: "bg-amber-50 text-amber-600",
-    active: "bg-amber-100 text-amber-700",
-    text: "text-amber-700",
-    line: "border-amber-500",
-  },
+
   members: {
     icon: Users,
     idle: "bg-teal-50 text-teal-600",
@@ -136,12 +121,20 @@ const TAB_STYLE: Record<
     text: "text-cyan-700",
     line: "border-cyan-500",
   },
-  overview: {
-    icon: LayoutDashboard,
-    idle: "bg-blue-50 text-blue-600",
-    active: "bg-blue-100 text-blue-700",
-    text: "text-blue-700",
-    line: "border-blue-500",
+
+  phases: {
+    icon: Layers,
+    idle: "bg-violet-50 text-violet-600",
+    active: "bg-violet-100 text-violet-700",
+    text: "text-violet-700",
+    line: "border-violet-500",
+  },
+  milestones: {
+    icon: Flag,
+    idle: "bg-amber-50 text-amber-600",
+    active: "bg-amber-100 text-amber-700",
+    text: "text-amber-700",
+    line: "border-amber-500",
   },
   info: {
     icon: Info,
@@ -218,7 +211,7 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<ProjectTab>("chat");
+  const [tab, setTab] = useState<ProjectTab>("overview");
   const requestedTab = searchParams.get("tab");
   const [taskCreateSignal, setTaskCreateSignal] = useState(0);
   const [proposalCreateSignal, setProposalCreateSignal] = useState(0);

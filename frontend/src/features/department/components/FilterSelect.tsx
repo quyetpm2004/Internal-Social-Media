@@ -18,7 +18,11 @@ export default function FilterSelect({
 }: FilterSelectProps) {
   return (
     <label className="flex items-center gap-2">
-      <span className={showLabel ? "text-sm text-slate-500" : "sr-only"}>
+      <span
+        className={
+          showLabel ? "whitespace-nowrap text-sm text-slate-500" : "sr-only"
+        }
+      >
         {label}
       </span>
       <span className="relative">

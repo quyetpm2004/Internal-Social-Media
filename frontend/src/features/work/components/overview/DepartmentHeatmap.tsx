@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import type { DepartmentHeatRow } from "@/features/work/data/org-overview-dashboard";
@@ -6,6 +7,7 @@ type DepartmentHeatmapProps = {
   rows: DepartmentHeatRow[];
   orientation?: "rows" | "columns";
   className?: string;
+  lateHref?: (row: DepartmentHeatRow) => string;
 };
 
 type HeatColumn = "late" | "idle" | "kpi";
@@ -32,8 +34,42 @@ export default function DepartmentHeatmap({
   rows,
   orientation = "rows",
   className,
+  lateHref,
 }: DepartmentHeatmapProps) {
   const { t } = useTranslation();
+
+  const renderCell = (
+    row: DepartmentHeatRow,
+    column: HeatColumn,
+    sizeClass: string,
+  ) => {
+    const className = cn(
+      "flex items-center justify-center rounded-lg text-sm font-semibold tabular-nums",
+      sizeClass,
+      cellTone(row[column], column),
+    );
+    const value = row[column] ?? "–";
+    if (column === "late" && lateHref) {
+      return (
+        <Link
+          key={row.id}
+          to={lateHref(row)}
+          title={t("pages.overdue.viewDepartment")}
+          className={cn(
+            className,
+            "transition hover:ring-2 hover:ring-rose-300 hover:ring-offset-1",
+          )}
+        >
+          {value}
+        </Link>
+      );
+    }
+    return (
+      <span key={row.id} className={className}>
+        {value}
+      </span>
+    );
+  };
 
   if (orientation === "columns") {
     return (
@@ -60,17 +96,7 @@ export default function DepartmentHeatmap({
             <span className="flex items-center text-xs font-medium text-slate-500">
               {t(`pages.orgDashboard.heat.${column}`)}
             </span>
-            {rows.map((row) => (
-              <span
-                key={row.id}
-                className={cn(
-                  "flex h-10 items-center justify-center rounded-lg text-sm font-semibold tabular-nums",
-                  cellTone(row[column], column),
-                )}
-              >
-                {row[column] ?? "–"}
-              </span>
-            ))}
+            {rows.map((row) => renderCell(row, column, "h-10"))}
           </div>
         ))}
       </div>
@@ -105,14 +131,8 @@ export default function DepartmentHeatmap({
             </span>
           </span>
           {columns.map((column) => (
-            <span
-              key={column}
-              className={cn(
-                "flex min-h-6 items-center justify-center rounded-lg text-sm font-semibold tabular-nums",
-                cellTone(row[column], column),
-              )}
-            >
-              {row[column] ?? "–"}
+            <span key={column} className="contents">
+              {renderCell(row, column, "min-h-6")}
             </span>
           ))}
         </div>

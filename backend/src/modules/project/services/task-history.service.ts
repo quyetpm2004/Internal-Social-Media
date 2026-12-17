@@ -39,6 +39,9 @@ export async function buildTaskHistory(projectId: number, taskId: number) {
           select: {
             id: true,
             fullName: true,
+            email: true,
+            department: { select: { name: true } },
+            position: { select: { name: true } },
             profile: { select: { avatarKey: true } },
           },
         });
@@ -51,6 +54,9 @@ export async function buildTaskHistory(projectId: number, taskId: number) {
       {
         id: user.id,
         fullName: user.fullName,
+        email: user.email,
+        departmentName: user.department?.name ?? null,
+        positionName: user.position?.name ?? null,
         avatarUrl: user.profile?.avatarKey
           ? (avatarUrls.get(user.profile.avatarKey) ?? null)
           : null,

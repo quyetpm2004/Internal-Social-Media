@@ -126,9 +126,9 @@ export async function getDepartmentKpi(
       (item) => item.dueIso >= bucket.from && item.dueIso <= bucket.to,
     );
 
-  const now = summarize(current);
-  const before = summarize(previous);
-  const reopenedIds = await findReopenedTaskIds(now.active);
+  const reopenedIds = await findReopenedTaskIds(all);
+  const now = summarize(current, reopenedIds);
+  const before = summarize(previous, reopenedIds);
 
   const avatarUrls = await avatarUrlMap(
     members.map((member) => member.profile?.avatarKey),
@@ -136,8 +136,11 @@ export async function getDepartmentKpi(
 
   const memberStats = members.map((member) => {
     const mine = assignedTo(current, member.id);
-    const stats = summarize(mine);
-    const previousStats = summarize(assignedTo(previous, member.id));
+    const stats = summarize(mine, reopenedIds);
+    const previousStats = summarize(
+      assignedTo(previous, member.id),
+      reopenedIds,
+    );
     const avatarKey = member.profile?.avatarKey ?? null;
 
     return {
@@ -156,7 +159,9 @@ export async function getDepartmentKpi(
       avgDelayDays: stats.avgDelayDays,
       score: stats.score,
       previousScore: previousStats.score,
-      trend: buckets.map((bucket) => summarize(inBucket(mine, bucket)).score),
+      trend: buckets.map(
+        (bucket) => summarize(inBucket(mine, bucket), reopenedIds).score,
+      ),
     };
   });
 
@@ -166,7 +171,7 @@ export async function getDepartmentKpi(
     .map((member) => member.id);
 
   const trend = buckets.map((bucket) => {
-    const stats = summarize(inBucket(current, bucket));
+    const stats = summarize(inBucket(current, bucket), reopenedIds);
     return {
       from: bucket.from,
       to: bucket.to,
@@ -191,6 +196,7 @@ export async function getDepartmentKpi(
       onTimeRate: now.onTimeRate,
       score: now.score,
       previousScore: before.score,
+      qualityAvailable: reopenedIds !== null,
     },
     members: memberStats,
     needSupport,
@@ -223,10 +229,11 @@ export async function getMemberKpi(
   ]);
 
   const current = rows.map((row) => toFacts(row, todayIso)) as DepartmentFacts[];
+  const reopenedIds = await findReopenedTaskIds(current);
   const ranked = department.users
     .map((user) => ({
       id: user.id,
-      score: summarize(assignedTo(current, user.id)).score,
+      score: summarize(assignedTo(current, user.id), reopenedIds).score,
     }))
     .filter((item) => item.score !== null)
     .sort((a, b) => b.score! - a.score!);
@@ -280,9 +287,9 @@ export async function getDepartmentOverview(
     toFacts(row, todayIso),
   ) as DepartmentFacts[];
 
-  const now = summarize(current);
-  const before = summarize(previous);
-  const reopenedIds = await findReopenedTaskIds(now.active);
+  const reopenedIds = await findReopenedTaskIds(all);
+  const now = summarize(current, reopenedIds);
+  const before = summarize(previous, reopenedIds);
 
   const openById = new Map<number, DepartmentFacts>();
   for (const item of [...current.filter(isOpen), ...unfinished]) {
@@ -297,8 +304,11 @@ export async function getDepartmentOverview(
   );
 
   const memberStats = members.map((member) => {
-    const stats = summarize(assignedTo(current, member.id));
-    const previousStats = summarize(assignedTo(previous, member.id));
+    const stats = summarize(assignedTo(current, member.id), reopenedIds);
+    const previousStats = summarize(
+      assignedTo(previous, member.id),
+      reopenedIds,
+    );
     const memberOpen = assignedTo(open, member.id);
     const avatarKey = member.profile?.avatarKey ?? null;
 
@@ -345,13 +355,14 @@ export async function getDepartmentOverview(
       current.filter(
         (item) => item.dueIso >= bucket.from && item.dueIso <= bucket.to,
       ),
+      reopenedIds,
     );
     return {
       from: bucket.from,
       to: bucket.to,
       completionRate: stats.completionRate,
       onTimeRate: stats.onTimeRate,
-      reopenRate: null,
+      reopenRate: stats.reopenRate,
     };
   });
 
@@ -393,6 +404,7 @@ export async function getDepartmentOverview(
       onTimeRate: now.onTimeRate,
       score: now.score,
       previousScore: before.score,
+      qualityAvailable: reopenedIds !== null,
     },
     counts: {
       assigned: now.active.length,
@@ -451,15 +463,35 @@ export async function getOrganizationOverview(
       item.row.members.some((member) => userIds.has(member.userId)),
     );
 
+  const reopenedIds = await findReopenedTaskIds(all);
+  const managerAvatarUrls = await avatarUrlMap(
+    departments.map((department) => department.manager?.profile?.avatarKey),
+  );
+
   const departmentStats = departments.map((department) => {
     const userIds = new Set(department.users.map((user) => user.id));
-    const stats = summarize(ofDepartment(current, userIds));
-    const previousStats = summarize(ofDepartment(previous, userIds));
+    const stats = summarize(ofDepartment(current, userIds), reopenedIds);
+    const previousStats = summarize(
+      ofDepartment(previous, userIds),
+      reopenedIds,
+    );
+    const manager = department.manager;
+    const managerAvatarKey = manager?.profile?.avatarKey ?? null;
 
     return {
       id: department.id,
       name: department.name,
-      manager: department.manager,
+      manager: manager
+        ? {
+            id: manager.id,
+            fullName: manager.fullName,
+            email: manager.email,
+            position: manager.position?.name ?? null,
+            avatarUrl: managerAvatarKey
+              ? (managerAvatarUrls.get(managerAvatarKey) ?? null)
+              : null,
+          }
+        : null,
       memberCount: department.users.length,
       assigned: stats.active.length,
       done: stats.done.length,
@@ -482,14 +514,15 @@ export async function getOrganizationOverview(
     .filter((department) => department.score! < SUPPORT_THRESHOLD)
     .map((department) => department.id);
 
-  const now = summarize(current);
-  const before = summarize(previous);
+  const now = summarize(current, reopenedIds);
+  const before = summarize(previous, reopenedIds);
 
   const trend = bucketsOf(period, range).map((bucket) => {
     const stats = summarize(
       current.filter(
         (item) => item.dueIso >= bucket.from && item.dueIso <= bucket.to,
       ),
+      reopenedIds,
     );
     return {
       from: bucket.from,
@@ -515,6 +548,7 @@ export async function getOrganizationOverview(
       onTimeRate: now.onTimeRate,
       score: now.score,
       previousScore: before.score,
+      qualityAvailable: reopenedIds !== null,
     },
     departments: departmentStats,
     topDepartments,

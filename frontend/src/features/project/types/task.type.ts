@@ -185,7 +185,14 @@ export type TaskHistoryItem = {
   id: string;
   action: string;
   occurredAt: string;
-  actor: { id: number; fullName: string; avatarUrl: string | null } | null;
+  actor: {
+    id: number;
+    fullName: string;
+    email: string;
+    departmentName: string | null;
+    positionName: string | null;
+    avatarUrl: string | null;
+  } | null;
   from: TaskHistoryStatus | null;
   to: TaskHistoryStatus | null;
   data: Record<string, unknown>;

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  Building2,
   ChevronDown,
+  ChevronRight,
+  ClipboardList,
   FileText,
   History,
   MessageSquare,
@@ -253,6 +256,15 @@ export default function DepartmentTaskDetailView({
               {t("pages.projects.tasks.detail.back")}
             </button>
             <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                <ClipboardList className="size-3.5" />
+                {t("department.tasks.title")}
+              </span>
+              <ChevronRight className="size-3.5 text-slate-300" />
+              <span className="inline-flex max-w-60 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                <Building2 className="size-3.5 shrink-0 text-slate-400" />
+                <span className="truncate">{task.department.name}</span>
+              </span>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
                 {task.code}
               </span>
@@ -278,7 +290,7 @@ export default function DepartmentTaskDetailView({
             {t("pages.projects.tasks.form.description")}
           </p>
           {task.description && !isRichTextEmpty(task.description) ? (
-            <RichTextContent content={task.description} />
+            <RichTextContent content={task.description} zoomImages />
           ) : (
             <p className="text-sm text-slate-400">
               {t("pages.projects.tasks.detail.noDescription")}

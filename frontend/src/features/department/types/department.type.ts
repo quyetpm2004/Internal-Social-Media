@@ -40,6 +40,7 @@ export type DepartmentKpi = {
     onTimeRate: number | null;
     score: number | null;
     previousScore: number | null;
+    qualityAvailable: boolean;
   };
   members: KpiMemberRow[];
   needSupport: number[];
@@ -121,6 +122,7 @@ export type DepartmentOverview = {
     onTimeRate: number | null;
     score: number | null;
     previousScore: number | null;
+    qualityAvailable: boolean;
   };
   counts: {
     assigned: number;

@@ -194,20 +194,25 @@ function snapshotAt(
   };
 }
 
-function onTimeRate(tasks: TaskFact[], from: string, to: string) {
-  const done = tasks.filter(
+function onTimeRate(
+  tasks: TaskFact[],
+  from: string,
+  to: string,
+  asOf: string,
+) {
+  const evaluated = tasks.filter((task) => {
+    if (task.cancelled || task.dueIso === null) return false;
+    if (task.dueIso < from || task.dueIso > to) return false;
+    const doneByThen =
+      task.done && task.doneIso !== null && task.doneIso <= asOf;
+    return doneByThen || task.dueIso < asOf;
+  });
+  if (evaluated.length === 0) return null;
+  const onTime = evaluated.filter(
     (task) =>
-      !task.cancelled &&
-      task.done &&
-      task.dueIso !== null &&
-      task.dueIso >= from &&
-      task.dueIso <= to,
+      task.done && task.doneIso !== null && task.doneIso <= task.dueIso!,
   );
-  if (done.length === 0) return null;
-  const onTime = done.filter(
-    (task) => task.doneIso !== null && task.doneIso <= task.dueIso!,
-  );
-  return Math.round((onTime.length / done.length) * 100);
+  return Math.round((onTime.length / evaluated.length) * 100);
 }
 
 function buildCards(
@@ -234,8 +239,8 @@ function buildCards(
   const latest = snapshots[snapshots.length - 1];
 
   const rates = [
-    onTimeRate(tasks, previousRange.from, previousRange.to),
-    ...points.slice(1).map((iso) => onTimeRate(tasks, range.from, iso)),
+    onTimeRate(tasks, previousRange.from, previousRange.to, range.from),
+    ...points.slice(1).map((iso) => onTimeRate(tasks, range.from, iso, iso)),
   ];
   const lastRate = rates[rates.length - 1];
   let carry = 0;

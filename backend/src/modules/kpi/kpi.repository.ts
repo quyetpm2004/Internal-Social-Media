@@ -82,7 +82,15 @@ export function findAllDepartmentsWithMembers() {
   return prisma.department.findMany({
     select: {
       ...departmentWithMembersSelect,
-      manager: { select: { id: true, fullName: true } },
+      manager: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          position: { select: { name: true } },
+          profile: { select: { avatarKey: true } },
+        },
+      },
     },
     orderBy: { name: "asc" },
   });

@@ -559,7 +559,7 @@ export default function TaskDetailView({
             {t("pages.projects.tasks.form.description")}
           </p>
           {task.description && !isRichTextEmpty(task.description) ? (
-            <RichTextContent content={task.description} />
+            <RichTextContent content={task.description} zoomImages />
           ) : (
             <p className="text-sm text-slate-400">
               {t("pages.projects.tasks.detail.noDescription")}

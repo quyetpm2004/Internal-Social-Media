@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlarmClock,
@@ -11,9 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import ConfirmModal from "@/components/common/ConfirmModal";
-import StatCard, {
-  type StatTone,
-} from "@/components/shared/dashboard/StatCard";
+import FilterStatCard from "@/components/shared/dashboard/FilterStatCard";
 import { projectApi } from "@/features/project/api/project.api";
 import MilestoneFormModal from "@/features/project/components/planning/MilestoneFormModal";
 import { taskStatusColor } from "@/features/project/components/tasks/task-display";
@@ -238,7 +236,7 @@ export default function ProjectMilestonesPanel({
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <FilterStat
+        <FilterStatCard
           tone="blue"
           icon={<Flag className="size-4" />}
           label={t("pages.projects.milestones.filters.all")}
@@ -247,7 +245,7 @@ export default function ProjectMilestonesPanel({
           active={filter === "all"}
           onClick={() => setFilter("all")}
         />
-        <FilterStat
+        <FilterStatCard
           tone="violet"
           icon={<CalendarClock className="size-4" />}
           label={t("pages.projects.milestones.upcoming")}
@@ -256,7 +254,7 @@ export default function ProjectMilestonesPanel({
           active={filter === "upcoming"}
           onClick={() => setFilter("upcoming")}
         />
-        <FilterStat
+        <FilterStatCard
           tone="rose"
           icon={<AlarmClock className="size-4" />}
           label={t("pages.projects.milestones.overdue")}
@@ -265,7 +263,7 @@ export default function ProjectMilestonesPanel({
           active={filter === "overdue"}
           onClick={() => setFilter("overdue")}
         />
-        <FilterStat
+        <FilterStatCard
           tone="emerald"
           icon={<CircleCheck className="size-4" />}
           label={t("pages.projects.milestones.reached")}
@@ -352,52 +350,6 @@ export default function ProjectMilestonesPanel({
         onConfirm={confirmDelete}
       />
     </div>
-  );
-}
-
-const FILTER_RING: Record<StatTone, string> = {
-  blue: "ring-blue-300",
-  violet: "ring-violet-300",
-  rose: "ring-rose-300",
-  emerald: "ring-emerald-300",
-};
-
-function FilterStat({
-  label,
-  value,
-  hint,
-  icon,
-  tone,
-  active,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  hint: string;
-  icon: ReactNode;
-  tone: StatTone;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "cursor-pointer rounded-2xl text-left transition",
-        active && "ring-2 ring-offset-2",
-        active && FILTER_RING[tone],
-      )}
-    >
-      <StatCard
-        tone={tone}
-        icon={icon}
-        label={label}
-        value={String(value)}
-        hint={hint}
-      />
-    </button>
   );
 }
 

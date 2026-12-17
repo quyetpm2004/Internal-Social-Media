@@ -220,7 +220,11 @@ function DepartmentsSection({ data }: { data: OrgDetail }) {
   return (
     <div className="space-y-3">
       <OverviewPanel title={t("pages.orgDashboard.heat.title")}>
-        <DepartmentHeatmap rows={heatRows} orientation="columns" />
+        <DepartmentHeatmap
+          rows={heatRows}
+          orientation="columns"
+          lateHref={(row) => `/work/overdue?departmentId=${row.id}`}
+        />
       </OverviewPanel>
       <SearchBox
         value={query}
@@ -256,22 +260,39 @@ function DepartmentsSection({ data }: { data: OrgDetail }) {
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                {metrics.map((metric) => (
-                  <div
-                    key={metric}
-                    className={cn(
-                      "rounded-xl py-1.5",
-                      metricTone(row[metric], metric),
-                    )}
-                  >
-                    <p className="text-lg leading-tight font-bold">
-                      {row[metric] ?? "–"}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {t(`pages.orgDashboard.heat.${metric}`)}
-                    </p>
-                  </div>
-                ))}
+                {metrics.map((metric) => {
+                  const tone = cn(
+                    "rounded-xl py-1.5",
+                    metricTone(row[metric], metric),
+                  );
+                  const body = (
+                    <>
+                      <p className="text-lg leading-tight font-bold">
+                        {row[metric] ?? "–"}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {t(`pages.orgDashboard.heat.${metric}`)}
+                      </p>
+                    </>
+                  );
+                  return metric === "late" ? (
+                    <Link
+                      key={metric}
+                      to={`/work/overdue?departmentId=${row.id}`}
+                      title={t("pages.overdue.viewDepartment")}
+                      className={cn(
+                        tone,
+                        "transition hover:ring-2 hover:ring-rose-200",
+                      )}
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div key={metric} className={tone}>
+                      {body}
+                    </div>
+                  );
+                })}
               </div>
               <ul className="mt-3 space-y-1.5">
                 {source?.members

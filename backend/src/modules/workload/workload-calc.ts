@@ -37,6 +37,7 @@ function utcDay(date: Date): number {
 }
 
 function isWorkingDay(day: number): boolean {
+  // Todo: Exclude company holidays from working days
   const weekday = (day + 4) % 7;
   return weekday !== 0 && weekday !== 6;
 }
@@ -76,6 +77,8 @@ export function computeWorkload(
   weekStart: Date,
   today: Date,
 ): WorkloadResult {
+  // TODO: Fetch company holidays and pass
+  // them to the workload calculation.
   const weekStartDay = utcDay(startOfWeek(weekStart));
   const weekEndDay = weekStartDay + 6;
   const todayDay = utcDay(today);
@@ -101,6 +104,8 @@ export function computeWorkload(
     }
     const dueDay = utcDay(task.dueDate);
     if (dueDay < todayDay) {
+      // TODO: Track overdue tasks separately,
+      // including overdue count and remaining effort.
       uncountableCount += 1;
       continue;
     }

@@ -49,6 +49,7 @@ import DirectorDepartmentLayout from "@/features/work/pages/DirectorDepartmentLa
 import MyDepartmentPage from "@/features/work/pages/MyDepartmentPage";
 import OrgOverviewDetailPage from "@/features/work/pages/OrgOverviewDetailPage";
 import MyWorkPage from "@/features/work/pages/MyWorkPage";
+import OverdueTasksPage from "@/features/work/pages/OverdueTasksPage";
 import KpiPage from "@/features/work/pages/KpiPage";
 import DepartmentDashboardPage from "@/features/department/pages/DepartmentDashboardPage";
 import DepartmentMembersPage from "@/features/department/pages/DepartmentMembersPage";
@@ -228,6 +229,15 @@ export const router = createBrowserRouter([
                   {
                     path: "/work/my-department/tasks",
                     element: <MyDepartmentPage view="tasks" />,
+                  },
+                ],
+              },
+              {
+                element: <RoleRoute allow={["DIRECTOR", "MANAGER"]} />,
+                children: [
+                  {
+                    path: "/work/overdue",
+                    element: <OverdueTasksPage />,
                   },
                 ],
               },

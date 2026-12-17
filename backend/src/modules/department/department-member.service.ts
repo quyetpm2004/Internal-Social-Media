@@ -13,6 +13,7 @@ import { buildPagination, paginate } from "@/shared/utils/pagination";
 import * as kpiRepository from "@/modules/kpi/kpi.repository";
 import type { DepartmentTaskRow } from "@/modules/kpi/kpi.repository";
 import {
+  findReopenedTaskIds,
   rangeOf,
   round,
   summarize,
@@ -215,6 +216,7 @@ export async function listMembers(
   const facts = periodRows.map((row) =>
     toFacts(row, todayIso),
   ) as (TaskFacts & { row: DepartmentTaskRow })[];
+  const reopenedIds = await findReopenedTaskIds(facts);
 
   const enriched = members.map((member) => ({
     ...toMember(member, department.managerId),
@@ -222,6 +224,7 @@ export async function listMembers(
       facts.filter((item) =>
         item.row.members.some((assignee) => assignee.userId === member.id),
       ),
+      reopenedIds,
     ).score,
     workload: workloadOf(
       openRows,

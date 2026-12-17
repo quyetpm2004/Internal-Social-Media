@@ -13,7 +13,7 @@ import type {
   TaskHistoryItem,
   TaskHistoryStatus,
 } from "@/features/project/types/task.type";
-import { getDefaultAvatarUrl } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 const HOUR = 3_600_000;
 const KEY = "pages.projects.tasks.detail.history";
@@ -58,7 +58,7 @@ function isReopen(event: TaskHistoryItem) {
   return (
     event.action === "task.status_changed" &&
     event.from?.category === "DONE" &&
-    event.to?.category !== "DONE"
+    (event.to?.category === "TODO" || event.to?.category === "IN_PROGRESS")
   );
 }
 
@@ -275,14 +275,18 @@ export default function TaskHistoryPanel({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5 text-slate-800">
-                    <img
-                      src={
-                        event.actor?.avatarUrl ||
-                        getDefaultAvatarUrl(actorName)
-                      }
-                      alt=""
-                      className="size-5 rounded-full object-cover"
-                    />
+                    {event.actor && (
+                      <MemberAvatarCard
+                        userId={event.actor.id}
+                        name={event.actor.fullName}
+                        avatarUrl={event.actor.avatarUrl}
+                        email={event.actor.email}
+                        departmentName={event.actor.departmentName ?? "—"}
+                        position={event.actor.positionName ?? undefined}
+                        tone={event.actor.id}
+                        className="size-5"
+                      />
+                    )}
                     <b>{actorName}</b> · {label}
                     {reopen && (
                       <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-600">

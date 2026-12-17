@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
-import { Eye, Users } from "lucide-react";
+import { ClipboardList, Eye, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { departmentMemberApi } from "@/features/department/api/department-member.api";
 import { departmentTaskApi } from "@/features/department/api/department-task.api";
+import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
+import DepartmentTaskDetailView from "@/features/department/components/DepartmentTaskDetailView";
 import type {
+  DepartmentTaskDetail,
   DepartmentTaskItem,
   DepartmentTaskStatus,
 } from "@/features/department/types/department-task.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type MyDepartmentPageProps = {
   view: "members" | "tasks";
@@ -21,14 +26,24 @@ type BasicMember = {
   id: number;
   name: string;
   email: string;
+  avatarUrl: string | null;
   position: { id: number; name: string } | null;
   isLeader: boolean;
 };
 
-function MembersTable({ userId }: { userId: number | undefined }) {
+function MembersTable({
+  userId,
+  departmentName,
+  onDepartment,
+  onTotal,
+}: {
+  userId: number | undefined;
+  departmentName: string;
+  onDepartment: (name: string) => void;
+  onTotal: (total: number) => void;
+}) {
   const { t } = useTranslation();
   const [members, setMembers] = useState<BasicMember[] | null>(null);
-  const [departmentName, setDepartmentName] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +54,8 @@ function MembersTable({ userId }: { userId: number | undefined }) {
       .then((response) => {
         if (cancelled) return;
         setMembers(response.data.items as unknown as BasicMember[]);
-        setDepartmentName(response.data.department.name);
+        onDepartment(response.data.department.name);
+        onTotal(response.data.pagination.total);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -49,11 +65,10 @@ function MembersTable({ userId }: { userId: number | undefined }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onDepartment, onTotal]);
 
   return (
     <>
-      <p className="text-sm text-slate-500">{departmentName}</p>
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -86,12 +101,23 @@ function MembersTable({ userId }: { userId: number | undefined }) {
                 className={cn(member.id === userId && "bg-primary/5")}
               >
                 <td className="px-4 py-3 font-medium text-slate-800">
-                  {member.name}
-                  {member.isLeader && (
-                    <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                      {t("director.positionManager")}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2.5">
+                    <MemberAvatarCard
+                      userId={member.id}
+                      name={member.name}
+                      avatarUrl={member.avatarUrl}
+                      email={member.email}
+                      departmentName={departmentName}
+                      position={member.position?.name}
+                      tone={member.id}
+                    />
+                    <span>{member.name}</span>
+                    {member.isLeader && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                        {t("director.positionManager")}
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="hidden px-4 py-3 text-slate-500 sm:table-cell">
                   {member.email}
@@ -108,7 +134,17 @@ function MembersTable({ userId }: { userId: number | undefined }) {
   );
 }
 
-function TasksTable({ userId }: { userId: number | undefined }) {
+function TasksTable({
+  userId,
+  departmentName,
+  onDepartment,
+  onOpen,
+}: {
+  userId: number | undefined;
+  departmentName: string;
+  onDepartment: (name: string) => void;
+  onOpen: (taskId: number) => void;
+}) {
   const { t } = useTranslation();
   const [tasks, setTasks] = useState<DepartmentTaskItem[] | null>(null);
   const [statuses, setStatuses] = useState<DepartmentTaskStatus[]>([]);
@@ -120,6 +156,7 @@ function TasksTable({ userId }: { userId: number | undefined }) {
       .then(([list, config]) => {
         if (cancelled) return;
         setTasks(list.data.tasks);
+        onDepartment(list.data.department.name);
         setStatuses(config.data.statuses);
       })
       .catch((error: unknown) => {
@@ -130,7 +167,7 @@ function TasksTable({ userId }: { userId: number | undefined }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onDepartment]);
 
   const statusName = (id: number) =>
     statuses.find((status) => status.id === id)?.name ?? "";
@@ -191,12 +228,30 @@ function TasksTable({ userId }: { userId: number | undefined }) {
                   <span className="mr-2 text-xs text-slate-400">
                     {task.code}
                   </span>
-                  <span className="font-medium text-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(task.id)}
+                    className="cursor-pointer text-left font-medium text-slate-800 hover:text-primary"
+                  >
                     {task.title}
-                  </span>
+                  </button>
                 </td>
                 <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
-                  {task.assignee?.name ?? "—"}
+                  {task.assignee ? (
+                    <div className="flex items-center gap-2.5">
+                      <MemberAvatarCard
+                        userId={task.assignee.id}
+                        name={task.assignee.name}
+                        avatarUrl={task.assignee.avatarUrl}
+                        email={task.assignee.email}
+                        departmentName={departmentName}
+                        tone={task.assignee.id}
+                      />
+                      <span>{task.assignee.name}</span>
+                    </div>
+                  ) : (
+                    "—"
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   {mine ? (
@@ -241,32 +296,89 @@ function TasksTable({ userId }: { userId: number | undefined }) {
 export default function MyDepartmentPage({ view }: MyDepartmentPageProps) {
   const { t } = useTranslation();
   const userId = useAuthStore((state) => state.user?.id);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [detail, setDetail] = useState<DepartmentTaskDetail | null>(null);
+  const [departmentName, setDepartmentName] = useState("");
+  const [memberTotal, setMemberTotal] = useState(0);
+
+  const rawTaskId = Number(searchParams.get("task"));
+  const taskId =
+    view === "tasks" && Number.isInteger(rawTaskId) && rawTaskId > 0
+      ? rawTaskId
+      : null;
+
+  useEffect(() => {
+    if (taskId === null || detail?.id === taskId) return;
+    let cancelled = false;
+    departmentTaskApi
+      .get(taskId)
+      .then((response) => {
+        if (!cancelled) setDetail(response.data);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        toastApiError(error);
+        setSearchParams({}, { replace: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId, detail?.id, setSearchParams]);
+
+  const closeDetail = () => setSearchParams({});
+
+  if (taskId !== null) {
+    return (
+      <main className="space-y-4 px-4 py-5 sm:px-6 sm:py-6">
+        <DepartmentTaskDetailView
+          task={detail?.id === taskId ? detail : null}
+          loading={detail?.id !== taskId}
+          onBack={closeDetail}
+          onEdit={() => undefined}
+          onDeleted={closeDetail}
+          onUpdated={setDetail}
+        />
+      </main>
+    );
+  }
 
   return (
-    <main className="space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Users className="size-5" />
+    <main className="@container space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+      <DepartmentPageHeader
+        icon={view === "members" ? Users : ClipboardList}
+        title={t(
+          view === "members"
+            ? "myDepartment.membersTitle"
+            : "myDepartment.tasksTitle",
+        )}
+        subtitle={
+          view === "members"
+            ? t("department.members.subtitle", { count: memberTotal })
+            : t("myDepartment.tasksSubtitle")
+        }
+        departmentName={departmentName}
+        actions={
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+            <Eye className="size-3.5" />
+            {t("myDepartment.readOnly")}
           </span>
-          <h1 className="pt-2 text-xl font-bold tracking-tight text-slate-900">
-            {t(
-              view === "members"
-                ? "myDepartment.membersTitle"
-                : "myDepartment.tasksTitle",
-            )}
-          </h1>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-          <Eye className="size-3.5" />
-          {t("myDepartment.readOnly")}
-        </span>
-      </header>
+        }
+      />
 
       {view === "members" ? (
-        <MembersTable userId={userId} />
+        <MembersTable
+          userId={userId}
+          departmentName={departmentName}
+          onDepartment={setDepartmentName}
+          onTotal={setMemberTotal}
+        />
       ) : (
-        <TasksTable userId={userId} />
+        <TasksTable
+          userId={userId}
+          departmentName={departmentName}
+          onDepartment={setDepartmentName}
+          onOpen={(id) => setSearchParams({ task: String(id) })}
+        />
       )}
     </main>
   );

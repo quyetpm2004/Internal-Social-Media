@@ -176,6 +176,7 @@
     "social": "Social",
     "work": "Work",
     "orgOverview": "Organization overview",
+    "overdueTasks": "Overdue tasks",
     "myWork": "My tasks",
     "spaces": "Spaces",
     "personal": "Personal",
@@ -301,7 +302,7 @@
     },
     "members": {
       "title": "Department members",
-      "subtitle": "{{name}} · {{count}} members",
+      "subtitle": "{{count}} members",
       "add": "Add member",
       "edit": "Edit",
       "remove": "Remove",
@@ -351,6 +352,16 @@
       "unassigned": "Unassigned",
       "overdue": "Overdue",
       "atRisk": "At risk",
+      "summary": {
+        "progress": "Completion",
+        "progressHint": "{{done}}/{{total}} tasks completed",
+        "hint": {
+          "all": "{{open}} open tasks",
+          "overdue": "Past due, needs action",
+          "atRisk": "Due within 3 days",
+          "unassigned": "No assignee yet"
+        }
+      },
       "quick": {
         "all": "All",
         "overdue": "Overdue",
@@ -405,10 +416,6 @@
       },
       "tableHint": "Click an employee name to see their detailed KPI.",
       "trend": "Performance trend",
-      "trendOf": "Trend for {{name}}",
-      "teamAverage": "Department average",
-      "trendFilter": "Filter by employee",
-      "allMembers": "All employees",
       "clearSelection": "Clear",
       "completionRate": "Completion",
       "onTimeRate": "On time",
@@ -1950,7 +1957,16 @@
       },
       "vsTarget": "Progress against targets",
       "targetMet": "Target met",
-      "targetMissed": "Target not met",
+      "achieved": "Reached",
+      "achievedHint": "Share of the target reached: 100% means the target is met",
+      "targetNote": "The percentage on the right is how much of the target is reached (100% = met). For Avg delay and Rework, lower is better.",
+      "gapBelow": "{{gap}} short of the target",
+      "gapAbove": "{{gap}} above the target",
+      "gapUnit": {
+        "percent": "{{count}} pts",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days"
+      },
       "targetOf": {
         "completionRate": "target ≥ {{target}}%",
         "onTimeRate": "target ≥ {{target}}%",
@@ -2014,10 +2030,37 @@
         "overEffort": "{{count}}% over effort"
       },
       "loadFailed": "Could not load KPI data",
+      "qualityUnavailable": "Reopen rate is excluded because log data is unavailable; the score uses the remaining metrics.",
       "noData": "No data yet",
       "noProjects": "No tasks in this period",
       "noAttention": "No tasks need attention",
       "pendingReopen": "No tasks in this period to compute reopen rates."
+    },
+    "overdue": {
+      "title": "Overdue tasks",
+      "subtitle": "Unfinished tasks past their due date, grouped by the assignee's department.",
+      "byDepartment": "Departments with overdue tasks",
+      "byDepartmentHint": "Click a department to see its overdue tasks",
+      "viewDepartment": "View this department's overdue tasks",
+      "all": "All departments",
+      "searchTask": "Search by task name or code...",
+      "searchAssignee": "Search by assignee name or email...",
+      "dueFrom": "Due from",
+      "dueTo": "to",
+      "clear": "Clear filters",
+      "empty": "No overdue tasks.",
+      "emptyFiltered": "No overdue tasks match the filters.",
+      "departmentTask": "{{name}} department task",
+      "unassigned": "Unassigned",
+      "lateDays_one": "{{count}} day late",
+      "lateDays_other": "{{count}} days late",
+      "columns": {
+        "task": "Task",
+        "assignee": "Assignee",
+        "due": "Due",
+        "late": "Late by",
+        "status": "Status"
+      }
     },
     "myWork": {
       "title": "My tasks",
@@ -2044,7 +2087,7 @@
         "TODO": "Not started",
         "IN_PROGRESS": "In progress",
         "DONE": "Done",
-        "CANCELLED": "Not applicable"
+        "CANCELLED": "Cancelled"
       },
       "role": {
         "ASSIGNEE": "Assignee",
@@ -2136,7 +2179,7 @@
         "members": "Staff",
         "late": "Late tasks",
         "scoreHint": "Previous period: {{previous}}",
-        "departmentsHint": "Top: {{name}}",
+        "departmentsHint": "{{managed}}/{{total}} departments have a manager",
         "noData": "No data yet",
         "membersHint": "About {{count}} people per department",
         "lateHint": "Out of {{count}} tasks assigned this period"
@@ -2162,6 +2205,7 @@
   "myDepartment": {
     "membersTitle": "Department members",
     "tasksTitle": "Department tasks",
+    "tasksSubtitle": "Shared department work outside projects.",
     "readOnly": "View only",
     "canUpdate": "Assigned to you, you can update the status",
     "statusUpdated": "Status updated",

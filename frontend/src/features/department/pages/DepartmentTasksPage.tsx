@@ -25,6 +25,9 @@ import DepartmentTaskFormModal from "@/features/department/components/Department
 import TaskConfigModal from "@/features/department/components/TaskConfigModal";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
 import FilterSelect from "@/features/department/components/FilterSelect";
+import DepartmentTaskSummary, {
+  type DepartmentQuickFilter,
+} from "@/features/department/components/DepartmentTaskSummary";
 import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import type { TaskPriority } from "@/features/department/types/department.type";
 import type {
@@ -46,7 +49,7 @@ import { taskStatusColor } from "@/features/project/components/tasks/task-displa
 import { toastApiError } from "@/features/project-template/utils/api-error";
 
 type ViewMode = "list" | "board";
-type QuickFilter = "all" | "overdue" | "atRisk" | "unassigned";
+type QuickFilter = DepartmentQuickFilter;
 
 const QUICK_FILTERS: QuickFilter[] = ["all", "overdue", "atRisk", "unassigned"];
 const FALLBACK_COLOR = "#94a3b8";
@@ -138,6 +141,14 @@ export default function DepartmentTasksPage() {
   const { isOverdue, isAtRisk } = rules;
   const quickMatchers = quickMatchersFor(rules);
   const keyword = query.trim().toLowerCase();
+  const doneIds = new Set(
+    statuses
+      .filter((status) => status.category === "DONE")
+      .map((status) => status.id),
+  );
+  const quickCounts = Object.fromEntries(
+    QUICK_FILTERS.map((key) => [key, tasks.filter(quickMatchers[key]).length]),
+  ) as Record<QuickFilter, number>;
   const visible = tasks.filter(
     (task) =>
       quickMatchers[quick](task) &&
@@ -240,9 +251,10 @@ export default function DepartmentTasksPage() {
         icon={ClipboardList}
         title={t("department.tasks.title")}
         subtitle={t("department.tasks.subtitle")}
+        departmentName={departmentName}
         actions={
           readOnly ? undefined : (
-          <>
+            <>
             <button
               type="button"
               disabled={!config}
@@ -265,27 +277,14 @@ export default function DepartmentTasksPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {QUICK_FILTERS.map((key) => {
-          const count = tasks.filter(quickMatchers[key]).length;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setQuick(key)}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm",
-                quick === key
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              {t(`department.tasks.quick.${key}`)}
-              <span className="text-xs opacity-70">{count}</span>
-            </button>
-          );
-        })}
-      </div>
+      <DepartmentTaskSummary
+        counts={quickCounts}
+        open={tasks.filter(rules.isOpen).length}
+        done={tasks.filter((task) => doneIds.has(task.statusId)).length}
+        total={tasks.length}
+        active={quick}
+        onSelect={setQuick}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex h-9 min-w-56 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-slate-400 sm:max-w-xs">

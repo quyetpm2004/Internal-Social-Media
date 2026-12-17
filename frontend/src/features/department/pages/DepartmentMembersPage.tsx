@@ -322,9 +322,9 @@ export default function DepartmentMembersPage() {
         icon={Users}
         title={t("department.members.title")}
         subtitle={t("department.members.subtitle", {
-          name: departmentName,
           count: pagination?.total ?? 0,
         })}
+        departmentName={departmentName}
         actions={
           readOnly ? undefined : (
             <button

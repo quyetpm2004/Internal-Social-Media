@@ -14,3 +14,29 @@ export const myTaskListQuerySchema = z.object({
 });
 
 export type MyTaskListQuery = z.infer<typeof myTaskListQuerySchema>;
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ");
+
+const optionalText = z
+  .string()
+  .trim()
+  .max(200)
+  .optional()
+  .transform((value) => (value ? value : undefined));
+
+export const overdueTaskQuerySchema = z
+  .object({
+    q: optionalText,
+    assignee: optionalText,
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    departmentId: z.coerce.number().int().positive().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: "Khoảng ngày không hợp lệ",
+    path: ["to"],
+  });
+
+export type OverdueTaskQuery = z.infer<typeof overdueTaskQuerySchema>;

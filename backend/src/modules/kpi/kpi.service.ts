@@ -114,13 +114,23 @@ export function bucketsOf(period: KpiPeriod, range: DateRange): DateRange[] {
   return buckets;
 }
 
+export const SCORE_WEIGHTS = {
+  completion: 40,
+  onTime: 30,
+  quality: 20,
+  delay: 10,
+} as const;
+
 export type TaskFacts = {
   row: KpiTaskRow;
   dueIso: string;
   category: WorkflowStatusCategory;
   done: boolean;
+  evaluable: boolean;
   lateDays: number;
 };
+
+export type ReopenedIds = Set<number> | null;
 
 export function toFacts(row: KpiTaskRow, todayIso: string): TaskFacts {
   const dueIso = row.dueDate!.toISOString().slice(0, 10);
@@ -134,50 +144,73 @@ export function toFacts(row: KpiTaskRow, todayIso: string): TaskFacts {
     dueIso,
     category,
     done,
+    evaluable: done || dueIso < todayIso,
     lateDays: open ? Math.max(0, diffDays(endIso, dueIso)) : 0,
   };
 }
 
-export function summarize(facts: TaskFacts[]) {
+export function summarize(facts: TaskFacts[], reopenedIds: ReopenedIds) {
   const active = facts.filter(
     (item) => item.category !== WorkflowStatusCategory.CANCELLED,
   );
-  const done = active.filter((item) => item.done);
+  // Task đã xong || task đã tới hạn (hạn < hôm nay)
+  const evaluated = active.filter((item) => item.evaluable);
+  const done = evaluated.filter((item) => item.done);
   const onTime = done.filter((item) => item.lateDays === 0);
-  const late = active.filter((item) => item.lateDays > 0);
-  const avgDelayDays = active.length
+  const late = evaluated.filter((item) => item.lateDays > 0);
+  const reopened = reopenedIds
+    ? evaluated.filter((item) => reopenedIds.has(item.row.id))
+    : null;
+  // Task đã hoàn thành || Task bị mở lại (nhưng chưa về done)
+  const delivered = reopenedIds
+    ? evaluated.filter((item) => item.done || reopenedIds.has(item.row.id))
+    : null;
+  // Số ngày trễ trung bình
+  const avgDelayDays = evaluated.length
     ? round(
         late.reduce((sum, item) => sum + item.lateDays, 0) / (late.length || 1),
       )
     : null;
+  const completionRate = percent(done.length, evaluated.length);
+  const onTimeRate = percent(onTime.length, evaluated.length);
+  const reopenRate =
+    reopened && delivered ? percent(reopened.length, delivered.length) : null;
 
-  const completionRate = percent(done.length, active.length);
-  const onTimeRate = percent(onTime.length, done.length);
-
-  // Điểm tổng hợp chỉ gồm các chỉ số đã tính được.
-  // TODO(kpi-log): thêm effortVariance và reopenRate vào công thức khi có dữ liệu log.
-  const parts: { score: number; weight: number }[] = [];
-  if (completionRate !== null)
-    parts.push({ score: completionRate, weight: 40 });
-  if (onTimeRate !== null) parts.push({ score: onTimeRate, weight: 40 });
-  if (avgDelayDays !== null) {
-    parts.push({ score: Math.max(0, 100 - avgDelayDays * 20), weight: 20 });
+  let score: number | null = null;
+  if (evaluated.length) {
+    const parts: { value: number; weight: number }[] = [
+      { value: completionRate ?? 0, weight: SCORE_WEIGHTS.completion },
+      { value: onTimeRate ?? 0, weight: SCORE_WEIGHTS.onTime },
+      {
+        value: Math.max(0, 100 - (avgDelayDays ?? 0) * 20),
+        weight: SCORE_WEIGHTS.delay,
+      },
+    ];
+    if (reopenedIds) {
+      parts.push({
+        value:
+          reopenRate === null
+            ? 0
+            : ((100 - reopenRate) * (completionRate ?? 0)) / 100,
+        weight: SCORE_WEIGHTS.quality,
+      });
+    }
+    const totalWeight = parts.reduce((sum, part) => sum + part.weight, 0);
+    score = Math.round(
+      parts.reduce((sum, part) => sum + part.value * part.weight, 0) /
+        totalWeight,
+    );
   }
-  const totalWeight = parts.reduce((sum, part) => sum + part.weight, 0);
-  const score = totalWeight
-    ? Math.round(
-        parts.reduce((sum, part) => sum + part.score * part.weight, 0) /
-          totalWeight,
-      )
-    : null;
 
   return {
     active,
+    evaluated,
     done,
     onTime,
     late,
     completionRate,
     onTimeRate,
+    reopenRate,
     avgDelayDays,
     score,
   };
@@ -185,45 +218,48 @@ export function summarize(facts: TaskFacts[]) {
 
 export type ReopenByTypeRow = { name: string; reopened: number; total: number };
 
-export async function findReopenedTaskIds(items: TaskFacts[]) {
+export async function findReopenedTaskIds(
+  items: TaskFacts[],
+): Promise<ReopenedIds> {
   try {
-    return new Set(
-      await listReopenedTaskIds(items.map((item) => item.row.id)),
-    );
+    return new Set(await listReopenedTaskIds(items.map((item) => item.row.id)));
   } catch (error) {
     console.error("Failed to load reopened tasks:", error);
-    return new Set<number>();
+    return null;
   }
 }
 
-export function countReopened(items: TaskFacts[], reopenedIds: Set<number>) {
+export function countReopened(items: TaskFacts[], reopenedIds: ReopenedIds) {
+  if (!reopenedIds) return null;
   return items.filter((item) => reopenedIds.has(item.row.id)).length;
 }
 
 export function buildReopenByType(
   active: TaskFacts[],
-  reopenedIds: Set<number>,
+  reopenedIds: ReopenedIds,
 ): ReopenByTypeRow[] {
-  const typed = active.filter((item) => item.row.taskType !== null);
+  if (!reopenedIds) return [];
 
-  const groups = new Map<number, ReopenByTypeRow>();
-  for (const item of typed) {
+  const items = active.filter((item) => item.row.taskType !== null);
+  const reOpenByTaskTypes = new Map<number, ReopenByTypeRow>();
+  for (const item of items) {
     const type = item.row.taskType!;
-    const group = groups.get(type.id) ?? {
+    const group = reOpenByTaskTypes.get(type.id) ?? {
       name: type.name,
       reopened: 0,
       total: 0,
     };
     group.total += 1;
     if (reopenedIds.has(item.row.id)) group.reopened += 1;
-    groups.set(type.id, group);
+
+    reOpenByTaskTypes.set(type.id, group);
   }
 
-  return [...groups.values()].sort(
+  return [...reOpenByTaskTypes.values()].sort(
     (a, b) =>
       b.reopened / b.total - a.reopened / a.total ||
       b.total - a.total ||
-      a.name.localeCompare(b.name),
+      b.name.localeCompare(a.name, "vi", { sensitivity: "base" }),
   );
 }
 
@@ -245,21 +281,23 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
   const current = all.filter((item) => item.dueIso >= range.from);
   const previous = all.filter((item) => item.dueIso < range.from);
 
-  const now = summarize(current);
-  const before = summarize(previous);
+  const reopenedIds = await findReopenedTaskIds(all);
+  const now = summarize(current, reopenedIds);
+  const before = summarize(previous, reopenedIds);
 
   const trend = bucketsOf(period, range).map((bucket) => {
     const stats = summarize(
       current.filter(
         (item) => item.dueIso >= bucket.from && item.dueIso <= bucket.to,
       ),
+      reopenedIds,
     );
     return {
       from: bucket.from,
       to: bucket.to,
       completionRate: stats.completionRate,
       onTimeRate: stats.onTimeRate,
-      reopenRate: null,
+      reopenRate: stats.reopenRate,
     };
   });
 
@@ -295,7 +333,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
   }
 
   const projects = [...projectGroups.entries()].map(([id, group]) => {
-    const stats = summarize(group.items);
+    const stats = summarize(group.items, reopenedIds);
     return {
       id,
       name: group.name,
@@ -304,12 +342,11 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
       onTimeRate: stats.onTimeRate,
       avgDelayDays: stats.avgDelayDays,
       effortVariance: null,
-      reopenRate: null,
+      reopenRate: stats.reopenRate,
       score: stats.score,
     };
   });
 
-  const reopenedIds = await findReopenedTaskIds(now.active);
   const reopenByType = buildReopenByType(now.active, reopenedIds);
 
   const attention = now.active
@@ -332,6 +369,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
     targets: KPI_TARGETS,
     score: now.score,
     previousScore: before.score,
+    qualityAvailable: reopenedIds !== null,
     rank: null,
     teamSize: null,
     counts: {
@@ -350,7 +388,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
       onTimeRate: { value: now.onTimeRate, previous: before.onTimeRate },
       avgDelayDays: { value: now.avgDelayDays, previous: before.avgDelayDays },
       effortVariance: { value: null, previous: null },
-      reopenRate: { value: null, previous: null },
+      reopenRate: { value: now.reopenRate, previous: before.reopenRate },
     },
     trend,
     status: {

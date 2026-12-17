@@ -111,11 +111,18 @@ export type OrganizationKpi = {
     onTimeRate: number | null;
     score: number | null;
     previousScore: number | null;
+    qualityAvailable: boolean;
   };
   departments: Array<{
     id: number;
     name: string;
-    manager: { id: number; fullName: string } | null;
+    manager: {
+      id: number;
+      fullName: string;
+      email: string;
+      position: string | null;
+      avatarUrl: string | null;
+    } | null;
     memberCount: number;
     assigned: number;
     done: number;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ClipboardList, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import type {
   MyTask,
   WorkCategory,
   WorkDue,
+  WorkRole,
   WorkScope,
 } from "@/features/work/types/work.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
@@ -15,7 +16,17 @@ import { toastApiError } from "@/features/project-template/utils/api-error";
 type DueBucket =
   "overdue" | "today" | "thisWeek" | "later" | "finished" | "none";
 type DueFilter = "all" | WorkDue;
+type MineRole = Exclude<WorkRole, "REPORTER">;
+type RoleFilter = "all" | MineRole;
 type GroupBy = "due" | "project";
+
+const MINE_ROLES: MineRole[] = ["ASSIGNEE", "REVIEWER"];
+
+const roleTone: Record<WorkRole, string> = {
+  ASSIGNEE: "bg-blue-50 text-blue-600",
+  REVIEWER: "bg-violet-50 text-violet-600",
+  REPORTER: "bg-amber-50 text-amber-600",
+};
 
 const CATEGORIES: WorkCategory[] = ["TODO", "IN_PROGRESS", "DONE", "CANCELLED"];
 const OPEN_CATEGORIES: WorkCategory[] = ["TODO", "IN_PROGRESS"];
@@ -128,13 +139,15 @@ export default function MyWorkPage() {
   const [keyword, setKeyword] = useState("");
   const [projectId, setProjectId] = useState<number | "all">("all");
   const [due, setDue] = useState<DueFilter>("all");
+  const [role, setRole] = useState<RoleFilter>("all");
   const [categories, setCategories] = useState<WorkCategory[]>(OPEN_CATEGORIES);
   const [groupBy, setGroupBy] = useState<GroupBy>("due");
-  const [tasks, setTasks] = useState<MyTask[]>([]);
+  const [result, setResult] = useState<{
+    key: string;
+    items: MyTask[];
+    failed: boolean;
+  } | null>(null);
   const [counts, setCounts] = useState({ mine: 0, assigned: 0 });
-  const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const requestRef = useRef(0);
 
   const today = vietnamTodayIso();
   const weekEnd = addIsoDays(today, 7);
@@ -146,21 +159,28 @@ export default function MyWorkPage() {
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  const requestKey = [tab, keyword, due, role].join("|");
+  const loading = !result || result.key !== requestKey;
+  const tasks = useMemo(
+    () => (!result || result.key !== requestKey ? [] : result.items),
+    [result, requestKey],
+  );
+  const loadFailed = !loading && result.failed;
+
   useEffect(() => {
-    const requestId = ++requestRef.current;
-    setLoading(true);
-    setLoadFailed(false);
-    setTasks([]);
+    let cancelled = false;
+    const key = [tab, keyword, due, role].join("|");
 
     workApi
       .getMyTasks({
         scope: tab,
         q: keyword || undefined,
         due: due === "all" ? undefined : due,
+        role: tab === "mine" && role !== "all" ? role : undefined,
       })
       .then((response) => {
-        if (requestId !== requestRef.current) return;
-        setTasks(response.data.items);
+        if (cancelled) return;
+        setResult({ key, items: response.data.items, failed: false });
         setCounts(response.data.counts);
         setProjectId((current) => {
           if (current === "all") return current;
@@ -171,15 +191,14 @@ export default function MyWorkPage() {
         });
       })
       .catch((error: unknown) => {
-        if (requestId !== requestRef.current) return;
-        setTasks([]);
-        setLoadFailed(true);
+        if (cancelled) return;
+        setResult({ key, items: [], failed: true });
         toastApiError(error);
-      })
-      .finally(() => {
-        if (requestId === requestRef.current) setLoading(false);
       });
-  }, [tab, keyword, due]);
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, keyword, due, role]);
 
   const projects = useMemo(() => {
     const names = new Map<number, string>();
@@ -266,9 +285,9 @@ export default function MyWorkPage() {
               type="button"
               onClick={() => {
                 if (key === tab) return;
-                setTasks([]);
                 setTab(key);
                 setProjectId("all");
+                setRole("all");
               }}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-2 border-b-2 pb-2.5 text-sm font-medium",
@@ -329,6 +348,20 @@ export default function MyWorkPage() {
             </option>
           ))}
         </SelectField>
+        {tab === "mine" && (
+          <SelectField
+            value={role}
+            label={t("pages.myWork.allRoles")}
+            onChange={(value) => setRole(value as RoleFilter)}
+          >
+            <option value="all">{t("pages.myWork.allRoles")}</option>
+            {MINE_ROLES.map((item) => (
+              <option key={item} value={item}>
+                {t(`pages.myWork.role.${item}`)}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-5 pb-3 sm:px-6">
@@ -460,9 +493,18 @@ export default function MyWorkPage() {
                             <p className="truncate text-sm text-slate-800">
                               {task.title}
                             </p>
-                            <p className="mt-0.5 truncate text-xs text-slate-400">
-                              {spaceOf(task).name} ·
-                              {t(`pages.myWork.role.${task.myRole}`)}
+                            <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium",
+                                  roleTone[task.myRole],
+                                )}
+                              >
+                                {t(`pages.myWork.role.${task.myRole}`)}
+                              </span>
+                              <span className="truncate">
+                                {spaceOf(task).name}
+                              </span>
                             </p>
                           </div>
                           <span className="hidden text-xs text-slate-500 sm:inline">
