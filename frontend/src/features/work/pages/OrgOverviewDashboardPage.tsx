@@ -22,6 +22,8 @@ import RiskGauge from "@/features/work/components/overview/RiskGauge";
 import Sparkline from "@/features/work/components/overview/Sparkline";
 import WorkloadBars from "@/features/work/components/overview/WorkloadBars";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import type { TaskLookupMetric } from "@/features/work/types/work.type";
+import { taskLookupPath } from "@/features/work/utils/task-lookup";
 import { orgOverviewApi } from "@/features/work/api/org-overview.api";
 import {
   calcOrgRisk,
@@ -100,7 +102,7 @@ type KpiCard = {
   icon: LucideIcon;
   tone: KpiTone;
   section: OverviewSection;
-  href?: string;
+  metric?: TaskLookupMetric;
 };
 
 const kpiCards: KpiCard[] = [
@@ -111,6 +113,7 @@ const kpiCards: KpiCard[] = [
     icon: CheckCircle2,
     tone: "green",
     section: "projects",
+    metric: "onTime",
   },
   {
     key: "running",
@@ -135,7 +138,7 @@ const kpiCards: KpiCard[] = [
     icon: Clock3,
     tone: "amber",
     section: "risks",
-    href: "/work/overdue",
+    metric: "overdue",
   },
   {
     key: "slowPeople",
@@ -238,7 +241,11 @@ export default function OrgOverviewDashboardPage() {
           return (
             <Link
               key={card.key}
-              to={card.href ?? overviewPath(card.section, period)}
+              to={
+                card.metric
+                  ? taskLookupPath(card.metric, { period })
+                  : overviewPath(card.section, period)
+              }
               className={cn(
                 "flex min-w-0 flex-col justify-between gap-2 rounded-2xl p-3 transition-shadow hover:shadow-md",
                 tone.card,

@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 import type {
   MyTaskListQuery,
-  OverdueTaskQuery,
+  TaskLookupQuery,
 } from "@/modules/work/work.schema";
 import * as workService from "@/modules/work/work.service";
-import * as overdueService from "@/modules/work/work-overdue.service";
+import * as lookupService from "@/modules/work/work-lookup.service";
 
 export async function listMyTasks(req: Request, res: Response) {
   const query = req.validated as MyTaskListQuery;
@@ -16,12 +16,12 @@ export async function listMyTasks(req: Request, res: Response) {
   });
 }
 
-export async function listOverdueTasks(req: Request, res: Response) {
-  const query = req.validated as OverdueTaskQuery;
-  const result = await overdueService.listOverdueTasks(req.user!, query);
+export async function lookupTasks(req: Request, res: Response) {
+  const query = req.validated as TaskLookupQuery;
+  const result = await lookupService.lookupTasks(req.user!, query);
 
   res.status(200).json({
-    message: "Lấy danh sách việc trễ hạn thành công",
+    message: "Tra cứu công việc thành công",
     data: result,
   });
 }

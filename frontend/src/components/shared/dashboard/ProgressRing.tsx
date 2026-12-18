@@ -1,7 +1,10 @@
+import { Link } from "react-router-dom";
+
 export type RingLegendItem = {
   label: string;
   value: number | string;
   color: string;
+  href?: string;
 };
 
 type ProgressRingProps = {
@@ -48,18 +51,36 @@ export default function ProgressRing({ percent, items }: ProgressRingProps) {
         </div>
       </div>
       <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        {items.map((item) => (
-          <li key={item.label} className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-2 text-slate-600">
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="truncate">{item.label}</span>
-            </span>
-            <span className="font-semibold text-slate-800">{item.value}</span>
-          </li>
-        ))}
+        {items.map((item) => {
+          const content = (
+            <>
+              <span className="flex min-w-0 items-center gap-2 text-slate-600">
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="truncate">{item.label}</span>
+              </span>
+              <span className="font-semibold text-slate-800">{item.value}</span>
+            </>
+          );
+          return (
+            <li key={item.label}>
+              {item.href ? (
+                <Link
+                  to={item.href}
+                  className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-0.5 transition hover:bg-slate-100"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  {content}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

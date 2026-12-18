@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { AlarmClock, Building2, Mail, Search, X } from "lucide-react";
+import {
+  Building2,
+  CalendarRange,
+  Info,
+  ListChecks,
+  Mail,
+  Search,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -14,27 +22,34 @@ import {
 } from "@/components/shared/Table";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import DepartmentPageHeader from "@/features/department/components/DepartmentPageHeader";
+import SegmentedControl from "@/features/department/components/SegmentedControl";
 import {
   formatDue,
   priorityTone,
 } from "@/features/department/utils/department-task";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import DeadlineBadge from "@/features/work/components/task-lookup/DeadlineBadge";
+import MetricTabs from "@/features/work/components/task-lookup/MetricTabs";
 import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { workApi } from "@/features/work/api/work.api";
 import type {
-  OverdueTask,
-  OverdueTaskResponse,
+  TaskLookupItem,
+  TaskLookupMetric,
+  TaskLookupPeriod,
+  TaskLookupResponse,
 } from "@/features/work/types/work.type";
+import {
+  METRIC_GROUPS,
+  ORGANIZATION_METRICS,
+  SNAPSHOT_METRICS,
+  isTaskLookupMetric,
+} from "@/features/work/utils/task-lookup";
 
 const PAGE_SIZE = 20;
+const PERIODS: TaskLookupPeriod[] = ["week", "month", "quarter"];
+const ALL_METRICS = METRIC_GROUPS.flat();
 
-function overdueTone(days: number) {
-  if (days > 7) return "bg-rose-100 text-rose-700";
-  if (days > 3) return "bg-rose-50 text-rose-600";
-  return "bg-amber-50 text-amber-700";
-}
-
-function taskPath(task: OverdueTask, isDirector: boolean) {
+function taskPath(task: TaskLookupItem, isDirector: boolean) {
   if (task.project) {
     return `/projects/${task.project.id}?tab=tasks&task=${task.id}`;
   }
@@ -68,16 +83,27 @@ function SearchBox({
   );
 }
 
-export default function OverdueTasksPage() {
+export default function TaskLookupPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isDirector = useAuthStore((state) => state.user?.role) === "DIRECTOR";
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawPeriod = searchParams.get("period") as TaskLookupPeriod | null;
+  const period: TaskLookupPeriod =
+    rawPeriod && PERIODS.includes(rawPeriod) ? rawPeriod : "month";
   const rawDepartmentId = Number(searchParams.get("departmentId"));
   const departmentId =
     Number.isInteger(rawDepartmentId) && rawDepartmentId > 0
       ? rawDepartmentId
       : undefined;
+  const organizationScope = isDirector && departmentId === undefined;
+  const rawMetric = searchParams.get("metric") ?? "";
+  const metric: TaskLookupMetric =
+    isTaskLookupMetric(rawMetric) &&
+    (!organizationScope || ORGANIZATION_METRICS.includes(rawMetric))
+      ? rawMetric
+      : "overdue";
 
   const [taskQuery, setTaskQuery] = useState("");
   const [assigneeQuery, setAssigneeQuery] = useState("");
@@ -88,7 +114,7 @@ export default function OverdueTasksPage() {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{
     key: string;
-    data: OverdueTaskResponse | null;
+    data: TaskLookupResponse | null;
   } | null>(null);
 
   useEffect(() => {
@@ -100,22 +126,40 @@ export default function OverdueTasksPage() {
     return () => window.clearTimeout(timer);
   }, [taskQuery, assigneeQuery]);
 
-  const requestKey = [keyword, assignee, from, to, departmentId, page].join(
-    "|",
-  );
+  const requestKey = [
+    metric,
+    period,
+    departmentId,
+    keyword,
+    assignee,
+    from,
+    to,
+    page,
+  ].join("|");
   const loading = !result || result.key !== requestKey;
   const data = result?.data ?? null;
 
   useEffect(() => {
     let cancelled = false;
-    const key = [keyword, assignee, from, to, departmentId, page].join("|");
+    const key = [
+      metric,
+      period,
+      departmentId,
+      keyword,
+      assignee,
+      from,
+      to,
+      page,
+    ].join("|");
     workApi
-      .getOverdueTasks({
+      .lookupTasks({
+        metric,
+        period,
+        departmentId,
         q: keyword || undefined,
         assignee: assignee || undefined,
         from: from || undefined,
         to: to || undefined,
-        departmentId,
         page,
         limit: PAGE_SIZE,
       })
@@ -130,11 +174,22 @@ export default function OverdueTasksPage() {
     return () => {
       cancelled = true;
     };
-  }, [keyword, assignee, from, to, departmentId, page]);
+  }, [metric, period, departmentId, keyword, assignee, from, to, page]);
 
-  const selectDepartment = (id: number | undefined) => {
+  const updateParams = (patch: {
+    metric?: TaskLookupMetric;
+    period?: TaskLookupPeriod;
+    departmentId?: number | null;
+  }) => {
+    const next = new URLSearchParams(searchParams);
+    if (patch.metric) next.set("metric", patch.metric);
+    if (patch.period) next.set("period", patch.period);
+    if (patch.departmentId === null) next.delete("departmentId");
+    if (patch.departmentId) {
+      next.set("departmentId", String(patch.departmentId));
+    }
     setPage(1);
-    setSearchParams(id ? { departmentId: String(id) } : {});
+    setSearchParams(next);
   };
 
   const hasFilters = Boolean(taskQuery || assigneeQuery || from || to);
@@ -146,46 +201,74 @@ export default function OverdueTasksPage() {
     setPage(1);
   };
 
-  const ownDepartment =
-    data?.scope === "DEPARTMENT" ? data.departments[0]?.name : undefined;
+  const allowedMetrics = organizationScope ? ORGANIZATION_METRICS : ALL_METRICS;
   const items = loading ? [] : (data?.items ?? []);
+  const total = data?.pagination.total ?? 0;
+  const snapshot = SNAPSHOT_METRICS.includes(metric);
+  const onTimeRate =
+    data && data.metric === "onTime" && total > 0 && !hasFilters
+      ? Math.round((data.onTimeHits / total) * 1000) / 10
+      : null;
 
   return (
     <main className="@container space-y-4 px-4 py-5 sm:px-6 sm:py-6">
       <DepartmentPageHeader
-        icon={AlarmClock}
-        title={t("pages.overdue.title")}
-        subtitle={t("pages.overdue.subtitle")}
-        departmentName={ownDepartment}
+        icon={ListChecks}
+        title={t("pages.taskLookup.title")}
+        subtitle={t("pages.taskLookup.subtitle")}
+        departmentName={data?.department?.name}
+        actions={
+          <SegmentedControl
+            value={period}
+            options={PERIODS.map((key) => ({
+              value: key,
+              label: t(`pages.kpi.periods.${key}`),
+            }))}
+            onChange={(value) => updateParams({ period: value })}
+          />
+        }
       />
 
-      {data?.scope === "ALL" && (
+      <MetricTabs
+        active={metric}
+        counts={data?.counts ?? {}}
+        allowed={allowedMetrics}
+        onSelect={(value) => updateParams({ metric: value })}
+      />
+
+      {isDirector && data && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900">
-              {t("pages.overdue.byDepartment")}
+              {t("pages.taskLookup.byDepartment", {
+                metric: t(`pages.taskLookup.metrics.${metric}.label`),
+              })}
             </h2>
             <span className="text-xs text-slate-400">
-              {t("pages.overdue.byDepartmentHint")}
+              {t("pages.taskLookup.byDepartmentHint")}
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2 @4xl:grid-cols-4">
-            <button
-              type="button"
-              aria-pressed={departmentId === undefined}
-              onClick={() => selectDepartment(undefined)}
-              className={cn(
-                "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition",
-                departmentId === undefined
-                  ? "border-primary bg-primary/5 text-primary ring-2 ring-primary/15"
-                  : "border-slate-200 text-slate-700 hover:bg-slate-50",
-              )}
-            >
-              <span className="font-semibold">{t("pages.overdue.all")}</span>
-              <span className="rounded-full bg-slate-900/5 px-2 py-0.5 text-xs font-bold">
-                {data.total}
-              </span>
-            </button>
+            {ORGANIZATION_METRICS.includes(metric) && (
+              <button
+                type="button"
+                aria-pressed={departmentId === undefined}
+                onClick={() => updateParams({ departmentId: null })}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition",
+                  departmentId === undefined
+                    ? "border-primary bg-primary/5 text-primary ring-2 ring-primary/15"
+                    : "border-slate-200 text-slate-700 hover:bg-slate-50",
+                )}
+              >
+                <span className="font-semibold">
+                  {t("pages.taskLookup.allDepartments")}
+                </span>
+                <span className="rounded-full bg-slate-900/5 px-2 py-0.5 text-xs font-bold">
+                  {data.organizationTotal ?? "—"}
+                </span>
+              </button>
+            )}
             {data.departments.map((department) => {
               const active = departmentId === department.id;
               return (
@@ -193,11 +276,11 @@ export default function OverdueTasksPage() {
                   key={department.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => selectDepartment(department.id)}
+                  onClick={() => updateParams({ departmentId: department.id })}
                   className={cn(
                     "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition",
                     active
-                      ? "border-rose-300 bg-rose-50 ring-2 ring-rose-100"
+                      ? "border-primary bg-primary/5 ring-2 ring-primary/15"
                       : "border-slate-200 hover:bg-slate-50",
                   )}
                 >
@@ -207,15 +290,8 @@ export default function OverdueTasksPage() {
                       {department.name}
                     </span>
                   </span>
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-xs font-bold",
-                      department.count > 0
-                        ? "bg-rose-100 text-rose-700"
-                        : "bg-emerald-50 text-emerald-600",
-                    )}
-                  >
-                    {department.count}
+                  <span className="rounded-full bg-slate-900/5 px-2 py-0.5 text-xs font-bold text-slate-700">
+                    {department.count ?? "—"}
                   </span>
                 </button>
               );
@@ -224,21 +300,51 @@ export default function OverdueTasksPage() {
         </section>
       )}
 
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <span className="flex min-w-0 flex-1 items-start gap-2">
+          <Info className="mt-0.5 size-4 shrink-0 text-slate-400" />
+          <span>{t(`pages.taskLookup.metrics.${metric}.hint`)}</span>
+        </span>
+        {data && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-slate-500">
+            <CalendarRange className="size-3.5" />
+            {snapshot
+              ? t("pages.taskLookup.snapshot", {
+                  date: formatDue(data.today),
+                })
+              : t("pages.taskLookup.periodRange", {
+                  from: formatDue(data.range.from),
+                  to: formatDue(data.range.to),
+                })}
+          </span>
+        )}
+      </div>
+
+      {onTimeRate !== null && data && (
+        <p className="text-sm text-slate-600">
+          {t("pages.taskLookup.onTimeSummary", {
+            hits: data.onTimeHits,
+            total,
+            rate: onTimeRate,
+          })}
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox
           value={taskQuery}
           onChange={setTaskQuery}
-          placeholder={t("pages.overdue.searchTask")}
+          placeholder={t("pages.taskLookup.searchTask")}
           icon={Search}
         />
         <SearchBox
           value={assigneeQuery}
           onChange={setAssigneeQuery}
-          placeholder={t("pages.overdue.searchAssignee")}
+          placeholder={t("pages.taskLookup.searchAssignee")}
           icon={Mail}
         />
         <label className="flex items-center gap-2 text-sm text-slate-500">
-          {t("pages.overdue.dueFrom")}
+          {t("pages.taskLookup.dueFrom")}
           <input
             type="date"
             value={from}
@@ -251,7 +357,7 @@ export default function OverdueTasksPage() {
           />
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-500">
-          {t("pages.overdue.dueTo")}
+          {t("pages.taskLookup.dueTo")}
           <input
             type="date"
             value={to}
@@ -270,7 +376,7 @@ export default function OverdueTasksPage() {
             className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="size-4" />
-            {t("pages.overdue.clear")}
+            {t("pages.taskLookup.clear")}
           </button>
         )}
       </div>
@@ -279,10 +385,16 @@ export default function OverdueTasksPage() {
         <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-400">
           {t("common.loading")}
         </p>
+      ) : data && !data.available ? (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 py-16 text-center text-sm text-amber-700">
+          {t("pages.taskLookup.unavailable")}
+        </p>
       ) : items.length === 0 ? (
         <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-400">
           {t(
-            hasFilters ? "pages.overdue.emptyFiltered" : "pages.overdue.empty",
+            hasFilters
+              ? "pages.taskLookup.emptyFiltered"
+              : "pages.taskLookup.empty",
           )}
         </p>
       ) : (
@@ -290,11 +402,11 @@ export default function OverdueTasksPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("pages.overdue.columns.task")}</TableHead>
-                <TableHead>{t("pages.overdue.columns.assignee")}</TableHead>
-                <TableHead>{t("pages.overdue.columns.due")}</TableHead>
-                <TableHead>{t("pages.overdue.columns.late")}</TableHead>
-                <TableHead>{t("pages.overdue.columns.status")}</TableHead>
+                <TableHead>{t("pages.taskLookup.columns.task")}</TableHead>
+                <TableHead>{t("pages.taskLookup.columns.assignee")}</TableHead>
+                <TableHead>{t("pages.taskLookup.columns.due")}</TableHead>
+                <TableHead>{t("pages.taskLookup.columns.deadline")}</TableHead>
+                <TableHead>{t("pages.taskLookup.columns.status")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -314,7 +426,7 @@ export default function OverdueTasksPage() {
                       <span className="truncate">
                         {task.project
                           ? task.project.name
-                          : t("pages.overdue.departmentTask", {
+                          : t("pages.taskLookup.departmentTask", {
                               name: task.department?.name ?? "",
                             })}
                       </span>
@@ -331,7 +443,7 @@ export default function OverdueTasksPage() {
                   <TableCell>
                     {task.assignees.length === 0 ? (
                       <span className="text-sm text-slate-400">
-                        {t("pages.overdue.unassigned")}
+                        {t("pages.taskLookup.unassigned")}
                       </span>
                     ) : (
                       <div className="space-y-1.5">
@@ -367,16 +479,7 @@ export default function OverdueTasksPage() {
                     {formatDue(task.dueDate)}
                   </TableCell>
                   <TableCell>
-                    <span
-                      className={cn(
-                        "inline-flex rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
-                        overdueTone(task.overdueDays),
-                      )}
-                    >
-                      {t("pages.overdue.lateDays", {
-                        count: task.overdueDays,
-                      })}
-                    </span>
+                    <DeadlineBadge task={task} today={data?.today ?? ""} />
                   </TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-2 text-sm whitespace-nowrap text-slate-700">

@@ -194,7 +194,7 @@ function snapshotAt(
   };
 }
 
-function onTimeRate(
+function onTimeSplit(
   tasks: TaskFact[],
   from: string,
   to: string,
@@ -207,12 +207,44 @@ function onTimeRate(
       task.done && task.doneIso !== null && task.doneIso <= asOf;
     return doneByThen || task.dueIso < asOf;
   });
-  if (evaluated.length === 0) return null;
   const onTime = evaluated.filter(
     (task) =>
       task.done && task.doneIso !== null && task.doneIso <= task.dueIso!,
   );
+  return { evaluated, onTime };
+}
+
+function onTimeRate(
+  tasks: TaskFact[],
+  from: string,
+  to: string,
+  asOf: string,
+) {
+  const { evaluated, onTime } = onTimeSplit(tasks, from, to, asOf);
+  if (evaluated.length === 0) return null;
   return Math.round((onTime.length / evaluated.length) * 100);
+}
+
+export async function buildOrganizationTaskSets(period: KpiPeriod) {
+  const todayIso = vietnamIso(new Date());
+  const range = rangeOf(period, todayIso);
+  const previousRange = rangeOf(period, addDays(range.from, -1));
+  const rows = await organizationRepository.findOrganizationTasks(
+    utcDate(previousRange.from),
+  );
+  const tasks = rows.map(toTaskFact);
+  const atMs = dayEndMs(todayIso);
+  const asOf = earlier(range.to, todayIso);
+  const { evaluated, onTime } = onTimeSplit(tasks, range.from, asOf, asOf);
+
+  return {
+    range,
+    overdueIds: tasks
+      .filter((task) => isOverdueAt(task, atMs, todayIso))
+      .map((task) => task.id),
+    onTimeEvaluatedIds: evaluated.map((task) => task.id),
+    onTimeIds: new Set(onTime.map((task) => task.id)),
+  };
 }
 
 function buildCards(

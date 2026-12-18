@@ -54,7 +54,7 @@ export default function DepartmentHeatmap({
         <Link
           key={row.id}
           to={lateHref(row)}
-          title={t("pages.overdue.viewDepartment")}
+          title={t("pages.taskLookup.viewDepartment")}
           className={cn(
             className,
             "transition hover:ring-2 hover:ring-rose-300 hover:ring-offset-1",

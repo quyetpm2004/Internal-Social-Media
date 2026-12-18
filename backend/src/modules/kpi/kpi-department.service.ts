@@ -84,7 +84,8 @@ async function requireKpiDepartment(
   const scope = resolveDepartmentScope(actor, "department.dashboard.view");
   assertDepartmentInScope(scope, departmentId);
 
-  const department = await kpiRepository.findDepartmentWithMembers(departmentId);
+  const department =
+    await kpiRepository.findDepartmentWithMembers(departmentId);
   if (!department) {
     throw new AppError(404, "Phòng ban không tồn tại");
   }
@@ -166,7 +167,9 @@ export async function getDepartmentKpi(
   });
 
   const needSupport = memberStats
-    .filter((member) => member.score !== null && member.score < SUPPORT_THRESHOLD)
+    .filter(
+      (member) => member.score !== null && member.score < SUPPORT_THRESHOLD,
+    )
     .sort((a, b) => a.score! - b.score!)
     .map((member) => member.id);
 
@@ -228,7 +231,9 @@ export async function getMemberKpi(
     ),
   ]);
 
-  const current = rows.map((row) => toFacts(row, todayIso)) as DepartmentFacts[];
+  const current = rows.map((row) =>
+    toFacts(row, todayIso),
+  ) as DepartmentFacts[];
   const reopenedIds = await findReopenedTaskIds(current);
   const ranked = department.users
     .map((user) => ({
@@ -253,16 +258,25 @@ export async function getMemberKpi(
   };
 }
 
-export async function getDepartmentOverview(
-  actor: PermissionActor,
-  departmentId: number,
-  period: KpiPeriod,
-) {
-  const department = await requireKpiDepartment(actor, departmentId);
+export type DepartmentTaskMetric =
+  | "running"
+  | "done"
+  | "overdue"
+  | "dueToday"
+  | "onTime"
+  | "assigned"
+  | "late"
+  | "reopened"
+  | "todo"
+  | "inProgress"
+  | "cancelled";
 
-  const members = department.users;
-  const memberIds = members.map((member) => member.id);
-  const todayIso = vietnamIso(new Date());
+export async function buildDepartmentTaskSets(
+  memberIds: number[],
+  period: KpiPeriod,
+  todayIso: string,
+  withReopened = true,
+) {
   const range = rangeOf(period, todayIso);
   const previousRange = rangeOf(period, addDays(range.from, -1));
 
@@ -287,7 +301,7 @@ export async function getDepartmentOverview(
     toFacts(row, todayIso),
   ) as DepartmentFacts[];
 
-  const reopenedIds = await findReopenedTaskIds(all);
+  const reopenedIds = withReopened ? await findReopenedTaskIds(all) : null;
   const now = summarize(current, reopenedIds);
   const before = summarize(previous, reopenedIds);
 
@@ -295,21 +309,100 @@ export async function getDepartmentOverview(
   for (const item of [...current.filter(isOpen), ...unfinished]) {
     openById.set(item.row.id, item);
   }
-  const open = [...openById.values()];
+  const open = [...openById.values()]; // task chưa xong + task từ kỳ trước ch xong
   const overdue = unfinished.filter((item) => isOverdue(item, todayIso));
   const dueToday = unfinished.filter((item) => item.dueIso === todayIso);
+
+  return {
+    range,
+    previousRange,
+    current,
+    previous,
+    reopenedIds,
+    now,
+    before,
+    open,
+    overdue,
+    dueToday,
+  };
+}
+
+export type DepartmentTaskSets = Awaited<
+  ReturnType<typeof buildDepartmentTaskSets>
+>;
+
+export function departmentMetricItems(
+  sets: DepartmentTaskSets,
+  metric: DepartmentTaskMetric,
+): TaskFacts[] | null {
+  // Lọc ra các task có cùng category
+  const byCategory = (category: WorkflowStatusCategory) =>
+    sets.current.filter((item) => item.category === category);
+
+  switch (metric) {
+    case "running":
+      return sets.open;
+    case "done":
+      return sets.now.done;
+    case "overdue":
+      return sets.overdue;
+    case "dueToday":
+      return sets.dueToday;
+    case "onTime":
+      return sets.now.evaluated;
+    case "assigned":
+      return sets.now.active;
+    case "late":
+      return sets.now.late;
+    case "reopened":
+      return sets.reopenedIds
+        ? sets.now.active.filter((item) => sets.reopenedIds!.has(item.row.id))
+        : null;
+    case "todo":
+      return byCategory(WorkflowStatusCategory.TODO);
+    case "inProgress":
+      return byCategory(WorkflowStatusCategory.IN_PROGRESS);
+    case "cancelled":
+      return byCategory(WorkflowStatusCategory.CANCELLED);
+  }
+}
+
+export async function getDepartmentOverview(
+  actor: PermissionActor,
+  departmentId: number,
+  period: KpiPeriod,
+) {
+  const department = await requireKpiDepartment(actor, departmentId);
+
+  const members = department.users;
+  const memberIds = members.map((member) => member.id);
+  const todayIso = vietnamIso(new Date());
+  const sets = await buildDepartmentTaskSets(memberIds, period, todayIso);
+  const {
+    range,
+    previousRange,
+    current,
+    previous,
+    reopenedIds,
+    now,
+    before,
+    open,
+    overdue,
+    dueToday,
+  } = sets;
 
   const avatarUrls = await avatarUrlMap(
     members.map((member) => member.profile?.avatarKey),
   );
 
+  // workload nhân viên trong phòng
   const memberStats = members.map((member) => {
     const stats = summarize(assignedTo(current, member.id), reopenedIds);
     const previousStats = summarize(
       assignedTo(previous, member.id),
       reopenedIds,
     );
-    const memberOpen = assignedTo(open, member.id);
+    const memberOpen = assignedTo(open, member.id); // lọc ra các task của member này
     const avatarKey = member.profile?.avatarKey ?? null;
 
     return {
@@ -341,6 +434,7 @@ export async function getDepartmentOverview(
     };
   });
 
+  // Tổng quan KPI
   const ranked = memberStats
     .filter((member) => member.score !== null)
     .sort((a, b) => b.score! - a.score!);
@@ -350,6 +444,7 @@ export async function getDepartmentOverview(
     .filter((member) => member.score! < SUPPORT_THRESHOLD)
     .map((member) => member.id);
 
+  // Biểu đồ
   const trend = bucketsOf(period, range).map((bucket) => {
     const stats = summarize(
       current.filter(
@@ -366,8 +461,9 @@ export async function getDepartmentOverview(
     };
   });
 
-  const countByCategory = (category: WorkflowStatusCategory) =>
-    current.filter((item) => item.category === category).length;
+  // Đếm status có bao nhiêu task
+  const countOf = (metric: DepartmentTaskMetric) =>
+    departmentMetricItems(sets, metric)?.length ?? 0;
 
   const priorityTasks = [...overdue, ...dueToday]
     .sort((a, b) => a.dueIso.localeCompare(b.dueIso))
@@ -382,6 +478,7 @@ export async function getDepartmentOverview(
       dueDate: item.dueIso,
       kind: item.dueIso < todayIso ? ("overdue" as const) : ("today" as const),
       lateDays: item.lateDays,
+      // chỉ lấy thành viên trong phòng
       assignees: item.row.members
         .map((member) => members.find((user) => user.id === member.userId))
         .filter((user) => user !== undefined)
@@ -410,14 +507,16 @@ export async function getDepartmentOverview(
       assigned: now.active.length,
       done: now.done.length,
       onTime: now.onTime.length,
-      late: now.late.length,
+      late: now.late.length, // những việc quá hạn + việc làm rồi nhưng bị trễ
       reopened: countReopened(now.active, reopenedIds),
     },
     status: {
-      todo: countByCategory(WorkflowStatusCategory.TODO),
-      inProgress: countByCategory(WorkflowStatusCategory.IN_PROGRESS),
-      done: countByCategory(WorkflowStatusCategory.DONE),
-      cancelled: countByCategory(WorkflowStatusCategory.CANCELLED),
+      todo: countOf("todo"),
+      inProgress: countOf("inProgress"),
+      done: current.filter(
+        (item) => item.category === WorkflowStatusCategory.DONE,
+      ).length,
+      cancelled: countOf("cancelled"),
     },
     members: memberStats,
     topPerformers,

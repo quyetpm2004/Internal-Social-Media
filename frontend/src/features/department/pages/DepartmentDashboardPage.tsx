@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import DashboardCard from "@/components/shared/dashboard/DashboardCard";
 import MeterList from "@/components/shared/dashboard/MeterList";
 import ProgressRing from "@/components/shared/dashboard/ProgressRing";
@@ -33,6 +33,8 @@ import {
   scoreBadge,
 } from "@/features/department/utils/department-task";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import type { TaskLookupMetric } from "@/features/work/types/work.type";
+import { taskLookupPath } from "@/features/work/utils/task-lookup";
 import { cn } from "@/lib/utils";
 
 const COLORS = {
@@ -52,6 +54,13 @@ const STATUS_ITEMS = [
   { key: "done", color: COLORS.emerald },
   { key: "cancelled", color: COLORS.rose },
 ] as const;
+
+const CARD_RING = {
+  blue: "hover:ring-blue-200",
+  emerald: "hover:ring-emerald-200",
+  rose: "hover:ring-rose-200",
+  violet: "hover:ring-violet-200",
+} as const;
 
 function trendLabel(period: OverviewPeriod, from: string) {
   const [, month, day] = from.split("-");
@@ -147,7 +156,23 @@ export default function DepartmentDashboardPage() {
     );
   }
 
+  // Redirect to work/tasks?...
   const { summary, counts, members } = data;
+  const lookup = (metric: TaskLookupMetric) =>
+    taskLookupPath(metric, { period, departmentId: data.department.id });
+  const linkedCard = (
+    metric: TaskLookupMetric,
+    tone: keyof typeof CARD_RING,
+    card: ReactNode,
+  ) => (
+    <Link
+      to={lookup(metric)}
+      title={t("pages.taskLookup.viewDepartment")}
+      className={cn("rounded-2xl transition hover:ring-2", CARD_RING[tone])}
+    >
+      {card}
+    </Link>
+  );
   const memberById = (id: number) => members.find((member) => member.id === id);
   const maxOpen = Math.max(1, ...members.map((member) => member.workload.open));
 
@@ -182,6 +207,7 @@ export default function DepartmentDashboardPage() {
     value: data.status[key],
     percent: percentOf(data.status[key], statusTotal),
     color,
+    href: lookup(key),
   }));
 
   const scored = (ids: number[]) =>
@@ -232,51 +258,65 @@ export default function DepartmentDashboardPage() {
       <KpiQualityNotice available={summary.qualityAvailable} />
 
       <section className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-5">
-        <StatCard
-          label={t("department.dashboard.running")}
-          value={String(summary.running)}
-          hint={t("department.dashboard.runningHint", {
-            count: summary.memberCount,
-          })}
-          icon={<Layers className="size-4" />}
-          tone="blue"
-        />
-        <StatCard
-          label={t("department.dashboard.done")}
-          value={String(summary.done)}
-          hint={t("department.dashboard.doneHint", {
-            percent: summary.completionRate ?? 0,
-          })}
-          icon={<CheckCircle2 className="size-4" />}
-          tone="emerald"
-        />
-        <Link
-          to={`/work/overdue?departmentId=${data.department.id}`}
-          title={t("pages.overdue.viewDepartment")}
-          className="rounded-2xl transition hover:ring-2 hover:ring-rose-200"
-        >
+        {linkedCard(
+          "running",
+          "blue",
+          <StatCard
+            label={t("department.dashboard.running")}
+            value={String(summary.running)}
+            hint={t("department.dashboard.runningHint", {
+              count: summary.memberCount,
+            })}
+            icon={<Layers className="size-4" />}
+            tone="blue"
+          />,
+        )}
+        {linkedCard(
+          "done",
+          "emerald",
+          <StatCard
+            label={t("department.dashboard.done")}
+            value={String(summary.done)}
+            hint={t("department.dashboard.doneHint", {
+              percent: summary.completionRate ?? 0,
+            })}
+            icon={<CheckCircle2 className="size-4" />}
+            tone="emerald"
+          />,
+        )}
+        {linkedCard(
+          "overdue",
+          "rose",
           <StatCard
             label={t("department.dashboard.overdue")}
             value={String(summary.overdue)}
             hint={t("department.dashboard.overdueHint")}
             icon={<AlertTriangle className="size-4" />}
             tone="rose"
-          />
-        </Link>
-        <StatCard
-          label={t("department.dashboard.dueToday")}
-          value={String(summary.dueToday)}
-          hint={t("department.dashboard.dueTodayHint")}
-          icon={<CalendarClock className="size-4" />}
-          tone="violet"
-        />
-        <StatCard
-          label={t("department.dashboard.onTime")}
-          value={summary.onTimeRate === null ? "—" : `${summary.onTimeRate}%`}
-          hint={t("department.dashboard.onTimeHint")}
-          icon={<Timer className="size-4" />}
-          tone="violet"
-        />
+          />,
+        )}
+        {linkedCard(
+          "dueToday",
+          "violet",
+          <StatCard
+            label={t("department.dashboard.dueToday")}
+            value={String(summary.dueToday)}
+            hint={t("department.dashboard.dueTodayHint")}
+            icon={<CalendarClock className="size-4" />}
+            tone="violet"
+          />,
+        )}
+        {linkedCard(
+          "onTime",
+          "violet",
+          <StatCard
+            label={t("department.dashboard.onTime")}
+            value={summary.onTimeRate === null ? "—" : `${summary.onTimeRate}%`}
+            hint={t("department.dashboard.onTimeHint")}
+            icon={<Timer className="size-4" />}
+            tone="violet"
+          />,
+        )}
       </section>
 
       <section className="grid gap-4 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -305,21 +345,25 @@ export default function DepartmentDashboardPage() {
                 label: t("department.dashboard.assigned"),
                 value: counts.assigned,
                 color: COLORS.slate,
+                href: lookup("assigned"),
               },
               {
                 label: t("department.dashboard.doneShort"),
                 value: counts.done,
                 color: COLORS.emerald,
+                href: lookup("done"),
               },
               {
                 label: t("department.dashboard.lateShort"),
                 value: counts.late,
                 color: COLORS.rose,
+                href: lookup("late"),
               },
               {
                 label: t("department.dashboard.reopened"),
                 value: counts.reopened ?? "—",
                 color: COLORS.violet,
+                href: lookup("reopened"),
               },
             ]}
           />

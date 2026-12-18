@@ -18,6 +18,7 @@ import PeriodSwitch from "@/features/work/components/overview/PeriodSwitch";
 import ProjectHealthChart from "@/features/work/components/overview/ProjectHealthChart";
 import RiskGauge from "@/features/work/components/overview/RiskGauge";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import { taskLookupPath } from "@/features/work/utils/task-lookup";
 import { orgOverviewApi } from "@/features/work/api/org-overview.api";
 import {
   calcOrgRisk,
@@ -223,7 +224,9 @@ function DepartmentsSection({ data }: { data: OrgDetail }) {
         <DepartmentHeatmap
           rows={heatRows}
           orientation="columns"
-          lateHref={(row) => `/work/overdue?departmentId=${row.id}`}
+          lateHref={(row) =>
+            taskLookupPath("overdue", { departmentId: Number(row.id) })
+          }
         />
       </OverviewPanel>
       <SearchBox
@@ -278,8 +281,10 @@ function DepartmentsSection({ data }: { data: OrgDetail }) {
                   return metric === "late" ? (
                     <Link
                       key={metric}
-                      to={`/work/overdue?departmentId=${row.id}`}
-                      title={t("pages.overdue.viewDepartment")}
+                      to={taskLookupPath("overdue", {
+                        departmentId: Number(row.id),
+                      })}
+                      title={t("pages.taskLookup.viewDepartment")}
                       className={cn(
                         tone,
                         "transition hover:ring-2 hover:ring-rose-200",

@@ -3,8 +3,8 @@ import type { ApiResponse } from "@/types/api.type";
 import type {
   MyTaskListResponse,
   MyTaskQuery,
-  OverdueTaskQuery,
-  OverdueTaskResponse,
+  TaskLookupQuery,
+  TaskLookupResponse,
 } from "@/features/work/types/work.type";
 
 export const workApi = {
@@ -20,9 +20,11 @@ export const workApi = {
     });
   },
 
-  getOverdueTasks(params: OverdueTaskQuery) {
-    return axiosClient.get<ApiResponse<OverdueTaskResponse>>("/work/overdue", {
+  lookupTasks(params: TaskLookupQuery) {
+    return axiosClient.get<ApiResponse<TaskLookupResponse>>("/work/tasks", {
       params: {
+        metric: params.metric,
+        period: params.period,
         page: params.page,
         limit: params.limit,
         ...(params.q ? { q: params.q } : {}),

@@ -1,18 +1,16 @@
 import { Prisma, TemplateTaskRole } from "@prisma/client";
 import prisma from "@/shared/utils/prisma";
-import { overdueWhere } from "@/shared/utils/overdue";
 
-export type OverdueTaskFilter = {
-  today: Date;
+export type TaskLookupFilter = {
+  ids: number[];
   keyword?: string;
   assignee?: string;
   from?: Date;
   to?: Date;
-  departmentId?: number;
 };
 
-function buildOverdueWhere(filter: OverdueTaskFilter): Prisma.TaskWhereInput {
-  const and: Prisma.TaskWhereInput[] = [overdueWhere(filter.today)];
+function buildLookupWhere(filter: TaskLookupFilter): Prisma.TaskWhereInput {
+  const and: Prisma.TaskWhereInput[] = [{ id: { in: filter.ids } }];
 
   if (filter.keyword) {
     and.push({
@@ -48,27 +46,16 @@ function buildOverdueWhere(filter: OverdueTaskFilter): Prisma.TaskWhereInput {
     });
   }
 
-  if (filter.departmentId) {
-    and.push({
-      members: {
-        some: {
-          taskRole: TemplateTaskRole.ASSIGNEE,
-          user: { departmentId: filter.departmentId },
-        },
-      },
-    });
-  }
-
   return { AND: and };
 }
 
-export function listOverdueTasks(
-  filter: OverdueTaskFilter,
+export function listLookupTasks(
+  filter: TaskLookupFilter,
   skip: number,
   take: number,
 ) {
   return prisma.task.findMany({
-    where: buildOverdueWhere(filter),
+    where: buildLookupWhere(filter),
     orderBy: [{ dueDate: "asc" }, { id: "asc" }],
     skip,
     take,
@@ -78,6 +65,8 @@ export function listOverdueTasks(
       title: true,
       priority: true,
       dueDate: true,
+      completedAt: true,
+      updatedAt: true,
       project: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
       status: { select: { name: true, color: true, category: true } },
@@ -100,18 +89,8 @@ export function listOverdueTasks(
   });
 }
 
-export function countOverdueTasks(filter: OverdueTaskFilter) {
-  return prisma.task.count({ where: buildOverdueWhere(filter) });
+export function countLookupTasks(filter: TaskLookupFilter) {
+  return prisma.task.count({ where: buildLookupWhere(filter) });
 }
 
-export function findDepartments(departmentId?: number) {
-  return prisma.department.findMany({
-    where: departmentId ? { id: departmentId } : {},
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
-}
-
-export type OverdueTaskRow = Awaited<
-  ReturnType<typeof listOverdueTasks>
->[number];
+export type LookupTaskRow = Awaited<ReturnType<typeof listLookupTasks>>[number];

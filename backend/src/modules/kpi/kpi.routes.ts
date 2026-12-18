@@ -1,6 +1,10 @@
 import { Router } from "express";
 import * as kpiController from "@/modules/kpi/kpi.controller";
-import { kpiMemberQuerySchema, kpiQuerySchema } from "@/modules/kpi/kpi.schema";
+import {
+  kpiMemberParamsSchema,
+  kpiMemberQuerySchema,
+  kpiQuerySchema,
+} from "@/modules/kpi/kpi.schema";
 import { departmentIdParamsSchema } from "@/modules/department/department.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
 import { authMiddleware } from "@/shared/middlewares/auth.middleware";
@@ -9,7 +13,6 @@ import {
   validateParams,
   validateQuery,
 } from "@/shared/middlewares/validate.middleware";
-import { z } from "zod";
 
 const router = Router();
 
@@ -63,10 +66,6 @@ router.get(
   asyncHandler(kpiController.getMemberKpi),
 );
 
-const memberParamsSchema = departmentIdParamsSchema.extend({
-  userId: z.coerce.number().int().positive("userId không hợp lệ"),
-});
-
 router.get(
   "/departments/:departmentId/overview",
   requirePermission("department.dashboard.view"),
@@ -86,7 +85,7 @@ router.get(
 router.get(
   "/departments/:departmentId/members/:userId",
   requirePermission("department.dashboard.view"),
-  validateParams(memberParamsSchema),
+  validateParams(kpiMemberParamsSchema),
   validateQuery(kpiQuerySchema),
   asyncHandler(kpiController.getMemberKpi),
 );

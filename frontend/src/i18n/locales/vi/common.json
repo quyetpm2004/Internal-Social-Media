@@ -173,7 +173,7 @@
     "social": "Mạng xã hội",
     "work": "Công việc",
     "orgOverview": "Tổng quan tổ chức",
-    "overdueTasks": "Việc trễ hạn",
+    "taskLookup": "Tra cứu công việc",
     "myWork": "Nhiệm vụ của tôi",
     "spaces": "Không gian",
     "personal": "Cá nhân",
@@ -2032,29 +2032,91 @@
       "noAttention": "Không có nhiệm vụ nào cần chú ý",
       "pendingReopen": "Chưa có task nào trong kỳ này để thống kê mở lại."
     },
-    "overdue": {
-      "title": "Việc trễ hạn",
-      "subtitle": "Việc chưa hoàn thành đã qua hạn, tính theo phòng ban của người thực hiện.",
-      "byDepartment": "Phòng ban đang có việc trễ",
-      "byDepartmentHint": "Bấm vào một phòng để xem danh sách việc trễ của phòng đó",
-      "viewDepartment": "Xem các việc trễ hạn của phòng",
-      "all": "Tất cả phòng ban",
+    "taskLookup": {
+      "title": "Tra cứu công việc",
+      "subtitle": "Danh sách công việc đằng sau từng con số trên dashboard.",
+      "groups": {
+        "overview": "Tổng quan",
+        "period": "Trong kỳ",
+        "status": "Trạng thái"
+      },
+      "metrics": {
+        "running": {
+          "label": "Đang thực hiện",
+          "hint": "Việc chưa hoàn thành của phòng, gồm cả việc tồn từ kỳ trước."
+        },
+        "done": {
+          "label": "Đã hoàn thành",
+          "hint": "Việc có hạn trong kỳ và đã hoàn thành."
+        },
+        "overdue": {
+          "label": "Quá hạn",
+          "hint": "Việc chưa hoàn thành đã qua hạn, tính tại hôm nay. Việc được tính cho phòng ban của người thực hiện."
+        },
+        "dueToday": {
+          "label": "Hạn hôm nay",
+          "hint": "Việc chưa hoàn thành có hạn là hôm nay."
+        },
+        "onTime": {
+          "label": "Đúng hạn",
+          "hint": "Việc có hạn trong kỳ đã đến lúc đánh giá (đã xong hoặc đã qua hạn). Tỷ lệ đúng hạn = số việc xong đúng hạn / số việc trong danh sách này."
+        },
+        "assigned": {
+          "label": "Được giao",
+          "hint": "Việc có hạn trong kỳ, không tính việc đã huỷ."
+        },
+        "late": {
+          "label": "Trễ hạn",
+          "hint": "Việc có hạn trong kỳ bị trễ: đã xong muộn hoặc đang quá hạn. Khác với \"Quá hạn\" chỉ tính việc chưa xong."
+        },
+        "reopened": {
+          "label": "Bị mở lại",
+          "hint": "Việc có hạn trong kỳ từng bị chuyển từ Hoàn thành về trạng thái đang làm."
+        },
+        "todo": {
+          "label": "Chưa làm",
+          "hint": "Việc có hạn trong kỳ đang ở trạng thái Chưa làm."
+        },
+        "inProgress": {
+          "label": "Đang làm",
+          "hint": "Việc có hạn trong kỳ đang ở trạng thái Đang làm."
+        },
+        "cancelled": {
+          "label": "Đã huỷ",
+          "hint": "Việc có hạn trong kỳ đã bị huỷ."
+        }
+      },
+      "byDepartment": "{{metric}} theo phòng ban",
+      "byDepartmentHint": "Bấm vào một phòng để xem danh sách của phòng đó",
+      "allDepartments": "Toàn công ty",
+      "viewDepartment": "Xem danh sách công việc của phòng",
+      "periodRange": "Kỳ {{from}} – {{to}}",
+      "snapshot": "Tính tại ngày {{date}}",
+      "onTimeSummary": "{{hits}}/{{total}} việc hoàn thành đúng hạn ({{rate}}%).",
+      "unavailable": "Chưa có dữ liệu lịch sử thay đổi trạng thái (ClickHouse chưa sẵn sàng) nên chưa xác định được việc bị mở lại.",
       "searchTask": "Tìm theo tên hoặc mã công việc...",
       "searchAssignee": "Tìm theo tên hoặc email người thực hiện...",
       "dueFrom": "Hạn từ",
       "dueTo": "đến",
       "clear": "Xóa bộ lọc",
-      "empty": "Không có việc nào trễ hạn.",
-      "emptyFiltered": "Không có việc trễ hạn phù hợp với bộ lọc.",
+      "empty": "Không có công việc nào.",
+      "emptyFiltered": "Không có công việc phù hợp với bộ lọc.",
       "departmentTask": "Việc phòng {{name}}",
       "unassigned": "Chưa giao",
-      "lateDays": "Trễ {{count}} ngày",
       "columns": {
         "task": "Công việc",
         "assignee": "Người thực hiện",
         "due": "Hạn",
-        "late": "Đã trễ",
+        "deadline": "Tình trạng hạn",
         "status": "Trạng thái"
+      },
+      "deadline": {
+        "none": "—",
+        "onTime": "Xong đúng hạn",
+        "doneLate": "Xong trễ {{count}} ngày",
+        "late": "Trễ {{count}} ngày",
+        "today": "Hạn hôm nay",
+        "left": "Còn {{count}} ngày"
       }
     },
     "myWork": {

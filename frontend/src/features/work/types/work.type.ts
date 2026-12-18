@@ -36,7 +36,22 @@ export type MyTaskQuery = {
   due?: WorkDue;
 };
 
-export type OverdueTaskAssignee = {
+export type TaskLookupMetric =
+  | "running"
+  | "done"
+  | "overdue"
+  | "dueToday"
+  | "onTime"
+  | "assigned"
+  | "late"
+  | "reopened"
+  | "todo"
+  | "inProgress"
+  | "cancelled";
+
+export type TaskLookupPeriod = "week" | "month" | "quarter";
+
+export type TaskLookupAssignee = {
   id: number;
   name: string;
   email: string;
@@ -45,35 +60,45 @@ export type OverdueTaskAssignee = {
   avatarUrl: string | null;
 };
 
-export type OverdueTask = {
+export type TaskLookupItem = {
   id: number;
   code: string;
   title: string;
   priority: TaskPriority;
-  dueDate: string;
-  overdueDays: number;
+  dueDate: string | null;
+  lateDays: number;
+  onTime: boolean;
   status: { name: string; color: string | null; category: WorkCategory };
   project: { id: number; name: string } | null;
   department: { id: number; name: string } | null;
-  assignees: OverdueTaskAssignee[];
+  assignees: TaskLookupAssignee[];
 };
 
-export type OverdueDepartmentCount = {
+export type TaskLookupDepartmentCount = {
   id: number;
   name: string;
-  count: number;
+  count: number | null;
 };
 
-export type OverdueTaskResponse = {
+export type TaskLookupResponse = {
   today: string;
+  metric: TaskLookupMetric;
+  period: TaskLookupPeriod;
+  range: { from: string; to: string };
   scope: "ALL" | "DEPARTMENT";
-  total: number;
-  departments: OverdueDepartmentCount[];
-  items: OverdueTask[];
+  department: { id: number; name: string } | null;
+  available: boolean;
+  counts: Partial<Record<TaskLookupMetric, number | null>>;
+  onTimeHits: number;
+  organizationTotal: number | null;
+  departments: TaskLookupDepartmentCount[];
+  items: TaskLookupItem[];
   pagination: PaginationData;
 };
 
-export type OverdueTaskQuery = {
+export type TaskLookupQuery = {
+  metric: TaskLookupMetric;
+  period: TaskLookupPeriod;
   q?: string;
   assignee?: string;
   from?: string;

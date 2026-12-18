@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  AlarmClock,
   Briefcase,
   Building2,
   ChevronDown,
@@ -10,6 +9,7 @@ import {
   Gauge,
   Layers,
   LayoutDashboard,
+  ListChecks,
   Search,
   Store,
   Target,
@@ -60,7 +60,7 @@ const directorLinks: NavItem[] = [
     labelKey: "nav.departmentKpiOverview",
     icon: Target,
   },
-  { to: "/work/overdue", labelKey: "nav.overdueTasks", icon: AlarmClock },
+  { to: "/work/tasks", labelKey: "nav.taskLookup", icon: ListChecks },
 ];
 
 // Nhân viên: xem chỉ đọc phòng ban của mình.
@@ -97,7 +97,7 @@ const departmentLinks: NavItem[] = [
     icon: ClipboardList,
   },
   { to: "/work/department/kpi", labelKey: "nav.departmentKpi", icon: Target },
-  { to: "/work/overdue", labelKey: "nav.overdueTasks", icon: AlarmClock },
+  { to: "/work/tasks", labelKey: "nav.taskLookup", icon: ListChecks },
 ];
 
 // Ai cũng có

@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as workController from "@/modules/work/work.controller";
 import {
   myTaskListQuerySchema,
-  overdueTaskQuerySchema,
+  taskLookupQuerySchema,
 } from "@/modules/work/work.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
 import { authMiddleware } from "@/shared/middlewares/auth.middleware";
@@ -20,10 +20,10 @@ router.get(
 );
 
 router.get(
-  "/overdue",
+  "/tasks",
   requirePermission("department.dashboard.view"),
-  validateQuery(overdueTaskQuerySchema),
-  asyncHandler(workController.listOverdueTasks),
+  validateQuery(taskLookupQuerySchema),
+  asyncHandler(workController.lookupTasks),
 );
 
 export default router;

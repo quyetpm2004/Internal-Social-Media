@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { departmentIdParamsSchema } from "@/modules/department/department.schema";
 
 export const kpiQuerySchema = z.object({
   period: z.enum(["week", "month", "quarter"]).default("month"),
@@ -30,6 +31,10 @@ export const kpiMemberQuerySchema = z
       });
     }
   });
+
+export const kpiMemberParamsSchema = departmentIdParamsSchema.extend({
+  userId: z.coerce.number().int().positive("userId không hợp lệ"),
+});
 
 export type KpiQuery = z.infer<typeof kpiQuerySchema>;
 export type KpiMemberQuery = z.infer<typeof kpiMemberQuerySchema>;

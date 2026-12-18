@@ -176,7 +176,7 @@
     "social": "Social",
     "work": "Work",
     "orgOverview": "Organization overview",
-    "overdueTasks": "Overdue tasks",
+    "taskLookup": "Task lookup",
     "myWork": "My tasks",
     "spaces": "Spaces",
     "personal": "Personal",
@@ -2036,30 +2036,94 @@
       "noAttention": "No tasks need attention",
       "pendingReopen": "No tasks in this period to compute reopen rates."
     },
-    "overdue": {
-      "title": "Overdue tasks",
-      "subtitle": "Unfinished tasks past their due date, grouped by the assignee's department.",
-      "byDepartment": "Departments with overdue tasks",
-      "byDepartmentHint": "Click a department to see its overdue tasks",
-      "viewDepartment": "View this department's overdue tasks",
-      "all": "All departments",
+    "taskLookup": {
+      "title": "Task lookup",
+      "subtitle": "The tasks behind every number on the dashboards.",
+      "groups": {
+        "overview": "Overview",
+        "period": "In period",
+        "status": "Status"
+      },
+      "metrics": {
+        "running": {
+          "label": "In progress",
+          "hint": "Unfinished department tasks, including ones carried over from earlier periods."
+        },
+        "done": {
+          "label": "Completed",
+          "hint": "Tasks due in the period that are completed."
+        },
+        "overdue": {
+          "label": "Overdue",
+          "hint": "Unfinished tasks past their due date as of today, counted for the assignee's department."
+        },
+        "dueToday": {
+          "label": "Due today",
+          "hint": "Unfinished tasks due today."
+        },
+        "onTime": {
+          "label": "On time",
+          "hint": "Tasks due in the period that can be evaluated (finished or past due). On-time rate = tasks finished on time / tasks in this list."
+        },
+        "assigned": {
+          "label": "Assigned",
+          "hint": "Tasks due in the period, excluding cancelled ones."
+        },
+        "late": {
+          "label": "Late",
+          "hint": "Tasks due in the period that were late: finished late or still overdue. Unlike \"Overdue\", which only counts unfinished tasks."
+        },
+        "reopened": {
+          "label": "Reopened",
+          "hint": "Tasks due in the period that were moved from Done back to an open status."
+        },
+        "todo": {
+          "label": "To do",
+          "hint": "Tasks due in the period that are still To do."
+        },
+        "inProgress": {
+          "label": "Doing",
+          "hint": "Tasks due in the period that are In progress."
+        },
+        "cancelled": {
+          "label": "Cancelled",
+          "hint": "Tasks due in the period that were cancelled."
+        }
+      },
+      "byDepartment": "{{metric}} by department",
+      "byDepartmentHint": "Click a department to see its list",
+      "allDepartments": "Whole company",
+      "viewDepartment": "View this department's tasks",
+      "periodRange": "Period {{from}} – {{to}}",
+      "snapshot": "As of {{date}}",
+      "onTimeSummary": "{{hits}}/{{total}} tasks finished on time ({{rate}}%).",
+      "unavailable": "Status history is not available (ClickHouse is not ready), so reopened tasks cannot be determined.",
       "searchTask": "Search by task name or code...",
       "searchAssignee": "Search by assignee name or email...",
       "dueFrom": "Due from",
       "dueTo": "to",
       "clear": "Clear filters",
-      "empty": "No overdue tasks.",
-      "emptyFiltered": "No overdue tasks match the filters.",
+      "empty": "No tasks.",
+      "emptyFiltered": "No tasks match the filters.",
       "departmentTask": "{{name}} department task",
       "unassigned": "Unassigned",
-      "lateDays_one": "{{count}} day late",
-      "lateDays_other": "{{count}} days late",
       "columns": {
         "task": "Task",
         "assignee": "Assignee",
         "due": "Due",
-        "late": "Late by",
+        "deadline": "Deadline",
         "status": "Status"
+      },
+      "deadline": {
+        "none": "—",
+        "onTime": "Done on time",
+        "doneLate_one": "Done {{count}} day late",
+        "doneLate_other": "Done {{count}} days late",
+        "late_one": "{{count}} day late",
+        "late_other": "{{count}} days late",
+        "today": "Due today",
+        "left_one": "{{count}} day left",
+        "left_other": "{{count}} days left"
       }
     },
     "myWork": {

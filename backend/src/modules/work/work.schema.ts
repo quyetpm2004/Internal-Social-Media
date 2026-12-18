@@ -24,8 +24,24 @@ const optionalText = z
   .optional()
   .transform((value) => (value ? value : undefined));
 
-export const overdueTaskQuerySchema = z
+export const TASK_LOOKUP_METRICS = [
+  "running",
+  "done",
+  "overdue",
+  "dueToday",
+  "onTime",
+  "assigned",
+  "late",
+  "reopened",
+  "todo",
+  "inProgress",
+  "cancelled",
+] as const;
+
+export const taskLookupQuerySchema = z
   .object({
+    metric: z.enum(TASK_LOOKUP_METRICS).default("overdue"),
+    period: z.enum(["week", "month", "quarter"]).default("month"),
     q: optionalText,
     assignee: optionalText,
     from: isoDate.optional(),
@@ -39,4 +55,5 @@ export const overdueTaskQuerySchema = z
     path: ["to"],
   });
 
-export type OverdueTaskQuery = z.infer<typeof overdueTaskQuerySchema>;
+export type TaskLookupQuery = z.infer<typeof taskLookupQuerySchema>;
+export type TaskLookupMetric = TaskLookupQuery["metric"];
