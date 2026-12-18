@@ -436,6 +436,83 @@ export const notifyGroupMemberRejected = async (
   });
 };
 
+export type TaskDeadlineInfo = {
+  taskId: number;
+  taskCode: string;
+  taskTitle: string;
+  dueDate: string;
+  projectId: number | null;
+  departmentId: number | null;
+};
+
+export const notifyTaskDueSoon = async (
+  recipientId: number,
+  task: TaskDeadlineInfo,
+): Promise<void> => {
+  await createNotification({
+    recipientId,
+    type: NotificationType.TASK_DUE_SOON,
+    metadata: { ...task, stage: "DUE_SOON" },
+  });
+};
+
+export const notifyTaskOverdue = async (
+  recipientId: number,
+  task: TaskDeadlineInfo,
+  detail: {
+    stage: number;
+    lateDays: number;
+    recipientRole: "ASSIGNEE" | "REPORTER";
+    assigneeNames: string[];
+  },
+): Promise<void> => {
+  await createNotification({
+    recipientId,
+    type: NotificationType.TASK_OVERDUE,
+    metadata: { ...task, ...detail },
+  });
+};
+
+export const notifyTaskOverdueDigest = async (
+  recipientId: number,
+  digest: {
+    departmentId: number;
+    departmentName: string;
+    newCount: number;
+    totalCount: number;
+    date: string;
+  },
+): Promise<void> => {
+  await createNotification({
+    recipientId,
+    type: NotificationType.TASK_OVERDUE_DIGEST,
+    metadata: digest,
+  });
+};
+
+export type DepartmentOverdueStat = {
+  departmentId: number;
+  departmentName: string;
+  count: number;
+};
+
+export const notifyOrganizationOverdueDigest = async (
+  recipientId: number,
+  digest: {
+    scope: "ORGANIZATION";
+    newCount: number;
+    totalCount: number;
+    date: string;
+    statistic: DepartmentOverdueStat[];
+  },
+) => {
+  await createNotification({
+    recipientId,
+    type: NotificationType.TASK_OVERDUE_DIGEST,
+    metadata: digest,
+  });
+};
+
 const resolveActorDisplay = async (
   notification: NotificationWithInclude,
   viewerId: number,

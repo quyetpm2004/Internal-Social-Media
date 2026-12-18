@@ -12,12 +12,20 @@ import {
   getNotificationMessage,
 } from "@/features/notification/utils/notification-message.tsx";
 import { formatTimeAgo } from "@/utils/formatTimeAgo";
-import { getDefaultAvatarUrl } from "@/lib/utils";
+import { cn, getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { useAuthStore } from "@/features/auth/store/auth.store";
 
-export default function NotificationBell() {
+type NotificationBellProps = {
+  placement?: "down" | "side";
+};
+
+export default function NotificationBell({
+  placement = "down",
+}: NotificationBellProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const role = useAuthStore((state) => state.user?.role);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const [open, setOpen] = useState(false);
@@ -123,7 +131,7 @@ export default function NotificationBell() {
     }
 
     setOpen(false);
-    navigate(getNotificationLink(notification));
+    navigate(getNotificationLink(notification, role));
   };
 
   return (
@@ -143,7 +151,14 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 w-[min(100vw-2rem,380px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100">
+        <div
+          className={cn(
+            "w-[min(100vw-2rem,380px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100",
+            placement === "side"
+              ? "fixed inset-x-4 bottom-20 md:absolute md:inset-x-auto md:bottom-0 md:left-full md:ml-3"
+              : "absolute right-0 top-11",
+          )}
+        >
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
             <h3 className="font-semibold text-sm text-slate-900 dark:text-white">
               {t("pages.notifications.title")}
@@ -176,7 +191,8 @@ export default function NotificationBell() {
               notifications.map((notification) => {
                 const isUnread = !notification.readAt;
                 const actorName =
-                  notification.actor?.fullName ?? t("pages.notifications.system");
+                  notification.actor?.fullName ??
+                  t("pages.notifications.system");
                 const avatarUrl =
                   notification.actor?.avatarUrl ??
                   getDefaultAvatarUrl(actorName);

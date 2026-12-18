@@ -19,6 +19,8 @@ interface EnvConfig {
   auditMaxAttempts: number;
   auditRetentionDays: number;
   auditClickhouseRetentionDays: number;
+  taskDeadlineWorkerEnabled: boolean;
+  taskDeadlineNotifyHour: number;
 }
 
 export const env: EnvConfig = {
@@ -39,4 +41,7 @@ export const env: EnvConfig = {
   auditRetentionDays: Number(process.env.AUDIT_RETENTION_DAYS) || 7,
   auditClickhouseRetentionDays:
     Number(process.env.AUDIT_CLICKHOUSE_RETENTION_DAYS) || 190,
+  taskDeadlineWorkerEnabled:
+    process.env.TASK_DEADLINE_WORKER_ENABLED !== "false",
+  taskDeadlineNotifyHour: Number(process.env.TASK_DEADLINE_NOTIFY_HOUR) || 8,
 };

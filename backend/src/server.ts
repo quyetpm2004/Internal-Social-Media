@@ -6,6 +6,10 @@ import { connectRedis, disconnectRedis } from "@/shared/utils/redis";
 import { initSocket } from "@/socket";
 import { startAuditOutboxWorker, stopAuditOutboxWorker } from "@/shared/audit";
 import { closeClickhouse } from "@/shared/utils/clickhouse";
+import {
+  startTaskDeadlineWorker,
+  stopTaskDeadlineWorker,
+} from "@/modules/work/task-deadline.worker";
 
 const startServer = async () => {
   try {
@@ -14,6 +18,7 @@ const startServer = async () => {
 
     await connectRedis();
     startAuditOutboxWorker();
+    startTaskDeadlineWorker();
 
     const httpServer = http.createServer(app);
 
@@ -31,6 +36,7 @@ const startServer = async () => {
 
 const shutdown = async () => {
   await stopAuditOutboxWorker();
+  await stopTaskDeadlineWorker();
   await closeClickhouse();
   await disconnectRedis();
   await prisma.$disconnect();

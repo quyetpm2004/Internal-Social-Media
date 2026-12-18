@@ -316,9 +316,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <div className="flex items-center justify-between">
           <LanguageSwitcher />
           <div className="flex items-center gap-1">
-            <div className="[&_.absolute]:left-full! [&_.absolute]:right-auto! [&_.absolute]:ml-2">
-              <NotificationBell />
-            </div>
+            <NotificationBell placement="side" />
             <WorkUserMenu placement="up" />
           </div>
         </div>

@@ -429,7 +429,7 @@ const NewFeedPage = () => {
                       key={notification.id}
                       type="button"
                       onClick={() =>
-                        navigate(getNotificationLink(notification))
+                        navigate(getNotificationLink(notification, user?.role))
                       }
                       className={`flex w-full gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/70 ${
                         isUnread ? "bg-blue-50/70 dark:bg-blue-950/30" : ""

@@ -14,7 +14,10 @@ export type NotificationType =
   | "GROUP_MEMBER_ROLE_CHANGED"
   | "GROUP_MEMBER_STATUS_CHANGED"
   | "GROUP_MEMBER_KICKED"
-  | "GROUP_MEMBER_REJECTED";
+  | "GROUP_MEMBER_REJECTED"
+  | "TASK_DUE_SOON"
+  | "TASK_OVERDUE"
+  | "TASK_OVERDUE_DIGEST";
 
 export type NotificationActor = {
   id: number;
