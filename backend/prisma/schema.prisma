@@ -254,6 +254,7 @@ model User {
   taskComments TaskComment[]
   uploadedTaskAttachments TaskAttachment[] @relation("TaskAttachmentUploader")
   uploadedTaskCommentAttachments TaskCommentAttachment[] @relation("TaskCommentAttachmentUploader")
+  createdHolidays Holiday[] @relation("HolidayCreator")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1455,4 +1456,16 @@ model AuditOutbox {
   @@index([processedAt, failedAt, id])
 
   @@map("audit_outbox")
+}
+
+model Holiday {
+  id          Int      @id @default(autoincrement()) @map("holiday_id")
+  date        DateTime @unique @db.Date
+  name        String   @db.VarChar(100)
+  createdById Int?     @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  createdBy User? @relation("HolidayCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("holidays")
 }

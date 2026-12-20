@@ -50,6 +50,7 @@ import MyDepartmentPage from "@/features/work/pages/MyDepartmentPage";
 import OrgOverviewDetailPage from "@/features/work/pages/OrgOverviewDetailPage";
 import MyWorkPage from "@/features/work/pages/MyWorkPage";
 import TaskLookupPage from "@/features/work/pages/TaskLookupPage";
+import HolidaysPage from "@/features/holiday/pages/HolidaysPage";
 import KpiPage from "@/features/work/pages/KpiPage";
 import DepartmentDashboardPage from "@/features/department/pages/DepartmentDashboardPage";
 import DepartmentMembersPage from "@/features/department/pages/DepartmentMembersPage";
@@ -238,6 +239,15 @@ export const router = createBrowserRouter([
                   {
                     path: "/work/tasks",
                     element: <TaskLookupPage />,
+                  },
+                ],
+              },
+              {
+                element: <RoleRoute allow={["DIRECTOR"]} />,
+                children: [
+                  {
+                    path: "/work/holidays",
+                    element: <HolidaysPage />,
                   },
                 ],
               },

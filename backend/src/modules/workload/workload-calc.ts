@@ -24,22 +24,30 @@ export type WorkloadResult = {
   percent: number;
   level: WorkloadLevel;
   uncountableCount: number;
+  openCount: number;
+  overdueCount: number;
+  remainingMinutes: number;
+  overdueMinutes: number;
+  holidayCount: number;
   breakdown: Record<WorkloadSource, number>;
-  contributions: Array<{ taskId: number; minutes: number }>;
+  contributions: Array<{ taskId: number; minutes: number; overdue: boolean }>;
 };
 
 export function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-function utcDay(date: Date): number {
+export function utcDay(date: Date): number {
   return Math.floor(date.getTime() / DAY_MS);
 }
 
-function isWorkingDay(day: number): boolean {
-  // Todo: Exclude company holidays from working days
+function isWeekend(day: number): boolean {
   const weekday = (day + 4) % 7;
-  return weekday !== 0 && weekday !== 6;
+  return weekday === 0 || weekday === 6;
+}
+
+function isWorkingDay(day: number, holidays: ReadonlySet<number>): boolean {
+  return !isWeekend(day) && !holidays.has(day);
 }
 
 function dayToDate(day: number): Date {
@@ -53,16 +61,16 @@ export function startOfWeek(date: Date): Date {
   return dayToDate(day - offset);
 }
 
-function countWorkingDaysBetween(startDay: number, endDay: number): number {
+function countWorkingDaysBetween(
+  startDay: number,
+  endDay: number,
+  holidays: ReadonlySet<number>,
+): number {
   let count = 0;
   for (let day = startDay; day <= endDay; day += 1) {
-    if (isWorkingDay(day)) count += 1;
+    if (isWorkingDay(day, holidays)) count += 1;
   }
   return count;
-}
-
-export function countWorkingDays(start: Date, end: Date): number {
-  return countWorkingDaysBetween(utcDay(start), utcDay(end));
 }
 
 export function levelOf(percent: number): WorkloadLevel {
@@ -76,41 +84,68 @@ export function computeWorkload(
   tasks: WorkloadTaskInput[],
   weekStart: Date,
   today: Date,
+  holidays: ReadonlySet<number> = new Set(),
 ): WorkloadResult {
-  // TODO: Fetch company holidays and pass
-  // them to the workload calculation.
   const weekStartDay = utcDay(startOfWeek(weekStart));
   const weekEndDay = weekStartDay + 6;
   const todayDay = utcDay(today);
-  const capacityMinutes =
-    countWorkingDaysBetween(weekStartDay, weekEndDay) * MINUTES_PER_WORKDAY;
+  const currentWeekStartDay = utcDay(startOfWeek(today));
+  const workingDaysInWeek = countWorkingDaysBetween(
+    weekStartDay,
+    weekEndDay,
+    holidays,
+  );
+  const capacityMinutes = workingDaysInWeek * MINUTES_PER_WORKDAY;
+  const holidayCount =
+    countWorkingDaysBetween(weekStartDay, weekEndDay, new Set()) -
+    workingDaysInWeek;
 
   const breakdown: Record<WorkloadSource, number> = {
     THIS_PROJECT: 0,
     OTHER_PROJECT: 0,
     DEPARTMENT: 0,
   };
-  const contributions: Array<{ taskId: number; minutes: number }> = [];
+  const contributions: WorkloadResult["contributions"] = [];
   let plannedMinutes = 0;
+  let overdueMinutes = 0;
   let uncountableCount = 0;
+  let openCount = 0;
+  let overdueCount = 0;
+  let remainingMinutes = 0;
+
+  const add = (task: WorkloadTaskInput, minutes: number, overdue: boolean) => {
+    if (minutes <= 0) return;
+    plannedMinutes += minutes;
+    breakdown[task.source] += minutes;
+    if (overdue) overdueMinutes += minutes;
+    contributions.push({ taskId: task.id, minutes, overdue });
+  };
 
   for (const task of tasks) {
     if (task.statusCategory === "DONE" || task.statusCategory === "CANCELLED") {
       continue;
     }
+    const assignees = Math.max(task.assigneeCount, 1);
+    const overdue = task.dueDate !== null && utcDay(task.dueDate) < todayDay;
+    openCount += 1;
+    if (overdue) overdueCount += 1;
+    remainingMinutes += (task.estimatedMinutes ?? 0) / assignees;
+
     if (task.estimatedMinutes === null || task.dueDate === null) {
       uncountableCount += 1;
       continue;
     }
-    const dueDay = utcDay(task.dueDate);
-    if (dueDay < todayDay) {
-      // TODO: Track overdue tasks separately,
-      // including overdue count and remaining effort.
-      uncountableCount += 1;
+
+    if (overdue && weekStartDay >= currentWeekStartDay) {
+      if (weekStartDay === currentWeekStartDay) {
+        add(task, Math.round(task.estimatedMinutes / assignees), true);
+      }
       continue;
     }
+
+    const dueDay = utcDay(task.dueDate);
     const startDay = utcDay(task.startDate ?? task.createdAt);
-    const workingDays = countWorkingDaysBetween(startDay, dueDay);
+    const workingDays = countWorkingDaysBetween(startDay, dueDay, holidays);
     if (workingDays === 0) {
       if (task.estimatedMinutes > 0) uncountableCount += 1;
       continue;
@@ -118,16 +153,15 @@ export function computeWorkload(
     const overlapDays = countWorkingDaysBetween(
       Math.max(startDay, weekStartDay),
       Math.min(dueDay, weekEndDay),
+      holidays,
     );
-    const minutes = Math.round(
-      ((task.estimatedMinutes / workingDays) * overlapDays) /
-        Math.max(task.assigneeCount, 1),
+    add(
+      task,
+      Math.round(
+        ((task.estimatedMinutes / workingDays) * overlapDays) / assignees,
+      ),
+      false,
     );
-    if (minutes > 0) {
-      plannedMinutes += minutes;
-      breakdown[task.source] += minutes;
-      contributions.push({ taskId: task.id, minutes });
-    }
   }
 
   const percent =
@@ -142,6 +176,11 @@ export function computeWorkload(
     percent,
     level: levelOf(percent),
     uncountableCount,
+    openCount,
+    overdueCount,
+    remainingMinutes: Math.round(remainingMinutes),
+    overdueMinutes,
+    holidayCount,
     breakdown,
     contributions,
   };

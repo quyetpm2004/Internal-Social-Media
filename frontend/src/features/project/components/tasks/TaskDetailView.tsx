@@ -43,6 +43,7 @@ import { formatProjectDate } from "@/features/project/utils/project-date";
 import { toastApiError } from "@/features/project-template/utils/api-error";
 import RichTextContent from "@/features/new-feed/components/RichTextContent";
 import { isRichTextEmpty } from "@/features/new-feed/utils/rich-text";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { getDefaultAvatarUrl } from "@/lib/utils";
 
 type DetailTab =
@@ -79,10 +80,15 @@ function formatDateTime(value: string, language: string) {
 function PersonLine({ person, hint }: { person: TaskPerson; hint?: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <img
-        src={person.avatarUrl || getDefaultAvatarUrl(person.fullName)}
-        alt=""
-        className="size-6 shrink-0 rounded-full object-cover"
+      <MemberAvatarCard
+        userId={person.userId}
+        name={person.fullName}
+        avatarUrl={person.avatarUrl}
+        email={person.email}
+        departmentName={person.departmentName ?? "—"}
+        position={person.positionName ?? undefined}
+        tone={person.userId}
+        className="size-6 shrink-0"
       />
       <span className="min-w-0">
         <span className="block truncate">{person.fullName}</span>

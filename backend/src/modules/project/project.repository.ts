@@ -504,6 +504,8 @@ export async function getProjectMembers(
         id: true,
         fullName: true,
         email: true,
+        department: { select: { name: true } },
+        position: { select: { name: true } },
         profile: { select: { avatarKey: true } },
         projectMembers: {
           where: { projectId },
@@ -532,6 +534,8 @@ export async function getProjectMembers(
       userId: user.id,
       fullName: user.fullName,
       email: user.email,
+      departmentName: user.department?.name ?? null,
+      positionName: user.position?.name ?? null,
       avatarKey: user.profile?.avatarKey ?? null,
       joinedAt: user.projectMembers.reduce(
         (earliest, row) => (row.joinedAt < earliest ? row.joinedAt : earliest),
@@ -618,6 +622,8 @@ export async function getProjectMember(
       id: true,
       fullName: true,
       email: true,
+      department: { select: { name: true } },
+      position: { select: { name: true } },
       profile: { select: { avatarKey: true } },
       projectMembers: {
         where: { projectId },
@@ -635,6 +641,8 @@ export async function getProjectMember(
     userId: user.id,
     fullName: user.fullName,
     email: user.email,
+    departmentName: user.department?.name ?? null,
+    positionName: user.position?.name ?? null,
     avatarKey: user.profile?.avatarKey ?? null,
     joinedAt: user.projectMembers.reduce(
       (earliest, row) => (row.joinedAt < earliest ? row.joinedAt : earliest),

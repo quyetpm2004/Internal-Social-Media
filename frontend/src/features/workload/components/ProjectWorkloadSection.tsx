@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import WeekPicker from "@/features/workload/components/WeekPicker";
 import WorkloadBar from "@/features/workload/components/WorkloadBar";
 import { workloadApi } from "@/features/workload/api/workload.api";
@@ -73,7 +74,14 @@ export default function ProjectWorkloadSection({
         <h3 className="text-base font-semibold text-slate-900">
           {t("workload.title")}
         </h3>
-        <WeekPicker weekStart={weekStart} onChange={setWeekStart} />
+        <div className="flex flex-wrap items-center gap-2">
+          {ready && (loaded.items[0]?.holidayCount ?? 0) > 0 && (
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-600">
+              {t("workload.holidays", { count: loaded.items[0].holidayCount })}
+            </span>
+          )}
+          <WeekPicker weekStart={weekStart} onChange={setWeekStart} />
+        </div>
       </div>
 
       <div className="mt-4">
@@ -96,13 +104,26 @@ export default function ProjectWorkloadSection({
                 key={item.userId}
                 className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3"
               >
-                <p className="w-44 truncate text-sm font-medium text-slate-800">
-                  {item.fullName}
-                </p>
+                <div className="flex w-52 min-w-0 items-center gap-2">
+                  <MemberAvatarCard
+                    userId={item.userId}
+                    name={item.fullName}
+                    avatarUrl={item.avatarUrl}
+                    email={item.email}
+                    departmentName={item.departmentName ?? "—"}
+                    position={item.positionName ?? undefined}
+                    tone={item.userId}
+                    className="size-7 shrink-0"
+                  />
+                  <p className="truncate text-sm font-medium text-slate-800">
+                    {item.fullName}
+                  </p>
+                </div>
                 <WorkloadBar
                   percent={item.percent}
                   level={item.level}
                   uncountableCount={item.uncountableCount}
+                  overdueMinutes={item.overdueMinutes}
                   showLevel
                 />
                 <p className="text-xs text-slate-500">

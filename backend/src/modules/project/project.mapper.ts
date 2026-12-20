@@ -84,6 +84,8 @@ type ProjectMemberRow = {
   userId: number;
   fullName: string;
   email: string;
+  departmentName: string | null;
+  positionName: string | null;
   avatarKey: string | null;
   joinedAt: Date;
   roles: ProjectMemberRoleRow[];
@@ -108,6 +110,8 @@ export function mapProjectMembers(
     userId: member.userId,
     fullName: member.fullName,
     email: member.email,
+    departmentName: member.departmentName,
+    positionName: member.positionName,
     avatarUrl: member.avatarKey
       ? (avatarUrls.get(member.avatarKey) ?? null)
       : null,
@@ -280,8 +284,21 @@ type TaskStatusRow = {
 
 type TaskUserRow = {
   fullName: string;
+  email: string;
+  department: { name: string } | null;
+  position: { name: string } | null;
   profile: { avatarKey: string | null } | null;
 };
+
+function mapTaskUser(user: TaskUserRow, avatarUrls: Map<string, string>) {
+  return {
+    fullName: user.fullName,
+    email: user.email,
+    departmentName: user.department?.name ?? null,
+    positionName: user.position?.name ?? null,
+    avatarUrl: mapAvatarUrl(user, avatarUrls),
+  };
+}
 
 type TaskAssigneeRow = {
   userId: number;
@@ -335,8 +352,7 @@ function mapAssignees(
       return [
         {
           userId: member.userId,
-          fullName: member.user.fullName,
-          avatarUrl: mapAvatarUrl(member.user, avatarUrls),
+          ...mapTaskUser(member.user, avatarUrls),
           projectRole: {
             id: member.projectRole.id,
             key: member.projectRole.key,
@@ -357,8 +373,7 @@ function mapAssignees(
 function mapTaskPerson(member: TaskMemberRow, avatarUrls: Map<string, string>) {
   return {
     userId: member.userId,
-    fullName: member.user.fullName,
-    avatarUrl: mapAvatarUrl(member.user, avatarUrls),
+    ...mapTaskUser(member.user, avatarUrls),
   };
 }
 

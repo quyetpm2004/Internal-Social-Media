@@ -46,8 +46,6 @@ export type KpiTrend = {
 };
 
 export const REFERENCE_DATE = "2026-10-08";
-export const OVERLOAD_THRESHOLD = 8;
-export const WORKLOAD_CAPACITY = 10;
 export const DANGER_GAP = 35;
 export const WARN_GAP = 10;
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Briefcase,
   Building2,
+  CalendarOff,
   ChevronDown,
   ClipboardList,
   Code2,
@@ -117,6 +118,15 @@ const moreLinks: NavItem[] = [
   },
 ];
 
+const directorMoreLinks: NavItem[] = [
+  { to: "/work/holidays", labelKey: "nav.holidays", icon: CalendarOff },
+];
+
+const isMoreRoute = (pathname: string) =>
+  pathname.startsWith("/work/spaces/sales") ||
+  pathname.startsWith("/work/spaces/engineering") ||
+  pathname.startsWith("/work/holidays");
+
 function SidebarLink({
   item,
   label,
@@ -156,10 +166,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const { pathname } = useLocation();
   const role = useAuthStore((state) => state.user?.role);
   const [query, setQuery] = useState("");
-  const [moreOpen, setMoreOpen] = useState(
-    pathname.startsWith("/work/spaces/sales") ||
-      pathname.startsWith("/work/spaces/engineering"),
-  );
+  const [moreOpen, setMoreOpen] = useState(isMoreRoute(pathname));
 
   const normalized = query.trim().toLowerCase();
   const matches = (labelKey: string) =>
@@ -187,10 +194,10 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
     (item) => matches(item.labelKey) || matches(groupHeadingKey),
   );
   const visibleSpaces = spaceLinks.filter((item) => matches(item.labelKey));
-  const visibleMore = moreLinks.filter((item) => matches(item.labelKey));
-  const moreRouteActive =
-    pathname.startsWith("/work/spaces/sales") ||
-    pathname.startsWith("/work/spaces/engineering");
+  const visibleMore = (
+    role === "DIRECTOR" ? [...moreLinks, ...directorMoreLinks] : moreLinks
+  ).filter((item) => matches(item.labelKey));
+  const moreRouteActive = isMoreRoute(pathname);
   const showMore = normalized
     ? visibleMore.length > 0
     : moreOpen || moreRouteActive;

@@ -15,8 +15,9 @@ export const workloadApi = {
   },
 
   getDepartmentWorkload(weekStart?: string) {
-    return axiosClient.get<
-      ApiResponse<WorkloadWeek<DepartmentMemberWorkload>>
-    >("/departments/me/workload", { params: { weekStart } });
+    return axiosClient.get<ApiResponse<WorkloadWeek<DepartmentMemberWorkload>>>(
+      "/departments/me/workload",
+      { params: { weekStart } },
+    );
   },
 };

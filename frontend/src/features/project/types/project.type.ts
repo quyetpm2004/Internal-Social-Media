@@ -256,6 +256,8 @@ export type ProjectMemberItem = {
   userId: number;
   fullName: string;
   email: string;
+  departmentName: string | null;
+  positionName: string | null;
   avatarUrl: string | null;
   isMe: boolean;
   joinedAt: string;

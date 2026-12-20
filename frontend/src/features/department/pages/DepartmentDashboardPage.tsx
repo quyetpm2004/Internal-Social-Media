@@ -36,6 +36,7 @@ import { toastApiError } from "@/features/project-template/utils/api-error";
 import type { TaskLookupMetric } from "@/features/work/types/work.type";
 import { taskLookupPath } from "@/features/work/utils/task-lookup";
 import { cn } from "@/lib/utils";
+import type { WorkloadLevel } from "@/features/workload/types/workload.type";
 
 const COLORS = {
   primary: "#0A6AF6",
@@ -44,6 +45,13 @@ const COLORS = {
   rose: "#f43f5e",
   violet: "#7c3aed",
   slate: "#94a3b8",
+};
+
+const LEVEL_COLORS: Record<WorkloadLevel, string> = {
+  FREE: "#38bdf8",
+  OK: COLORS.emerald,
+  WARNING: COLORS.amber,
+  OVERLOADED: COLORS.rose,
 };
 
 const PERIODS: OverviewPeriod[] = ["week", "month", "quarter"];
@@ -174,10 +182,12 @@ export default function DepartmentDashboardPage() {
     </Link>
   );
   const memberById = (id: number) => members.find((member) => member.id === id);
-  const maxOpen = Math.max(1, ...members.map((member) => member.workload.open));
-
   const workloadRows = [...members]
-    .sort((left, right) => right.workload.open - left.workload.open)
+    .sort(
+      (left, right) =>
+        right.workload.percent - left.workload.percent ||
+        right.workload.open - left.workload.open,
+    )
     .map((member) => ({
       name: member.name,
       member: {
@@ -191,11 +201,12 @@ export default function DepartmentDashboardPage() {
       },
       detail: t("department.dashboard.workloadDetail", {
         count: member.workload.open,
-        hours: member.workload.remainingHours,
+        hours: member.workload.weekHours,
+        overdue: member.workload.overdue,
       }),
-      percent: percentOf(member.workload.open, maxOpen),
-      color: member.workload.overdue > 0 ? COLORS.rose : COLORS.emerald,
-      barColor: member.workload.overdue > 0 ? COLORS.rose : COLORS.emerald,
+      percent: member.workload.percent,
+      color: LEVEL_COLORS[member.workload.level],
+      barColor: LEVEL_COLORS[member.workload.level],
     }));
 
   const statusTotal = Object.values(data.status).reduce(

@@ -8,6 +8,7 @@ import { avatarUrlMap, isCalendarDate } from "@/modules/project/task-common";
 import * as memberRepository from "@/modules/department/department-member.repository";
 import { utcDate, vietnamIso } from "@/modules/kpi/kpi.service";
 import * as workloadRepository from "@/modules/workload/workload.repository";
+import { holidayDaySet } from "@/modules/holiday/holiday.service";
 import type { OpenAssignedTaskRow } from "@/modules/workload/workload.repository";
 import {
   computeWorkload,
@@ -56,13 +57,42 @@ function tasksOf(
     }));
 }
 
-function summaryOf(result: WorkloadResult) {
+export async function buildUserWorkloads(
+  userIds: number[],
+  options: { weekStart?: Date; currentProjectId?: number | null } = {},
+) {
+  const weekStart = options.weekStart ?? startOfWeek(today());
+  const [rows, holidays] = await Promise.all([
+    userIds.length ? workloadRepository.findOpenAssignedTasks(userIds) : [],
+    holidayDaySet(),
+  ]);
+  const byUser = new Map<number, WorkloadResult>();
+  for (const userId of userIds) {
+    byUser.set(
+      userId,
+      computeWorkload(
+        tasksOf(rows, userId, options.currentProjectId ?? null),
+        weekStart,
+        today(),
+        holidays,
+      ),
+    );
+  }
+  return { weekStart, rows, byUser };
+}
+
+export function summaryOf(result: WorkloadResult) {
   return {
     capacityMinutes: result.capacityMinutes,
     plannedMinutes: result.plannedMinutes,
     percent: result.percent,
     level: result.level,
     uncountableCount: result.uncountableCount,
+    openCount: result.openCount,
+    overdueCount: result.overdueCount,
+    remainingMinutes: result.remainingMinutes,
+    overdueMinutes: result.overdueMinutes,
+    holidayCount: result.holidayCount,
     breakdown: result.breakdown,
   };
 }
@@ -87,31 +117,29 @@ export async function getProjectMembersWorkload(
   );
   if (!isManager) throw new AppError(403, FORBIDDEN);
 
-  const weekStart = resolveWeekStart(weekStartValue);
   const users = await workloadRepository.findProjectMemberUsers(projectId);
-  const userIds = users.map((user) => user.id);
-  const rows = userIds.length
-    ? await workloadRepository.findOpenAssignedTasks(userIds)
-    : [];
+  const { weekStart, byUser } = await buildUserWorkloads(
+    users.map((user) => user.id),
+    {
+      weekStart: resolveWeekStart(weekStartValue),
+      currentProjectId: projectId,
+    },
+  );
   const avatarUrls = await avatarUrlMap(
     users.map((user) => user.profile?.avatarKey),
   );
 
   return {
     weekStart: weekStart.toISOString().slice(0, 10),
-    items: users.map((user) => {
-      const result = computeWorkload(
-        tasksOf(rows, user.id, projectId),
-        weekStart,
-        today(),
-      );
-      return {
-        userId: user.id,
-        fullName: user.fullName,
-        avatarUrl: avatarOf(user.profile, avatarUrls),
-        ...summaryOf(result),
-      };
-    }),
+    items: users.map((user) => ({
+      userId: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      departmentName: user.department?.name ?? null,
+      positionName: user.position?.name ?? null,
+      avatarUrl: avatarOf(user.profile, avatarUrls),
+      ...summaryOf(byUser.get(user.id)!),
+    })),
   };
 }
 
@@ -122,12 +150,14 @@ export async function getDepartmentWorkload(
   const scope = resolveDepartmentScope(actor, "workload.view");
   if (scope.type !== "DEPARTMENT") throw new AppError(403, FORBIDDEN);
 
-  const weekStart = resolveWeekStart(weekStartValue);
-  const members = await memberRepository.findMembers(scope.departmentId);
-  const userIds = members.map((member) => member.id);
-  const rows = userIds.length
-    ? await workloadRepository.findOpenAssignedTasks(userIds)
-    : [];
+  const [members, department] = await Promise.all([
+    memberRepository.findMembers(scope.departmentId),
+    memberRepository.findDepartmentById(scope.departmentId),
+  ]);
+  const { weekStart, rows, byUser } = await buildUserWorkloads(
+    members.map((member) => member.id),
+    { weekStart: resolveWeekStart(weekStartValue) },
+  );
   const rowById = new Map(rows.map((row) => [row.id, row]));
   const avatarUrls = await avatarUrlMap(
     members.map((member) => member.profile?.avatarKey),
@@ -136,14 +166,13 @@ export async function getDepartmentWorkload(
   return {
     weekStart: weekStart.toISOString().slice(0, 10),
     items: members.map((member) => {
-      const result = computeWorkload(
-        tasksOf(rows, member.id, null),
-        weekStart,
-        today(),
-      );
+      const result = byUser.get(member.id)!;
       return {
         userId: member.id,
         fullName: member.fullName,
+        email: member.email,
+        departmentName: department?.name ?? null,
+        positionName: member.position?.name ?? null,
         avatarUrl: avatarOf(member.profile, avatarUrls),
         ...summaryOf(result),
         tasks: result.contributions.flatMap((contribution) => {
@@ -156,24 +185,11 @@ export async function getDepartmentWorkload(
               title: row.title,
               projectName: row.project?.name ?? null,
               minutes: contribution.minutes,
+              overdue: contribution.overdue,
             },
           ];
         }),
       };
     }),
   };
-}
-
-export async function currentWeekPercentByUser(userIds: number[]) {
-  const percents = new Map<number, number>();
-  if (userIds.length === 0) return percents;
-  const weekStart = startOfWeek(today());
-  const rows = await workloadRepository.findOpenAssignedTasks(userIds);
-  for (const userId of userIds) {
-    percents.set(
-      userId,
-      computeWorkload(tasksOf(rows, userId, null), weekStart, today()).percent,
-    );
-  }
-  return percents;
 }

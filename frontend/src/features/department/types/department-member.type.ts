@@ -1,3 +1,4 @@
+import type { WorkloadLevel } from "@/features/workload/types/workload.type";
 import type { PaginationData } from "@/components/shared/Pagination";
 import type { TaskPriority } from "@/features/department/types/department.type";
 
@@ -24,7 +25,9 @@ export type MemberWorkloadSummary = {
   overdue: number;
   dueToday: number;
   remainingHours: number;
+  weekHours: number;
   loadPercent: number;
+  level: WorkloadLevel;
   projects: MemberProjectLoad[];
 };
 

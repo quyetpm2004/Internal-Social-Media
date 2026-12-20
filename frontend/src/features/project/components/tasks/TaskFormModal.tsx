@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Loader2, Paperclip, X } from "lucide-react";
+import {
+  ESTIMATE_ERROR_KEYS,
+  MIN_ESTIMATED_MINUTES,
+  parseRequiredEstimate,
+} from "@/features/project/utils/task-estimate";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import Field from "@/components/shared/Field";
@@ -184,15 +189,6 @@ function sprintTone(phase: PhaseItem) {
     text: "text-blue-600",
     label: "pages.projects.phases.status.PLANNED",
   };
-}
-
-function parseEstimate(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (!/^\d+$/.test(trimmed)) return "invalid" as const;
-  const minutes = Number(trimmed);
-  if (minutes > 1_000_000) return "invalid" as const;
-  return minutes;
 }
 
 export default function TaskFormModal({
@@ -430,9 +426,17 @@ export default function TaskFormModal({
     if (draft.startDate && draft.dueDate && draft.dueDate < draft.startDate) {
       next.dates = t("pages.projects.tasks.form.dateOrder");
     }
-    const estimate = parseEstimate(draft.estimatedMinutes);
-    if (estimate === "invalid") {
-      next.estimate = t("pages.projects.tasks.form.estimateInvalid");
+    if (!draft.startDate) {
+      next.startDate = t("pages.projects.tasks.form.startDateRequired");
+    }
+    if (!draft.dueDate) {
+      next.dueDate = t("pages.projects.tasks.form.dueDateRequired");
+    }
+    const estimate = parseRequiredEstimate(draft.estimatedMinutes);
+    if (typeof estimate !== "number") {
+      next.estimate = t(ESTIMATE_ERROR_KEYS[estimate], {
+        min: MIN_ESTIMATED_MINUTES,
+      });
     }
     const dependencyResult =
       mode === "create"
@@ -444,7 +448,9 @@ export default function TaskFormModal({
       );
     }
     setErrors(next);
-    if (Object.keys(next).length > 0 || estimate === "invalid") return null;
+    if (Object.keys(next).length > 0 || typeof estimate !== "number") {
+      return null;
+    }
 
     const description = isRichTextEmpty(draft.description)
       ? null
@@ -457,8 +463,8 @@ export default function TaskFormModal({
       taskTypeId: Number(draft.taskTypeId),
       statusId: Number(draft.statusId),
       priority: draft.priority,
-      startDate: draft.startDate || null,
-      dueDate: draft.dueDate || null,
+      startDate: draft.startDate,
+      dueDate: draft.dueDate,
       phaseId: draft.phaseId ? Number(draft.phaseId) : null,
       estimatedMinutes: estimate,
       assignees: draft.assignees.map((row) => ({
@@ -1060,7 +1066,8 @@ export default function TaskFormModal({
               <Field
                 label={t("pages.projects.tasks.form.startDate")}
                 htmlFor="task-start"
-                error={errors.dates}
+                required
+                error={errors.startDate ?? errors.dates}
               >
                 <Input
                   id="task-start"
@@ -1073,6 +1080,8 @@ export default function TaskFormModal({
               <Field
                 label={t("pages.projects.tasks.form.dueDate")}
                 htmlFor="task-due"
+                required
+                error={errors.dueDate}
               >
                 <Input
                   id="task-due"
@@ -1086,12 +1095,13 @@ export default function TaskFormModal({
               <Field
                 label={t("pages.projects.tasks.form.estimate")}
                 htmlFor="task-estimate"
+                required
                 error={errors.estimate}
               >
                 <Input
                   id="task-estimate"
                   type="number"
-                  min={0}
+                  min={MIN_ESTIMATED_MINUTES}
                   value={draft.estimatedMinutes}
                   disabled={readOnly}
                   aria-invalid={Boolean(errors.estimate)}

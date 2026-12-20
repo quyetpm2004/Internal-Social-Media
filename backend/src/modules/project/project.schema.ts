@@ -389,6 +389,25 @@ export const taskDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ");
 
+export const MIN_ESTIMATED_MINUTES = 15;
+
+export const requiredStartDateSchema = z
+  .string({ error: "Vui lòng chọn ngày bắt đầu" })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ");
+
+export const requiredDueDateSchema = z
+  .string({ error: "Vui lòng chọn hạn hoàn thành" })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ");
+
+export const requiredEstimateSchema = z
+  .number({ error: "Vui lòng nhập thời gian ước tính" })
+  .int()
+  .min(
+    MIN_ESTIMATED_MINUTES,
+    `Ước tính tối thiểu ${MIN_ESTIMATED_MINUTES} phút`,
+  )
+  .max(1_000_000);
+
 export const projectTaskParamsSchema = z.object({
   id: z.coerce.number().int().positive("ID dự án không hợp lệ"),
   taskId: z.coerce.number().int().positive("ID công việc không hợp lệ"),
@@ -433,9 +452,9 @@ export const saveProjectTaskSchema = z.object({
     .nullable()
     .optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
-  startDate: taskDateSchema.nullable(),
-  dueDate: taskDateSchema.nullable(),
-  estimatedMinutes: z.number().int().min(0).max(1_000_000).nullable(),
+  startDate: requiredStartDateSchema,
+  dueDate: requiredDueDateSchema,
+  estimatedMinutes: requiredEstimateSchema,
   assignees: z
     .array(
       z.object({

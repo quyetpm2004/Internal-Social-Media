@@ -269,38 +269,38 @@ export default function DepartmentMembersPage() {
 
   const renderActions = (member: DepartmentMemberItem) =>
     readOnly ? null : (
-    <div className="flex items-center justify-end gap-1">
-      <button
-        type="button"
-        title={t("department.members.edit")}
-        aria-label={t("department.members.edit")}
-        onClick={(event) => {
-          event.stopPropagation();
-          openEdit(member);
-        }}
-        className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-primary"
-      >
-        <Pencil className="size-4" />
-      </button>
-      <button
-        type="button"
-        disabled={member.isLeader}
-        title={
-          member.isLeader
-            ? t("department.members.leaderLocked")
-            : t("department.members.remove")
-        }
-        aria-label={t("department.members.remove")}
-        onClick={(event) => {
-          event.stopPropagation();
-          setRemoving(member);
-        }}
-        className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-      >
-        <Trash2 className="size-4" />
-      </button>
-    </div>
-  );
+      <div className="flex items-center justify-end gap-1">
+        <button
+          type="button"
+          title={t("department.members.edit")}
+          aria-label={t("department.members.edit")}
+          onClick={(event) => {
+            event.stopPropagation();
+            openEdit(member);
+          }}
+          className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-primary"
+        >
+          <Pencil className="size-4" />
+        </button>
+        <button
+          type="button"
+          disabled={member.isLeader}
+          title={
+            member.isLeader
+              ? t("department.members.leaderLocked")
+              : t("department.members.remove")
+          }
+          aria-label={t("department.members.remove")}
+          onClick={(event) => {
+            event.stopPropagation();
+            setRemoving(member);
+          }}
+          className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+        >
+          <Trash2 className="size-4" />
+        </button>
+      </div>
+    );
 
   const renderScore = (member: DepartmentMemberItem) =>
     member.score === null ? (
@@ -503,7 +503,10 @@ export default function DepartmentMembersPage() {
                       {member.workload.overdue}
                     </TableCell>
                     <TableCell>
-                      <WorkloadBar percent={member.workload.loadPercent} />
+                      <WorkloadBar
+                        percent={member.workload.loadPercent}
+                        level={member.workload.level}
+                      />
                     </TableCell>
                     <TableCell className="text-right">
                       {renderScore(member)}
@@ -585,7 +588,10 @@ export default function DepartmentMembersPage() {
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <WorkloadBar percent={member.workload.loadPercent} />
+                    <WorkloadBar
+                      percent={member.workload.loadPercent}
+                      level={member.workload.level}
+                    />
                     {renderActions(member)}
                   </div>
                 </div>

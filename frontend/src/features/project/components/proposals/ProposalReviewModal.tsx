@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { isAxiosError } from "axios";
 import { X } from "lucide-react";
+import {
+  ESTIMATE_ERROR_KEYS,
+  MIN_ESTIMATED_MINUTES,
+  parseRequiredEstimate,
+} from "@/features/project/utils/task-estimate";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import Field from "@/components/shared/Field";
@@ -55,7 +60,16 @@ type Draft = {
 };
 
 type Errors = Partial<
-  Record<"workflowId" | "taskTypeId" | "assignees" | "dates" | "estimate", string>
+  Record<
+    | "workflowId"
+    | "taskTypeId"
+    | "assignees"
+    | "dates"
+    | "startDate"
+    | "dueDate"
+    | "estimate",
+    string
+  >
 >;
 
 function initialDraft(
@@ -219,25 +233,30 @@ export default function ProposalReviewModal({
     if (draft.startDate && draft.dueDate && draft.dueDate < draft.startDate) {
       next.dates = t("taskProposal.dateOrder");
     }
-    let estimate: number | null = null;
-    if (draft.estimatedMinutes.trim() !== "") {
-      const parsed = Number(draft.estimatedMinutes);
-      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 1_000_000) {
-        next.estimate = t("pages.projects.tasks.form.estimateInvalid");
-      } else {
-        estimate = parsed;
-      }
+    if (!draft.startDate) {
+      next.startDate = t("pages.projects.tasks.form.startDateRequired");
+    }
+    if (!draft.dueDate) {
+      next.dueDate = t("pages.projects.tasks.form.dueDateRequired");
+    }
+    const estimate = parseRequiredEstimate(draft.estimatedMinutes);
+    if (typeof estimate !== "number") {
+      next.estimate = t(ESTIMATE_ERROR_KEYS[estimate], {
+        min: MIN_ESTIMATED_MINUTES,
+      });
     }
     setErrors(next);
-    if (Object.keys(next).length > 0) return null;
+    if (Object.keys(next).length > 0 || typeof estimate !== "number") {
+      return null;
+    }
 
     return {
       title: proposal.title,
       workflowId: Number(draft.workflowId),
       taskTypeId: Number(draft.taskTypeId),
       priority: draft.priority,
-      startDate: draft.startDate || null,
-      dueDate: draft.dueDate || null,
+      startDate: draft.startDate,
+      dueDate: draft.dueDate,
       estimatedMinutes: estimate,
       assignees: draft.assignees.map((row) => ({
         projectRoleId: row.projectRoleId,
@@ -415,19 +434,25 @@ export default function ProposalReviewModal({
             <Field
               label={t("pages.projects.tasks.form.estimate")}
               htmlFor="review-estimate"
+              required
               error={errors.estimate}
             >
               <Input
                 id="review-estimate"
                 type="number"
-                min={0}
+                min={MIN_ESTIMATED_MINUTES}
                 value={draft.estimatedMinutes}
                 onChange={(event) =>
                   patch({ estimatedMinutes: event.target.value })
                 }
               />
             </Field>
-            <Field label={t("taskProposal.startDate")} htmlFor="review-start">
+            <Field
+              label={t("taskProposal.startDate")}
+              htmlFor="review-start"
+              required
+              error={errors.startDate}
+            >
               <Input
                 id="review-start"
                 type="date"
@@ -438,7 +463,8 @@ export default function ProposalReviewModal({
             <Field
               label={t("taskProposal.dueDate")}
               htmlFor="review-due"
-              error={errors.dates}
+              required
+              error={errors.dueDate ?? errors.dates}
             >
               <Input
                 id="review-due"
@@ -613,6 +639,7 @@ export default function ProposalReviewModal({
                     percent={item.percent}
                     level={item.level}
                     uncountableCount={item.uncountableCount}
+                    overdueMinutes={item.overdueMinutes}
                     showLevel
                   />
                 </li>

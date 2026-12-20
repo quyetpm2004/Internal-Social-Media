@@ -30,6 +30,8 @@ import {
 } from "@/features/work/data/org-overview-dashboard";
 import type { PeriodKey } from "@/features/work/types/org-overview.type";
 import { useOverviewPeriod } from "@/features/work/hooks/use-overview-period";
+import WorkloadBar from "@/features/workload/components/WorkloadBar";
+import { minutesToHours } from "@/features/workload/utils/workload-level";
 import type {
   OrgDetail,
   OrgTaskAssignee,
@@ -375,6 +377,10 @@ function WorkloadSection({ data }: { data: OrgDetail }) {
         />
       }
     >
+      <p className="mb-3 flex items-center gap-1.5 text-xs text-slate-400">
+        <Info className="size-3.5 shrink-0" />
+        {t("pages.workOverview.workloadScope")}
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-140 text-left text-sm">
           <thead>
@@ -437,11 +443,18 @@ function WorkloadSection({ data }: { data: OrgDetail }) {
                     {row.departmentName ?? "—"}
                   </td>
                   <td className="px-2 py-2.5 text-slate-600">
-                    {row.inProject}
+                    {minutesToHours(row.inProjectMinutes)}h
                   </td>
-                  <td className="px-2 py-2.5 text-slate-600">{row.outside}</td>
-                  <td className="px-2 py-2.5 font-medium text-slate-800">
-                    {row.inProject + row.outside}
+                  <td className="px-2 py-2.5 text-slate-600">
+                    {minutesToHours(row.outsideMinutes)}h
+                  </td>
+                  <td className="px-2 py-2.5">
+                    <WorkloadBar
+                      percent={row.percent}
+                      level={row.level}
+                      uncountableCount={row.uncountable}
+                      overdueMinutes={row.overdueMinutes}
+                    />
                   </td>
                   <td
                     className={cn(

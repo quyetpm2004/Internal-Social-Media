@@ -1,6 +1,5 @@
 import { Calendar, MoreHorizontal, Pencil, UserMinus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,8 +7,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  avatarColorClass,
-  memberInitials,
   orderMemberRoles,
   roleBadgeClass,
 } from "@/features/project/components/members/member-style";
@@ -18,6 +15,7 @@ import type {
   ProjectMemberRole,
 } from "@/features/project/types/project.type";
 import { formatProjectDate } from "@/features/project/utils/project-date";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { cn } from "@/lib/utils";
 
 type MemberCardProps = {
@@ -43,16 +41,16 @@ export default function MemberCard({
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3">
-        <Avatar className="size-11">
-          {member.avatarUrl && (
-            <AvatarImage src={member.avatarUrl} alt={member.fullName} />
-          )}
-          <AvatarFallback
-            className={cn("text-sm font-semibold", avatarColorClass(member.fullName))}
-          >
-            {memberInitials(member.fullName)}
-          </AvatarFallback>
-        </Avatar>
+        <MemberAvatarCard
+          userId={member.userId}
+          name={member.fullName}
+          avatarUrl={member.avatarUrl}
+          email={member.email}
+          departmentName={member.departmentName ?? "—"}
+          position={member.positionName ?? undefined}
+          tone={member.userId}
+          className="size-11 shrink-0 **:data-[slot=avatar-fallback]:text-sm"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-sm font-semibold text-slate-900">

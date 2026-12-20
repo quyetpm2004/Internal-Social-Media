@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { taskDateSchema } from "@/modules/project/project.schema";
+import {
+  requiredDueDateSchema,
+  requiredEstimateSchema,
+  taskDateSchema,
+} from "@/modules/project/project.schema";
 
 export const departmentTaskParamsSchema = z.object({
   taskId: z.coerce.number().int().positive("ID công việc không hợp lệ"),
@@ -25,8 +29,8 @@ export const saveDepartmentTaskSchema = z.object({
     .optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
   startDate: taskDateSchema.nullable(),
-  dueDate: taskDateSchema.nullable(),
-  estimatedMinutes: z.number().int().min(0).max(1_000_000).nullable(),
+  dueDate: requiredDueDateSchema,
+  estimatedMinutes: requiredEstimateSchema,
   assigneeId: z.number().int().positive().nullable(),
   attachmentIds: z
     .array(z.number().int().positive())

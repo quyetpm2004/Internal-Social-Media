@@ -17,6 +17,9 @@ export type TaskListFilter = {
 
 const userSelect = {
   fullName: true,
+  email: true,
+  department: { select: { name: true } },
+  position: { select: { name: true } },
   profile: { select: { avatarKey: true } },
 } satisfies Prisma.UserSelect;
 

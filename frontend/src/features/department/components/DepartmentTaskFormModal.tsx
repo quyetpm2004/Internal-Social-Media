@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Loader2, Paperclip, X } from "lucide-react";
+import {
+  ESTIMATE_ERROR_KEYS,
+  MIN_ESTIMATED_MINUTES,
+  parseRequiredEstimate,
+} from "@/features/project/utils/task-estimate";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import Field from "@/components/shared/Field";
@@ -68,15 +73,6 @@ type DepartmentTaskFormModalProps = {
   onSaved: () => void;
 };
 
-function parseEstimate(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (!/^\d+$/.test(trimmed)) return "invalid" as const;
-  const minutes = Number(trimmed);
-  if (minutes > 1_000_000) return "invalid" as const;
-  return minutes;
-}
-
 function TaskForm({
   data,
   task,
@@ -141,12 +137,18 @@ function TaskForm({
     if (draft.startDate && draft.dueDate && draft.dueDate < draft.startDate) {
       next.dates = t("pages.projects.tasks.form.dateOrder");
     }
-    const estimate = parseEstimate(draft.estimatedMinutes);
-    if (estimate === "invalid") {
-      next.estimate = t("pages.projects.tasks.form.estimateInvalid");
+    if (!draft.dueDate) {
+      next.dueDate = t("pages.projects.tasks.form.dueDateRequired");
+    }
+    const estimate = parseRequiredEstimate(draft.estimatedMinutes);
+    if (typeof estimate !== "number") {
+      next.estimate = t(ESTIMATE_ERROR_KEYS[estimate], {
+        min: MIN_ESTIMATED_MINUTES,
+      });
     }
     setErrors(next);
-    if (Object.keys(next).length > 0 || estimate === "invalid") return null;
+    if (Object.keys(next).length > 0 || typeof estimate !== "number")
+      return null;
 
     return {
       title,
@@ -156,7 +158,7 @@ function TaskForm({
       statusId: Number(draft.statusId),
       priority: draft.priority,
       startDate: draft.startDate || null,
-      dueDate: draft.dueDate || null,
+      dueDate: draft.dueDate,
       estimatedMinutes: estimate,
       assigneeId: draft.assigneeId ? Number(draft.assigneeId) : null,
       attachmentIds: draft.files.map((file) => file.id),
@@ -431,6 +433,8 @@ function TaskForm({
           <Field
             label={t("pages.projects.tasks.form.dueDate")}
             htmlFor="department-task-due"
+            required
+            error={errors.dueDate}
           >
             <Input
               id="department-task-due"
@@ -444,12 +448,13 @@ function TaskForm({
           <Field
             label={t("pages.projects.tasks.form.estimate")}
             htmlFor="department-task-estimate"
+            required
             error={errors.estimate}
           >
             <Input
               id="department-task-estimate"
               type="number"
-              min={0}
+              min={MIN_ESTIMATED_MINUTES}
               value={draft.estimatedMinutes}
               aria-invalid={Boolean(errors.estimate)}
               onChange={(event) =>

@@ -1,10 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import {
-  OVERLOAD_THRESHOLD,
-  WORKLOAD_CAPACITY,
-} from "@/features/work/data/org-overview-dashboard";
+import { workloadTextClass } from "@/features/workload/utils/workload-level";
 import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import type { WorkloadRow } from "@/features/work/types/org-overview.type";
 
@@ -21,15 +18,16 @@ export default function WorkloadBars({
 }: WorkloadBarsProps) {
   const { t } = useTranslation();
   const sorted = [...rows]
-    .sort((a, b) => b.inProject + b.outside - (a.inProject + a.outside))
+    .sort((a, b) => b.percent - a.percent)
     .slice(0, limit);
 
   return (
     <div className={cn("flex h-full min-h-0 flex-col", className)}>
       <ul className="flex min-h-0 flex-1 flex-col justify-between gap-1.5">
         {sorted.map((row) => {
-          const total = row.inProject + row.outside;
-          const overloaded = total >= OVERLOAD_THRESHOLD;
+          const capacity = Math.max(row.capacityMinutes, 1);
+          const overloaded =
+            row.level === "WARNING" || row.level === "OVERLOADED";
           const index = rows.findIndex((item) => item.id === row.id);
           return (
             <li key={row.id} className="flex items-center gap-2.5">
@@ -52,7 +50,7 @@ export default function WorkloadBars({
                     overloaded ? "bg-rose-500" : "bg-primary",
                   )}
                   style={{
-                    width: `${Math.min(100, (row.inProject / WORKLOAD_CAPACITY) * 100)}%`,
+                    width: `${Math.min(100, (row.inProjectMinutes / capacity) * 100)}%`,
                   }}
                 />
                 <div
@@ -61,18 +59,18 @@ export default function WorkloadBars({
                     overloaded ? "bg-rose-300" : "bg-violet-400",
                   )}
                   style={{
-                    width: `${Math.min(100, (row.outside / WORKLOAD_CAPACITY) * 100)}%`,
+                    width: `${Math.min(100, (row.outsideMinutes / capacity) * 100)}%`,
                   }}
                 />
               </div>
               <span
                 className={cn(
                   "flex w-12 shrink-0 items-center justify-end gap-1 text-xs font-semibold tabular-nums",
-                  overloaded ? "text-rose-600" : "text-slate-600",
+                  workloadTextClass(row.level),
                 )}
               >
                 {overloaded && <AlertTriangle className="size-3" />}
-                {total}/{WORKLOAD_CAPACITY}
+                {row.percent}%
               </span>
             </li>
           );

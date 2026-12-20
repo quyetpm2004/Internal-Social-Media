@@ -1,3 +1,4 @@
+import type { WorkloadLevel } from "@/features/workload/types/workload.type";
 import type { KpiResponse } from "@/features/work/types/kpi.type";
 
 export type TaskPriority = "URGENT" | "HIGH" | "MEDIUM" | "LOW";
@@ -91,6 +92,9 @@ export type OverviewMember = {
     overdue: number;
     dueToday: number;
     remainingHours: number;
+    weekHours: number;
+    percent: number;
+    level: WorkloadLevel;
   };
 };
 

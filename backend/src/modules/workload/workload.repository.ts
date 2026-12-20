@@ -49,6 +49,9 @@ export async function findProjectMemberUsers(projectId: number) {
         select: {
           id: true,
           fullName: true,
+          email: true,
+          department: { select: { name: true } },
+          position: { select: { name: true } },
           profile: { select: { avatarKey: true } },
         },
       },

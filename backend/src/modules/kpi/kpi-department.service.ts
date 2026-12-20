@@ -27,6 +27,7 @@ import {
 import type { DateRange, TaskFacts } from "@/modules/kpi/kpi.service";
 import { isOverdue } from "@/shared/utils/overdue";
 import { avatarUrlMap } from "@/modules/project/task-common";
+import { buildUserWorkloads } from "@/modules/workload/workload.service";
 
 const MAX_CUSTOM_DAYS = 366;
 const PRIORITY_LIMIT = 6;
@@ -391,9 +392,10 @@ export async function getDepartmentOverview(
     dueToday,
   } = sets;
 
-  const avatarUrls = await avatarUrlMap(
-    members.map((member) => member.profile?.avatarKey),
-  );
+  const [avatarUrls, { byUser: loads }] = await Promise.all([
+    avatarUrlMap(members.map((member) => member.profile?.avatarKey)),
+    buildUserWorkloads(memberIds),
+  ]);
 
   // workload nhân viên trong phòng
   const memberStats = members.map((member) => {
@@ -402,7 +404,7 @@ export async function getDepartmentOverview(
       assignedTo(previous, member.id),
       reopenedIds,
     );
-    const memberOpen = assignedTo(open, member.id); // lọc ra các task của member này
+    const load = loads.get(member.id);
     const avatarKey = member.profile?.avatarKey ?? null;
 
     return {
@@ -421,15 +423,13 @@ export async function getDepartmentOverview(
       score: stats.score,
       previousScore: previousStats.score,
       workload: {
-        open: memberOpen.length,
-        overdue: assignedTo(overdue, member.id).length,
+        open: load?.openCount ?? 0,
+        overdue: load?.overdueCount ?? 0,
         dueToday: assignedTo(dueToday, member.id).length,
-        remainingHours: round(
-          memberOpen.reduce(
-            (sum, item) => sum + (item.row.estimatedMinutes ?? 0),
-            0,
-          ) / 60,
-        ),
+        remainingHours: round((load?.remainingMinutes ?? 0) / 60),
+        weekHours: round((load?.plannedMinutes ?? 0) / 60),
+        percent: load?.percent ?? 0,
+        level: load?.level ?? "FREE",
       },
     };
   });

@@ -33,6 +33,9 @@ export type TaskPerson = {
   userId: number;
   fullName: string;
   avatarUrl: string | null;
+  email?: string;
+  departmentName?: string | null;
+  positionName?: string | null;
 };
 
 export type TaskAssignee = TaskPerson & {

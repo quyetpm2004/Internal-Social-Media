@@ -10,12 +10,20 @@ export type WorkloadSummary = {
   percent: number;
   level: WorkloadLevel;
   uncountableCount: number;
+  openCount: number;
+  overdueCount: number;
+  remainingMinutes: number;
+  overdueMinutes: number;
+  holidayCount: number;
   breakdown: WorkloadBreakdown;
 };
 
 export type ProjectMemberWorkload = WorkloadSummary & {
   userId: number;
   fullName: string;
+  email: string;
+  departmentName: string | null;
+  positionName: string | null;
   avatarUrl: string | null;
 };
 
@@ -25,6 +33,7 @@ export type DepartmentWorkloadTask = {
   title: string;
   projectName: string | null;
   minutes: number;
+  overdue: boolean;
 };
 
 export type DepartmentMemberWorkload = ProjectMemberWorkload & {

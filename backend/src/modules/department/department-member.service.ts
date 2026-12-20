@@ -32,7 +32,8 @@ import type {
 } from "@/modules/department/department.schema";
 import * as memberRepository from "@/modules/department/department-member.repository";
 import { getFileUrl } from "@/modules/file/file.service";
-import { currentWeekPercentByUser } from "@/modules/workload/workload.service";
+import { buildUserWorkloads } from "@/modules/workload/workload.service";
+import type { WorkloadResult } from "@/modules/workload/workload-calc";
 import type {
   MemberRow,
   OpenTaskRow,
@@ -118,7 +119,7 @@ function workloadOf(
   tasks: OpenTaskRow[],
   memberId: number,
   todayIso: string,
-  loadPercent: number,
+  load: WorkloadResult | undefined,
 ) {
   const mine = tasks.filter((task) =>
     task.members.some((member) => member.userId === memberId),
@@ -127,13 +128,6 @@ function workloadOf(
     const due = toIsoDate(task.dueDate);
     return due !== null && due < todayIso;
   };
-
-  const remainingHours = mine.reduce(
-    (sum, task) =>
-      sum +
-      (task.estimatedMinutes ?? 0) / 60 / Math.max(task.members.length, 1),
-    0,
-  );
 
   const projects = new Map<
     number,
@@ -158,8 +152,10 @@ function workloadOf(
     overdue: mine.filter(isLate).length,
     dueToday: mine.filter((task) => toIsoDate(task.dueDate) === todayIso)
       .length,
-    remainingHours: round(remainingHours),
-    loadPercent,
+    remainingHours: round((load?.remainingMinutes ?? 0) / 60),
+    weekHours: round((load?.plannedMinutes ?? 0) / 60),
+    loadPercent: load?.percent ?? 0,
+    level: load?.level ?? "FREE",
     projects: [...projects.values()].sort((a, b) => b.open - a.open),
   };
 }
@@ -199,7 +195,7 @@ export async function listMembers(
   const todayIso = vietnamIso(new Date());
   const range = rangeOf(query.period, todayIso);
 
-  const loadPercents = await currentWeekPercentByUser(memberIds);
+  const { byUser: loads } = await buildUserWorkloads(memberIds);
 
   const [periodRows, openRows] = memberIds.length
     ? await Promise.all([
@@ -226,12 +222,7 @@ export async function listMembers(
       ),
       reopenedIds,
     ).score,
-    workload: workloadOf(
-      openRows,
-      member.id,
-      todayIso,
-      loadPercents.get(member.id) ?? 0,
-    ),
+    workload: workloadOf(openRows, member.id, todayIso, loads.get(member.id)),
   }));
 
   const sortValue = (item: (typeof enriched)[number]) => {

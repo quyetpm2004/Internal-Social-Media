@@ -3,7 +3,6 @@ import { Check, Filter, LayoutGrid, LayoutList, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Input from "@/components/shared/Input";
 import Select from "@/components/shared/Select";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type {
   ProjectMemberItem,
   ProjectWorkflow,
@@ -11,6 +10,7 @@ import type {
 } from "@/features/project/types/project.type";
 import type { TaskView } from "@/features/project/types/task.type";
 import { taskTypeMatchesWorkflow } from "@/features/project/utils/task-type-workflow";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { cn } from "@/lib/utils";
 
 type TaskFiltersProps = {
@@ -41,12 +41,6 @@ function toId(value: string) {
   if (!value) return null;
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.slice(-2).map((part) => part[0] ?? "");
-  return letters.join("").toUpperCase() || "?";
 }
 
 export default function TaskFilters({
@@ -403,12 +397,16 @@ function PersonSection({
                   selected ? "bg-primary/5 text-slate-900" : "text-slate-700 hover:bg-slate-50",
                 )}
               >
-                <Avatar size="sm">
-                  {member.avatarUrl ? (
-                    <AvatarImage src={member.avatarUrl} alt="" />
-                  ) : null}
-                  <AvatarFallback>{initials(member.fullName)}</AvatarFallback>
-                </Avatar>
+                <MemberAvatarCard
+                  userId={member.userId}
+                  name={member.fullName}
+                  avatarUrl={member.avatarUrl}
+                  email={member.email}
+                  departmentName={member.departmentName ?? "—"}
+                  position={member.positionName ?? undefined}
+                  tone={member.userId}
+                  className="size-6"
+                />
                 <span className="min-w-0 flex-1 truncate">{member.fullName}</span>
                 {selected && <Check className="size-4 shrink-0 text-primary" />}
               </button>

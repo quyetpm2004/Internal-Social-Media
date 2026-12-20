@@ -7,6 +7,7 @@ import {
 } from "@/features/project/components/tasks/task-display";
 import { formatProjectDate } from "@/features/project/utils/project-date";
 import type { TaskListItem } from "@/features/project/types/task.type";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type TaskTableProps = {
   tasks: TaskListItem[];
@@ -110,10 +111,29 @@ export function AssigneeNames({
 }) {
   if (assignees.length === 0) return <span className="text-slate-400">—</span>;
   return (
-    <span>
-      {assignees
-        .map((assignee) => `${assignee.fullName} · ${assignee.projectRole.name}`)
-        .join(", ")}
+    <span className="flex flex-col gap-1.5">
+      {assignees.map((assignee) => (
+        <span
+          key={`${assignee.projectRole.id}-${assignee.userId}`}
+          className="flex min-w-0 items-center gap-2"
+        >
+          <span onClick={(event) => event.stopPropagation()}>
+            <MemberAvatarCard
+              userId={assignee.userId}
+              name={assignee.fullName}
+              avatarUrl={assignee.avatarUrl}
+              email={assignee.email}
+              departmentName={assignee.departmentName ?? "—"}
+              position={assignee.positionName ?? undefined}
+              tone={assignee.userId}
+              className="size-6"
+            />
+          </span>
+          <span className="truncate">
+            {assignee.fullName} · {assignee.projectRole.name}
+          </span>
+        </span>
+      ))}
     </span>
   );
 }

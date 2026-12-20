@@ -1,3 +1,5 @@
+import type { WorkloadLevel } from "@/features/workload/types/workload.type";
+
 export type PeriodKey = "week" | "month" | "quarter";
 
 export type ProjectRow = {
@@ -20,9 +22,16 @@ export type WorkloadRow = {
   avatarUrl?: string | null;
   email?: string | null;
   departmentName?: string | null;
-  inProject: number;
-  outside: number;
+  inProjectMinutes: number;
+  outsideMinutes: number;
+  overdueMinutes: number;
+  plannedMinutes: number;
+  capacityMinutes: number;
+  percent: number;
+  level: WorkloadLevel;
+  open: number;
   overdue: number;
+  uncountable: number;
 };
 
 export type ActivityItem = {
@@ -78,9 +87,16 @@ export type OrgDashboardWorkload = {
   avatarUrl: string | null;
   departmentId: number | null;
   departmentName: string | null;
-  inProject: number;
-  outside: number;
+  inProjectMinutes: number;
+  outsideMinutes: number;
+  overdueMinutes: number;
+  plannedMinutes: number;
+  capacityMinutes: number;
+  percent: number;
+  level: WorkloadLevel;
+  open: number;
   overdue: number;
+  uncountable: number;
 };
 
 export type OrgDashboardTrend = {

@@ -4,6 +4,7 @@ import { listRecentTaskActivityRows } from "@/shared/audit/audit-activity.reposi
 import type { KpiPeriod } from "@/modules/kpi/kpi.schema";
 import * as kpiRepository from "@/modules/kpi/kpi.repository";
 import { avatarUrlMap } from "@/modules/project/task-common";
+import { buildUserWorkloads } from "@/modules/workload/workload.service";
 import * as organizationRepository from "@/modules/kpi/kpi-organization.repository";
 import type {
   OrganizationProjectRow,
@@ -214,12 +215,7 @@ function onTimeSplit(
   return { evaluated, onTime };
 }
 
-function onTimeRate(
-  tasks: TaskFact[],
-  from: string,
-  to: string,
-  asOf: string,
-) {
+function onTimeRate(tasks: TaskFact[], from: string, to: string, asOf: string) {
   const { evaluated, onTime } = onTimeSplit(tasks, from, to, asOf);
   if (evaluated.length === 0) return null;
   return Math.round((onTime.length / evaluated.length) * 100);
@@ -401,27 +397,44 @@ async function buildWorkload(
   todayIso: string,
   limit: number | null,
   departmentByUser: Map<number, DepartmentRef>,
+  departmentMembersOnly = false,
 ) {
   const atMs = dayEndMs(todayIso);
-  const load = new Map<
-    number,
-    { inProject: number; outside: number; overdue: number }
-  >();
-
-  for (const task of tasks) {
-    if (!isOpenAt(task, atMs)) continue;
-    const overdue = isOverdue(task, todayIso);
-    for (const userId of new Set(task.assigneeIds)) {
-      const row = load.get(userId) ?? { inProject: 0, outside: 0, overdue: 0 };
-      if (task.projectId === null) row.outside += 1;
-      else row.inProject += 1;
-      if (overdue) row.overdue += 1;
-      load.set(userId, row);
+  const userIds = new Set<number>(
+    departmentMembersOnly ? departmentByUser.keys() : [],
+  );
+  if (!departmentMembersOnly) {
+    for (const task of tasks) {
+      if (!isOpenAt(task, atMs)) continue;
+      for (const userId of task.assigneeIds) userIds.add(userId);
     }
   }
+  const { byUser } = await buildUserWorkloads([...userIds]);
 
-  const top = [...load.entries()]
-    .sort(([, a], [, b]) => b.inProject + b.outside - (a.inProject + a.outside))
+  const top = [...byUser.entries()]
+    .map(
+      ([userId, result]) =>
+        [
+          userId,
+          {
+            inProjectMinutes:
+              result.breakdown.THIS_PROJECT + result.breakdown.OTHER_PROJECT,
+            outsideMinutes: result.breakdown.DEPARTMENT,
+        overdueMinutes: result.overdueMinutes,
+            plannedMinutes: result.plannedMinutes,
+            capacityMinutes: result.capacityMinutes,
+            percent: result.percent,
+            level: result.level,
+            open: result.openCount,
+            overdue: result.overdueCount,
+            uncountable: result.uncountableCount,
+          },
+        ] as const,
+    )
+    .sort(
+      ([, a], [, b]) =>
+        b.percent - a.percent || b.overdue - a.overdue || b.open - a.open,
+    )
     .slice(0, limit ?? undefined);
   if (top.length === 0) return [];
 
@@ -696,7 +709,7 @@ export async function getOrganizationDetail(
   const departmentByUser = departmentByUserId(departments);
   const [risks, workload] = await Promise.all([
     buildRiskLists(tasks, todayIso, departmentByUser),
-    buildWorkload(tasks, todayIso, null, departmentByUser),
+    buildWorkload(tasks, todayIso, null, departmentByUser, true),
   ]);
   const snapshot = snapshotAt(todayIso, projects, tasks, tasksByProject);
   const memberAvatarUrls = await avatarUrlMap(

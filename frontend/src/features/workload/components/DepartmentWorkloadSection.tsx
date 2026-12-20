@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import WeekPicker from "@/features/workload/components/WeekPicker";
 import WorkloadBar from "@/features/workload/components/WorkloadBar";
 import { workloadApi } from "@/features/workload/api/workload.api";
@@ -47,7 +48,14 @@ export default function DepartmentWorkloadSection() {
         <h3 className="text-base font-semibold text-slate-900">
           {t("workload.title")}
         </h3>
-        <WeekPicker weekStart={weekStart} onChange={setWeekStart} />
+        <div className="flex flex-wrap items-center gap-2">
+          {ready && (loaded.items[0]?.holidayCount ?? 0) > 0 && (
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-600">
+              {t("workload.holidays", { count: loaded.items[0].holidayCount })}
+            </span>
+          )}
+          <WeekPicker weekStart={weekStart} onChange={setWeekStart} />
+        </div>
       </div>
 
       <div className="mt-4">
@@ -79,13 +87,28 @@ export default function DepartmentWorkloadSection() {
                     ) : (
                       <ChevronRight className="size-4 text-slate-400" />
                     )}
-                    <span className="w-44 truncate text-sm font-medium text-slate-800">
-                      {item.fullName}
+                    <span className="flex w-52 min-w-0 items-center gap-2">
+                      <span onClick={(event) => event.stopPropagation()}>
+                        <MemberAvatarCard
+                          userId={item.userId}
+                          name={item.fullName}
+                          avatarUrl={item.avatarUrl}
+                          email={item.email}
+                          departmentName={item.departmentName ?? "—"}
+                          position={item.positionName ?? undefined}
+                          tone={item.userId}
+                          className="size-7"
+                        />
+                      </span>
+                      <span className="truncate text-sm font-medium text-slate-800">
+                        {item.fullName}
+                      </span>
                     </span>
                     <WorkloadBar
                       percent={item.percent}
                       level={item.level}
                       uncountableCount={item.uncountableCount}
+                      overdueMinutes={item.overdueMinutes}
                       showLevel
                     />
                     <span className="text-xs text-slate-500">
@@ -120,7 +143,12 @@ export default function DepartmentWorkloadSection() {
                                   ? ` · ${task.projectName}`
                                   : ""}
                               </span>
-                              <span className="text-xs text-slate-500">
+                              <span className="flex items-center gap-2 text-xs text-slate-500">
+                                {task.overdue && (
+                                  <span className="rounded-full bg-rose-50 px-2 py-0.5 font-medium text-rose-600">
+                                    {t("workload.overdueTag")}
+                                  </span>
+                                )}
                                 {minutesToHours(task.minutes)}h
                               </span>
                             </li>
