@@ -1,4 +1,5 @@
 import { GroupStatus, PostStatus, Role, Status } from "@prisma/client";
+import { runInBackground } from "@/shared/utils/background-task";
 import { AppError } from "@/shared/errors/app-error";
 import { AUDIT_ACTIONS } from "@/shared/audit";
 import { getFileUrl } from "@/modules/file/file.service";
@@ -338,8 +339,11 @@ export const reviewPost = async (
       },
     );
 
-    if (post.groupId) {
-      await notifyPostApproved(postId, post.groupId, adminId);
+    const groupId = post.groupId;
+    if (groupId) {
+      runInBackground("notifyPostApproved", () =>
+        notifyPostApproved(postId, groupId, adminId),
+      );
     }
 
     return updated;
@@ -354,8 +358,11 @@ export const reviewPost = async (
     data: { decision: "reject", authorId: post.userId },
   });
 
-  if (post.groupId) {
-    await notifyPostRejected(postId, post.groupId, adminId);
+  const groupId = post.groupId;
+  if (groupId) {
+    runInBackground("notifyPostRejected", () =>
+      notifyPostRejected(postId, groupId, adminId),
+    );
   }
 
   return { id: postId, status: PostStatus.DELETED };

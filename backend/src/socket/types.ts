@@ -108,7 +108,7 @@ export interface PollVotePayload {
       id: number;
       label: string;
       voteCount: number;
-      voters: { id: number; fullName: string }[];
+      voters: { id: number; fullName: string; avatarUrl: string | null }[];
     }[];
     myVotes: number[];
   };

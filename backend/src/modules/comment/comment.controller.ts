@@ -20,12 +20,12 @@ import {
 
 export async function getPostComments(req: Request, res: Response) {
   const postId = Number(req.params.postId);
-  const { page, limit } = req.validated as CommentListQuery;
+  const { cursor, limit } = req.validated as CommentListQuery;
 
   const result = await getPostCommentsService({
     userId: req.user!.id,
     postId,
-    page,
+    cursor,
     limit,
   });
 
@@ -56,12 +56,12 @@ export async function createComment(req: Request, res: Response) {
 
 export async function getCommentReplies(req: Request, res: Response) {
   const commentId = Number(req.params.commentId);
-  const { page, limit } = req.validated as CommentListQuery;
+  const { cursor, limit } = req.validated as CommentListQuery;
 
   const result = await getCommentRepliesService({
     userId: req.user!.id,
     commentId,
-    page,
+    cursor,
     limit,
   });
 

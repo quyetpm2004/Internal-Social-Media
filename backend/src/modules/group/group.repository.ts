@@ -47,7 +47,7 @@ export function loadGroupDetail(groupId: number) {
       _count: {
         select: {
           members: true,
-          posts: true,
+          posts: { where: { status: PostStatus.ACTIVE } },
         },
       },
     },
@@ -71,7 +71,7 @@ export function listGroups(where: Prisma.GroupWhereInput, skip: number, take: nu
       _count: {
         select: {
           members: true,
-          posts: true,
+          posts: { where: { status: PostStatus.ACTIVE } },
         },
       },
     },
@@ -449,33 +449,6 @@ export function listGroupPosts(groupId: number) {
       },
     },
     orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
-  });
-}
-
-export function loadGroupPost(postId: number, userId: number) {
-  return prisma.post.findUnique({
-    where: { id: postId },
-    include: {
-      user: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          profile: { select: { avatarKey: true } },
-        },
-      },
-      group: {
-        select: { id: true, groupName: true },
-      },
-      reactions: {
-        where: { userId },
-        select: { reactionType: true },
-      },
-      attachments: true,
-      _count: {
-        select: { comments: true, reactions: true },
-      },
-    },
   });
 }
 

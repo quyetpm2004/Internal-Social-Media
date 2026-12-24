@@ -5,18 +5,8 @@ import {
   GroupMemberStatus,
 } from "@prisma/client";
 
-const GROUP_SEED_MARKER = "seed-group-v2";
-
 export async function seedGroups(prisma: PrismaClient) {
   console.log("--- Seeding Groups ---");
-
-  const existing = await prisma.group.count({
-    where: { description: { contains: GROUP_SEED_MARKER } },
-  });
-  if (existing >= 10) {
-    console.log("⏭️  Groups already seeded, skipping.");
-    return;
-  }
 
   const users = await prisma.user.findMany({
     where: { status: "ACTIVE" },
@@ -64,7 +54,7 @@ export async function seedGroups(prisma: PrismaClient) {
   const groups: GroupSeed[] = [
     {
       groupName: "Cộng đồng lập trình viên",
-      description: `${GROUP_SEED_MARKER} | Chia sẻ React, Node.js, Prisma`,
+      description: "Chia sẻ React, Node.js, Prisma",
       groupType: GroupType.PUBLIC,
       createdBy: itManagerId,
       adminId: itManagerId,
@@ -72,7 +62,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Kinh nghiệm làm việc & mentor",
-      description: `${GROUP_SEED_MARKER} | Góc chia sẻ nghề nghiệp`,
+      description: "Góc chia sẻ nghề nghiệp",
       groupType: GroupType.PUBLIC,
       createdBy: hrManagerId,
       adminId: hrManagerId,
@@ -80,7 +70,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Dự án Alpha (nội bộ)",
-      description: `${GROUP_SEED_MARKER} | Nhóm riêng dự án sản phẩm mới`,
+      description: "Nhóm riêng dự án sản phẩm mới",
       groupType: GroupType.PRIVATE,
       createdBy: itManagerId,
       adminId: itManagerId,
@@ -95,7 +85,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "HR - Chính sách & phúc lợi",
-      description: `${GROUP_SEED_MARKER} | Trao đổi nội bộ phòng Nhân sự`,
+      description: "Trao đổi nội bộ phòng Nhân sự",
       groupType: GroupType.PRIVATE,
       createdBy: hrManagerId,
       adminId: hrManagerId,
@@ -110,7 +100,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Phòng IT - Thông báo",
-      description: `${GROUP_SEED_MARKER} | Nhóm theo phòng ban CNTT`,
+      description: "Nhóm theo phòng ban CNTT",
       groupType: GroupType.DEPARTMENT,
       createdBy: itManagerId,
       departmentId: itDept?.id,
@@ -124,7 +114,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Phòng Marketing - Chiến dịch",
-      description: `${GROUP_SEED_MARKER} | Kế hoạch truyền thông & branding`,
+      description: "Kế hoạch truyền thông & branding",
       groupType: GroupType.DEPARTMENT,
       createdBy: mktManagerId,
       departmentId: mktDept?.id,
@@ -138,7 +128,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Sự kiện & team building",
-      description: `${GROUP_SEED_MARKER} | Lịch hoạt động công ty`,
+      description: "Lịch hoạt động công ty",
       groupType: GroupType.PUBLIC,
       createdBy: hrManagerId,
       adminId: hrManagerId,
@@ -146,7 +136,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Thể thao cuối tuần",
-      description: `${GROUP_SEED_MARKER} | Bóng đá, cầu lông, chạy bộ`,
+      description: "Bóng đá, cầu lông, chạy bộ",
       groupType: GroupType.PUBLIC,
       createdBy: employeeIds[0] ?? fallbackId,
       adminId: employeeIds[0] ?? fallbackId,
@@ -154,7 +144,7 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Ban lãnh đạo",
-      description: `${GROUP_SEED_MARKER} | Trao đổi chiến lược (riêng tư)`,
+      description: "Trao đổi chiến lược (riêng tư)",
       groupType: GroupType.PRIVATE,
       createdBy: directorId,
       adminId: directorId,
@@ -164,13 +154,21 @@ export async function seedGroups(prisma: PrismaClient) {
     },
     {
       groupName: "Đào tạo & upskill",
-      description: `${GROUP_SEED_MARKER} | Khóa học nội bộ, workshop`,
+      description: "Khóa học nội bộ, workshop",
       groupType: GroupType.PUBLIC,
       createdBy: hrManagerId,
       adminId: hrManagerId,
       memberIds: pickMembers(employeeIds, 5, 9),
     },
   ];
+
+  const existing = await prisma.group.count({
+    where: { groupName: { in: groups.map((g) => g.groupName) } },
+  });
+  if (existing >= groups.length) {
+    console.log("⏭️  Groups already seeded, skipping.");
+    return;
+  }
 
   for (const g of groups) {
     const memberUserIds = new Set([g.adminId, g.createdBy, ...g.memberIds]);

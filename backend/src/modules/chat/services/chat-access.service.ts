@@ -40,6 +40,8 @@ export const mapMemberUser = async (member: MemberWithUser) => ({
     fullName: member.user.fullName,
     email: member.user.email,
     avatarUrl: await resolveAvatarUrl(member.user.profile?.avatarKey),
+    departmentName: member.user.department?.name ?? null,
+    positionName: member.user.position?.name ?? null,
   },
 });
 
@@ -74,10 +76,13 @@ export const mapMessage = async (
   sender: {
     id: message.sender.id,
     fullName: message.sender.fullName,
+    email: message.sender.email,
     avatarUrl: await resolveAvatarUrl(message.sender.profile?.avatarKey),
+    departmentName: message.sender.department?.name ?? null,
+    positionName: message.sender.position?.name ?? null,
   },
   attachments: await Promise.all(message.attachments.map(mapAttachment)),
-  poll: message.poll ? mapPollSummary(message.poll, userId) : null,
+  poll: message.poll ? await mapPollSummary(message.poll, userId) : null,
   mentions: message.mentions.map((mention) => ({
     id: mention.mentionedUser.id,
     fullName: mention.mentionedUser.fullName,
@@ -170,9 +175,12 @@ export const buildConversationDisplay = async (
       ? {
           id: counterpart.user.id,
           fullName: counterpart.user.fullName,
+          email: counterpart.user.email,
           avatarUrl: await resolveAvatarUrl(
             counterpart.user.profile?.avatarKey,
           ),
+          departmentName: counterpart.user.department?.name ?? null,
+          positionName: counterpart.user.position?.name ?? null,
         }
       : null,
     lastMessage: lastMessage

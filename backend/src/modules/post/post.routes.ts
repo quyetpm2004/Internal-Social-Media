@@ -14,6 +14,8 @@ import {
   reactPostSchema,
   savedPostListQuerySchema,
   updatePostSchema,
+  userIdParamsSchema,
+  userPostListQuerySchema,
 } from "@/modules/post/post.schema";
 import { commentListQuerySchema } from "@/modules/comment/comment.schema";
 import { asyncHandler } from "@/shared/middlewares/async-handler.middleware";
@@ -38,6 +40,12 @@ router.get(
   "/saved",
   validateQuery(savedPostListQuerySchema),
   asyncHandler(postController.getSavedPosts),
+);
+router.get(
+  "/user/:userId",
+  validateParams(userIdParamsSchema),
+  validateQuery(userPostListQuerySchema),
+  asyncHandler(postController.getUserPosts),
 );
 router.post(
   "/",

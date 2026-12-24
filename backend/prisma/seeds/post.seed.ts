@@ -6,8 +6,6 @@ import {
   MediaStatus,
 } from "@prisma/client";
 
-const POST_SEED_MARKER = "seed-post-v2";
-
 const IMAGE_ATTACHMENT = {
   fileName: "welcome.png",
   fileKey: "uploads/welcome_key.png",
@@ -53,12 +51,68 @@ const FEED_IMAGE_CONTENTS = [
   "Khoảnh khắc team building tuần trước, lưu lại kỷ niệm đẹp.",
 ];
 
-const GROUP_POST_TEMPLATES = [
-  "Thông báo trong nhóm: lịch họp tuần này vào thứ Tư 14h.",
-  "Mọi người cập nhật tiến độ task trên board giúp admin nhé.",
-  "Tài liệu onboarding nhóm đã upload lên drive nội bộ.",
-  "Ai có câu hỏi về quy trình trong nhóm cứ comment thread này.",
-];
+const GROUP_POSTS: Record<string, string[]> = {
+  "Cộng đồng lập trình viên": [
+    "Mọi người đang quản lý migration database thế nào? Team mình đang cân nhắc chuyển từ viết SQL tay sang Prisma Migrate.",
+    "Chia sẻ checklist code review mà team Backend đang áp dụng, ai có góp ý thêm thì comment nhé.",
+    "Thứ Sáu này 16h có buổi tech talk về tối ưu hiệu năng React, mọi người qua phòng họp lớn tầng 5 nhé.",
+    "Có ai từng gặp deadlock khi chạy nhiều transaction song song trên MySQL chưa? Cần tư vấn chút.",
+  ],
+  "Kinh nghiệm làm việc & mentor": [
+    "Mình lên vị trí team lead được 3 tháng, điều khó nhất là học cách giao việc thay vì tự làm hết.",
+    "Ai muốn tìm mentor cho lộ trình lên senior thì đăng ký qua form của HR, hạn cuối thứ Sáu tuần này.",
+    "Một thói quen giúp mình bớt quá tải: cuối ngày dành 10 phút ghi lại 3 việc quan trọng nhất cho hôm sau.",
+    "Mọi người chuẩn bị buổi đánh giá hiệu suất giữa năm thế nào? Mình hơi lo phần tự đánh giá.",
+  ],
+  "Dự án Alpha (nội bộ)": [
+    "Bản thiết kế màn hình onboarding đã chốt, team FE bắt đầu triển khai từ sprint này.",
+    "Nhắc lịch demo với khách hàng vào thứ Năm 10h, mọi người cập nhật trạng thái task trước thứ Tư nhé.",
+    "Đã tổng hợp các rủi ro kỹ thuật của giai đoạn 2 trong tài liệu dự án, mọi người xem và bổ sung giúp.",
+    "Sprint 6 hoàn thành 92% khối lượng, cảm ơn cả team đã tăng tốc tuần vừa rồi.",
+  ],
+  "HR - Chính sách & phúc lợi": [
+    "Chương trình khám sức khỏe định kỳ năm nay bắt đầu từ tháng 11, danh sách phòng khám đã gửi qua email.",
+    "Mọi người hoàn thiện thông tin cá nhân trên hệ thống trước ngày 30 để bộ phận C&B tính lương chính xác nhé.",
+    "Từ quý này công ty bổ sung một ngày nghỉ phép sinh nhật, đăng ký trên hệ thống như nghỉ phép thường.",
+    "Thắc mắc về bảo hiểm sức khỏe cứ để lại bình luận, HR sẽ phản hồi trong ngày.",
+  ],
+  "Phòng IT - Thông báo": [
+    "Hệ thống email sẽ bảo trì từ 22h đến 23h tối thứ Bảy, mọi người lưu ý sắp xếp công việc.",
+    "Từ tuần sau bắt buộc bật xác thực hai lớp cho tài khoản công ty, hướng dẫn đã có trên intranet.",
+    "Wi-Fi tầng 4 đã được nâng cấp, ai còn gặp tình trạng chập chờn thì báo lại IT nhé.",
+    "Gần đây có email giả mạo yêu cầu đổi mật khẩu, mọi người tuyệt đối không bấm vào link lạ.",
+  ],
+  "Phòng Marketing - Chiến dịch": [
+    "Kế hoạch chiến dịch cuối năm đã có bản nháp, mọi người góp ý về thông điệp chính trước thứ Tư.",
+    "Lượt tiếp cận fanpage tháng này tăng 18%, video hậu trường là bài hiệu quả nhất.",
+    "Cần 2 bạn hỗ trợ quay dựng clip giới thiệu sản phẩm vào thứ Sáu, ai rảnh đăng ký giúp mình.",
+    "Bộ nhận diện thương hiệu mới đã cập nhật lên thư mục chung, từ nay dùng logo phiên bản 2.0.",
+  ],
+  "Sự kiện & team building": [
+    "Chốt địa điểm team building năm nay là Đà Lạt, dự kiến đi vào cuối tháng sau.",
+    "Ban tổ chức cần thêm tình nguyện viên cho tiệc tất niên, ai tham gia thì comment tên nhé.",
+    "Ảnh sự kiện Trung thu đã tải lên album chung, mọi người vào lưu lại kỷ niệm.",
+    "Mọi người bình chọn giúp chủ đề trang phục cho tiệc cuối năm trước thứ Sáu.",
+  ],
+  "Thể thao cuối tuần": [
+    "Sáng Chủ nhật này đá bóng ở sân Mỹ Đình lúc 7h, đang cần thêm 3 người.",
+    "Nhóm chạy bộ hẹn 6h sáng thứ Bảy ở công viên Thống Nhất, ai mới tham gia cứ đến nhé.",
+    "Giải cầu lông nội bộ mở đăng ký đến hết tuần này, có cả nội dung đôi nam nữ.",
+    "Tổng kết tháng: nhóm chạy bộ đã cùng nhau chạy được hơn 500 km!",
+  ],
+  "Ban lãnh đạo": [
+    "Báo cáo kết quả kinh doanh quý 3 đã gửi, mời các anh chị xem trước buổi họp thứ Hai.",
+    "Đề xuất điều chỉnh ngân sách đào tạo năm tới, cần chốt trước ngày 15.",
+    "Kế hoạch tuyển dụng quý 4 tập trung vào khối kỹ thuật, các phòng gửi nhu cầu nhân sự giúp.",
+    "Họp chiến lược năm mới dự kiến tổ chức vào tuần đầu tháng 1.",
+  ],
+  "Đào tạo & upskill": [
+    "Khóa kỹ năng thuyết trình khai giảng thứ Ba tuần sau, còn 5 suất.",
+    "Tài liệu buổi workshop Git nâng cao đã được tải lên thư viện nội bộ.",
+    "Công ty hỗ trợ 50% học phí cho các chứng chỉ chuyên môn, đăng ký qua phòng Nhân sự.",
+    "Mọi người muốn tháng tới có workshop về chủ đề gì? Bình luận để ban tổ chức tổng hợp.",
+  ],
+};
 
 function pickUserIds(userIds: number[], index: number) {
   return userIds[index % userIds.length];
@@ -71,7 +125,7 @@ export async function seedPosts(prisma: PrismaClient) {
   const existingFeed = await prisma.post.count({
     where: {
       groupId: null,
-      content: { contains: POST_SEED_MARKER },
+      content: { in: [...FEED_TEXT_CONTENTS, ...FEED_IMAGE_CONTENTS] },
     },
   });
   if (existingFeed >= feedTarget) {
@@ -100,8 +154,8 @@ export async function seedPosts(prisma: PrismaClient) {
   for (let i = 0; i < feedTarget; i++) {
     const hasImage = imageIndices.has(i);
     const content = hasImage
-      ? `${FEED_IMAGE_CONTENTS[i % FEED_IMAGE_CONTENTS.length]} ${POST_SEED_MARKER}`
-      : `${FEED_TEXT_CONTENTS[i % FEED_TEXT_CONTENTS.length]} ${POST_SEED_MARKER}`;
+      ? FEED_IMAGE_CONTENTS[i % FEED_IMAGE_CONTENTS.length]
+      : FEED_TEXT_CONTENTS[i % FEED_TEXT_CONTENTS.length];
 
     const post = await prisma.post.create({
       data: {
@@ -148,7 +202,7 @@ export async function seedPosts(prisma: PrismaClient) {
 
   // --- Group posts: 3–4 post / group ---
   const groups = await prisma.group.findMany({
-    where: { description: { contains: "seed-group-v2" } },
+    where: { groupName: { in: Object.keys(GROUP_POSTS) } },
     include: {
       members: { where: { status: "ACTIVE" }, select: { userId: true } },
     },
@@ -156,7 +210,8 @@ export async function seedPosts(prisma: PrismaClient) {
 
   let groupPostCount = 0;
   for (const [gIndex, group] of groups.entries()) {
-    const postsInGroup = 3 + (gIndex % 2);
+    const contents = GROUP_POSTS[group.groupName] ?? [];
+    const postsInGroup = Math.min(3 + (gIndex % 2), contents.length);
     const memberIds =
       group.members.length > 0
         ? group.members.map((m) => m.userId)
@@ -164,14 +219,12 @@ export async function seedPosts(prisma: PrismaClient) {
 
     for (let p = 0; p < postsInGroup; p++) {
       const authorId = memberIds[p % memberIds.length];
-      const template =
-        GROUP_POST_TEMPLATES[(gIndex + p) % GROUP_POST_TEMPLATES.length];
 
       await prisma.post.create({
         data: {
           userId: authorId,
           groupId: group.id,
-          content: `[${group.groupName}] ${template} ${POST_SEED_MARKER}`,
+          content: contents[p],
           visibility: PostVisibility.GROUP,
         },
       });

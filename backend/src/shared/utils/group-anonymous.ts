@@ -55,19 +55,6 @@ export async function getGroupViewerContext(
   return { viewerId, viewerRole };
 }
 
-export async function getGroupMemberRole(
-  groupId: number,
-  viewerId: number,
-): Promise<GroupMemberRole | null> {
-  const membership = await prisma.groupMember.findUnique({
-    where: {
-      groupId_userId: { groupId, userId: viewerId },
-    },
-    select: { memberRole: true },
-  });
-  return membership?.memberRole ?? null;
-}
-
 // ẩn danh tác giả
 type UserLike = {
   id: number;
@@ -90,6 +77,9 @@ export function maskUserForGroupDisplay<T extends UserLike>(
     id: 0,
     fullName: ANONYMOUS_MEMBER_NAME,
     email: "",
+    role: null,
+    department: null,
+    position: null,
     profile: user.profile
       ? { ...user.profile, avatarKey: null, avatarUrl: null }
       : null,
@@ -97,37 +87,145 @@ export function maskUserForGroupDisplay<T extends UserLike>(
   };
 }
 
+const getMemberRoles = async (
+  pairs: Array<{ groupId: number; userId: number }>,
+) => {
+  const roles = new Map<
+    string,
+    { memberRole: GroupMemberRole; status: GroupMemberStatus }
+  >();
+  if (pairs.length === 0) return roles;
+
+  const memberships = await prisma.groupMember.findMany({
+    where: {
+      OR: pairs.map(({ groupId, userId }) => ({ groupId, userId })),
+    },
+    select: { groupId: true, userId: true, memberRole: true, status: true },
+  });
+
+  for (const membership of memberships) {
+    roles.set(`${membership.groupId}:${membership.userId}`, {
+      memberRole: membership.memberRole,
+      status: membership.status,
+    });
+  }
+
+  return roles;
+};
+
+type MemberRoles = Awaited<ReturnType<typeof getMemberRoles>>;
+
+const viewerContextFrom = (
+  roles: MemberRoles,
+  groupId: number,
+  viewerId: number,
+): GroupViewerContext => {
+  const membership = roles.get(`${groupId}:${viewerId}`);
+  return {
+    viewerId,
+    viewerRole:
+      membership?.status === GroupMemberStatus.ACTIVE
+        ? membership.memberRole
+        : null,
+  };
+};
+
+const authorRoleFrom = (roles: MemberRoles, groupId: number, userId: number) =>
+  roles.get(`${groupId}:${userId}`)?.memberRole ?? null;
+
+type MaskableItem = {
+  userId: number;
+  isAnonymous?: boolean;
+  user: UserLike;
+};
+
+const applyMask = <T extends MaskableItem>(
+  item: T,
+  viewer: GroupViewerContext,
+  authorRole: GroupMemberRole | null,
+): T => {
+  const hide = shouldHideAnonymousAuthor(
+    item.isAnonymous ?? false,
+    item.userId,
+    viewer,
+  );
+
+  if (hide) {
+    return {
+      ...item,
+      userId: 0,
+      user: maskUserForGroupDisplay(item.user, true),
+      role: null,
+    };
+  }
+
+  return {
+    ...item,
+    user: maskUserForGroupDisplay(item.user, false),
+    role: authorRole,
+  };
+};
+
 // ẩn danh tác giả bài viết
-export async function maskGroupPostAuthors<
-  T extends { userId: number; isAnonymous?: boolean; user: UserLike },
->(groupId: number, viewerId: number, items: T[]): Promise<T[]> {
+export async function maskGroupPostAuthors<T extends MaskableItem>(
+  groupId: number,
+  viewerId: number,
+  items: T[],
+): Promise<T[]> {
   if (items.length === 0) {
     return items;
   }
 
-  const viewer = await getGroupViewerContext(groupId, viewerId);
+  const authorIds = [...new Set(items.map((item) => item.userId))];
+  const roles = await getMemberRoles(
+    [...new Set([viewerId, ...authorIds])].map((userId) => ({
+      groupId,
+      userId,
+    })),
+  );
+  const viewer = viewerContextFrom(roles, groupId, viewerId);
 
-  return Promise.all(
-    items.map(async (item) => {
-      const hide = shouldHideAnonymousAuthor(
-        item.isAnonymous ?? false,
-        item.userId,
-        viewer,
-      );
-      const role = await getGroupMemberRole(groupId, item.userId);
-      return {
-        ...item,
-        user: maskUserForGroupDisplay(item.user, hide),
-        role,
-      };
-    }),
+  return items.map((item) =>
+    applyMask(item, viewer, authorRoleFrom(roles, groupId, item.userId)),
   );
 }
 
+// ẩn danh tác giả cho danh sách bài thuộc nhiều nhóm
+export async function maskPostAuthorsAcrossGroups<
+  T extends MaskableItem & { groupId: number | null },
+>(viewerId: number, items: T[]): Promise<T[]> {
+  const groupItems = items.filter((item) => item.groupId !== null);
+  if (groupItems.length === 0) {
+    return items;
+  }
+
+  const groupIds = [...new Set(groupItems.map((item) => item.groupId!))];
+  const pairs = new Map<string, { groupId: number; userId: number }>();
+  for (const groupId of groupIds) {
+    pairs.set(`${groupId}:${viewerId}`, { groupId, userId: viewerId });
+  }
+  for (const item of groupItems) {
+    pairs.set(`${item.groupId}:${item.userId}`, {
+      groupId: item.groupId!,
+      userId: item.userId,
+    });
+  }
+
+  const roles = await getMemberRoles([...pairs.values()]);
+
+  return items.map((item) => {
+    if (item.groupId === null) return item;
+
+    return applyMask(
+      item,
+      viewerContextFrom(roles, item.groupId, viewerId),
+      authorRoleFrom(roles, item.groupId, item.userId),
+    );
+  });
+}
+
 // ẩn danh tác giả bình luận
-export async function maskGroupCommentAuthors<
-  T extends { userId: number; isAnonymous?: boolean; user: UserLike },
->(groupId: number, viewerId: number, items: T[]): Promise<T[]> {
+export async function maskGroupCommentAuthors<T extends MaskableItem>(groupId: number, viewerId: number, items: T[]): Promise<T[]> {
   return maskGroupPostAuthors(groupId, viewerId, items);
 }
 

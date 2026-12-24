@@ -421,7 +421,6 @@ model Post {
   content       String            @db.Text
   contentFormat PostContentFormat @default(PLAIN) @map("content_format")
   visibility    PostVisibility    @default(PUBLIC)
-  viewCount     Int               @default(0) @map("view_count")
   isPinned      Boolean           @default(false) @map("is_pinned")
   status        PostStatus        @default(ACTIVE)
   isAnonymous   Boolean           @default(false) @map("is_anonymous")
@@ -443,6 +442,8 @@ model Post {
 
   @@index([userId])
   @@index([groupId])
+  @@index([groupId, status, createdAt, id])
+  @@index([userId, status, createdAt, id])
   @@map("posts")
 }
 

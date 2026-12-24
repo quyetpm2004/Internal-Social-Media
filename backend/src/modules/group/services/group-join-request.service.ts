@@ -1,4 +1,5 @@
 import { GroupMemberStatus, GroupType } from "@prisma/client";
+import { runInBackground } from "@/shared/utils/background-task";
 import { AppError } from "@/shared/errors/app-error";
 import { getFileUrl } from "@/modules/file/file.service";
 import {
@@ -77,7 +78,9 @@ export const approveJoinRequest = async (
 
   const updated = await groupRepo.approveMember(groupId, targetUserId);
 
-  await notifyGroupMemberAdded(groupId, currentUserId, targetUserId);
+  runInBackground("notifyGroupMemberAdded", () =>
+    notifyGroupMemberAdded(groupId, currentUserId, targetUserId),
+  );
   return updated;
 };
 
@@ -101,6 +104,8 @@ export const rejectJoinRequest = async (
 
   await groupRepo.deleteMember(groupId, targetUserId);
 
-  await notifyGroupMemberRejected(groupId, currentUserId, targetUserId);
+  runInBackground("notifyGroupMemberRejected", () =>
+    notifyGroupMemberRejected(groupId, currentUserId, targetUserId),
+  );
   return true;
 };

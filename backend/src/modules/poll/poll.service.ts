@@ -9,6 +9,24 @@ import type { PollInput, PollUpdateInput } from "@/modules/poll/poll.schema";
 import type { PollSummary } from "@/modules/poll/poll.types";
 import { assertConversationMember } from "@/modules/chat/services/chat-access.service";
 import * as pollRepo from "@/modules/poll/poll.repository";
+import { getFileUrl } from "@/modules/file/file.service";
+
+const VOTER_AVATAR_TTL_SECONDS = 24 * 60 * 60;
+
+type VoterUser = {
+  id: number;
+  fullName: string;
+  profile?: { avatarKey: string | null } | null;
+};
+
+const resolveVoterAvatarUrl = async (avatarKey?: string | null) => {
+  if (!avatarKey) return null;
+  try {
+    return await getFileUrl(avatarKey, VOTER_AVATAR_TTL_SECONDS);
+  } catch {
+    return null;
+  }
+};
 
 type PollRow = {
   id: number;
@@ -21,27 +39,35 @@ type PollRow = {
     id: number;
     label: string;
     _count: { votes: number };
-    votes?: Array<{ user?: { id: number; fullName: string } | null }>;
+    votes?: Array<{ user?: VoterUser | null }>;
   }>;
 };
 
-export const mapPollSummary = (poll: PollRow, userId: number): PollSummary => {
+export const mapPollSummary = async (
+  poll: PollRow,
+  userId: number,
+): Promise<PollSummary> => {
   const myVotes = poll.votes
     .filter((v) => v.userId === userId)
     .map((v) => v.optionId);
 
-  const options = poll.options.map((opt) => ({
-    id: opt.id,
-    label: opt.label,
-    voteCount: opt._count.votes,
-    voters: (opt.votes ?? [])
-      .map((vote) => vote.user)
-      .filter((user): user is { id: number; fullName: string } => Boolean(user))
-      .map((user) => ({
-        id: user.id,
-        fullName: user.fullName,
-      })),
-  }));
+  const options = await Promise.all(
+    poll.options.map(async (opt) => ({
+      id: opt.id,
+      label: opt.label,
+      voteCount: opt._count.votes,
+      voters: await Promise.all(
+        (opt.votes ?? [])
+          .map((vote) => vote.user)
+          .filter((user): user is VoterUser => Boolean(user))
+          .map(async (user) => ({
+            id: user.id,
+            fullName: user.fullName,
+            avatarUrl: await resolveVoterAvatarUrl(user.profile?.avatarKey),
+          })),
+      ),
+    })),
+  );
 
   let totalVotes = 0;
   for (const opt of options) {
@@ -155,7 +181,7 @@ export const votePollService = async ({
   const afterVote = await pollRepo.loadPollDetailOrFail(pollId);
 
   return {
-    poll: mapPollSummary(afterVote, userId),
+    poll: await mapPollSummary(afterVote, userId),
     conversationId: poll.message?.conversationId ?? null,
   };
 };
@@ -164,8 +190,10 @@ export const attachPollSummaryToPosts = async (
   posts: Array<{ poll?: PollRow | null } & Record<string, unknown>>,
   userId: number,
 ) => {
-  return posts.map((post) => ({
-    ...post,
-    poll: post.poll ? mapPollSummary(post.poll, userId) : null,
-  }));
+  return Promise.all(
+    posts.map(async (post) => ({
+      ...post,
+      poll: post.poll ? await mapPollSummary(post.poll, userId) : null,
+    })),
+  );
 };

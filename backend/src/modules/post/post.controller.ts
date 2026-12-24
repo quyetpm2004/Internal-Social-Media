@@ -7,11 +7,13 @@ import type {
   ReactPostInput,
   SavedPostListQuery,
   UpdatePostInput,
+  UserPostListQuery,
 } from "@/modules/post/post.schema";
 import {
   createPostService,
   deletePostService,
   getSavedPostListService,
+  getUserPostListService,
   getPostById,
   getPostListService,
   getPostReactionsService,
@@ -22,11 +24,11 @@ import {
 } from "@/modules/post/post.service";
 
 export async function getPostList(req: Request, res: Response) {
-  const { page, limit, sort, groupId } = req.validated as PostListQuery;
+  const { cursor, limit, sort, groupId } = req.validated as PostListQuery;
 
   const result = await getPostListService({
     userId: req.user!.id,
-    page,
+    cursor,
     limit,
     sort,
     groupId,
@@ -100,12 +102,12 @@ export async function reactPost(req: Request, res: Response) {
 
 export async function getPostReactions(req: Request, res: Response) {
   const postId = Number(req.params.postId);
-  const { page, limit, reactionType } = req.validated as PostReactionListQuery;
+  const { cursor, limit, reactionType } = req.validated as PostReactionListQuery;
 
   const result = await getPostReactionsService({
     userId: req.user!.id,
     postId,
-    page,
+    cursor,
     limit,
     reactionType,
   });
@@ -169,11 +171,27 @@ export async function toggleSavePost(req: Request, res: Response) {
   });
 }
 
+export async function getUserPosts(req: Request, res: Response) {
+  const authorId = Number(req.params.userId);
+  const { cursor, limit } = req.validated as UserPostListQuery;
+  const result = await getUserPostListService({
+    viewerId: req.user!.id,
+    authorId,
+    cursor,
+    limit,
+  });
+
+  res.status(200).json({
+    message: "Lấy danh sách bài viết của người dùng thành công",
+    data: result,
+  });
+}
+
 export async function getSavedPosts(req: Request, res: Response) {
-  const { page, limit } = req.validated as SavedPostListQuery;
+  const { cursor, limit } = req.validated as SavedPostListQuery;
   const result = await getSavedPostListService({
     userId: req.user!.id,
-    page,
+    cursor,
     limit,
   });
 

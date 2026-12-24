@@ -1,6 +1,7 @@
 import {
   GroupMemberStatus,
   GroupStatus,
+  PostStatus,
   Prisma,
   Role,
   Status,
@@ -55,7 +56,12 @@ export const findGroups = (
     skip,
     take,
     include: {
-      _count: { select: { members: true, posts: true } },
+      _count: {
+        select: {
+          members: true,
+          posts: { where: { status: PostStatus.ACTIVE } },
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
   });

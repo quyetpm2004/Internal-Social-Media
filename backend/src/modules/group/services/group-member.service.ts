@@ -5,6 +5,7 @@ import {
   GroupType,
   Role,
 } from "@prisma/client";
+import { runInBackground } from "@/shared/utils/background-task";
 import { AppError } from "@/shared/errors/app-error";
 import { getFileUrl } from "@/modules/file/file.service";
 import {
@@ -60,11 +61,13 @@ export const addMemberToGroup = async (
         targetUserId,
         memberRole || GroupMemberRole.MEMBER,
       );
-      await notifyGroupMemberStatusChanged(
-        groupId,
-        currentUserId,
-        targetUserId,
-        GroupMemberStatus.ACTIVE,
+      runInBackground("notifyGroupMemberStatusChanged", () =>
+        notifyGroupMemberStatusChanged(
+          groupId,
+          currentUserId,
+          targetUserId,
+          GroupMemberStatus.ACTIVE,
+        ),
       );
       return member;
     }
@@ -78,7 +81,9 @@ export const addMemberToGroup = async (
     status: GroupMemberStatus.ACTIVE,
   });
 
-  await notifyGroupMemberAdded(groupId, currentUserId, targetUserId);
+  runInBackground("notifyGroupMemberAdded", () =>
+    notifyGroupMemberAdded(groupId, currentUserId, targetUserId),
+  );
   return member;
 };
 
@@ -176,7 +181,9 @@ export const removeMemberFromGroup = async (
 
   await groupRepo.deleteMember(groupId, userId);
 
-  await notifyGroupMemberKicked(groupId, currentUserId, userId);
+  runInBackground("notifyGroupMemberKicked", () =>
+    notifyGroupMemberKicked(groupId, currentUserId, userId),
+  );
   return true;
 };
 
@@ -223,11 +230,13 @@ export const updateMemberRole = async (
     memberRole,
   );
 
-  await notifyGroupMemberRoleChanged(
-    groupId,
-    currentUserId,
-    userId,
-    memberRole,
+  runInBackground("notifyGroupMemberRoleChanged", () =>
+    notifyGroupMemberRoleChanged(
+      groupId,
+      currentUserId,
+      userId,
+      memberRole,
+    ),
   );
 
   return updatedMember;

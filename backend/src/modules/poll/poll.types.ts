@@ -1,5 +1,20 @@
 import { Prisma } from "@prisma/client";
 
+const optionVotersInclude = {
+  votes: {
+    orderBy: { id: "asc" as const },
+    select: {
+      user: {
+        select: {
+          id: true,
+          fullName: true,
+          profile: { select: { avatarKey: true } },
+        },
+      },
+    },
+  },
+} as const;
+
 export const pollInclude = {
   options: {
     orderBy: { sortOrder: "asc" as const },
@@ -7,16 +22,7 @@ export const pollInclude = {
       _count: {
         select: { votes: true },
       },
-      votes: {
-        include: {
-          user: {
-            select: {
-              id: true,
-              fullName: true,
-            },
-          },
-        },
-      },
+      ...optionVotersInclude,
     },
   },
   votes: {
@@ -45,6 +51,7 @@ export type PollSummary = {
     voters: {
       id: number;
       fullName: string;
+      avatarUrl: string | null;
     }[];
   }[];
   myVotes: number[];
@@ -58,6 +65,7 @@ export const getPollInclude = (userId: number) => ({
         _count: {
           select: { votes: true },
         },
+        ...optionVotersInclude,
       },
     },
     votes: {

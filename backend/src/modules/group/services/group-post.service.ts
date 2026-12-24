@@ -1,26 +1,23 @@
 import {
-  GroupMemberStatus,
   GroupStatus,
-  GroupType,
   PostStatus,
   PostVisibility,
 } from "@prisma/client";
+import { runInBackground } from "@/shared/utils/background-task";
 import { AppError } from "@/shared/errors/app-error";
 import { getFileUrl } from "@/modules/file/file.service";
-import {
-  assertGroupAllowsAnonymousContent,
-  maskGroupPostAuthors,
-} from "@/shared/utils/group-anonymous";
+import { assertGroupAllowsAnonymousContent } from "@/shared/utils/group-anonymous";
 import {
   notifyPostApproved,
   notifyPostRejected,
 } from "@/modules/notification/notification.service";
 import * as groupRepo from "@/modules/group/group.repository";
+import { getPostById } from "@/modules/post/post.service";
+import { assertCanViewPost } from "@/shared/utils/post-access";
 import {
   checkCanManageMember,
   checkCanPostInGroup,
   checkGroupExists,
-  findGroupMember,
 } from "@/modules/group/services/group-access.service";
 
 export const createGroupPost = async (
@@ -77,34 +74,13 @@ export const getGroupPostDetail = async (
     throw new AppError(400, "Nhóm không hoạt động");
   }
 
-  const membership = await findGroupMember(groupId, userId);
-  const isActiveMember = membership?.status === GroupMemberStatus.ACTIVE;
+  const accessiblePost = await assertCanViewPost(postId, userId);
 
-  if (existingGroup.groupType === GroupType.PRIVATE && !isActiveMember) {
-    throw new AppError(400, "Nhóm riêng tư không thể xem chi tiết bài viết");
-  }
-
-  const existingPost = await groupRepo.loadGroupPost(postId, userId);
-
-  if (!existingPost) {
+  if (accessiblePost.groupId !== groupId) {
     throw new AppError(404, "Post không tồn tại");
   }
 
-  const attachmentsWithUrl = await Promise.all(
-    existingPost.attachments.map(async (attachment) => {
-      const url = await getFileUrl(attachment.fileKey, 7 * 24 * 60 * 60);
-      return { ...attachment, fileUrl: url };
-    }),
-  );
-
-  const [maskedPost] = await maskGroupPostAuthors(groupId, userId, [
-    { ...existingPost, userId: existingPost.userId },
-  ]);
-
-  return {
-    ...maskedPost,
-    attachments: attachmentsWithUrl,
-  };
+  return getPostById(postId, userId);
 };
 
 const mapPendingPostForReview = async (post: {
@@ -188,7 +164,9 @@ export const approveGroupPost = async (
 
   const updated = await groupRepo.approvePost(postId);
 
-  await notifyPostApproved(postId, groupId, currentUserId);
+  runInBackground("notifyPostApproved", () =>
+    notifyPostApproved(postId, groupId, currentUserId),
+  );
   return updated;
 };
 
@@ -212,6 +190,8 @@ export const rejectGroupPost = async (
 
   const updated = await groupRepo.rejectPost(postId);
 
-  await notifyPostRejected(postId, groupId, currentUserId);
+  runInBackground("notifyPostRejected", () =>
+    notifyPostRejected(postId, groupId, currentUserId),
+  );
   return updated;
 };

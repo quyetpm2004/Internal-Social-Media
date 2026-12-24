@@ -21,7 +21,6 @@ const profileWithUserSelect = {
 
 export type UpdateUserProfileData = {
   fullName?: string;
-  email?: string;
   profile: {
     bio?: string | null;
     phone?: string | null;
@@ -43,9 +42,6 @@ export const findUserWithProfile = (userId: number) =>
     include: { profile: true },
   });
 
-export const findUserByEmail = (email: string) =>
-  prisma.user.findUnique({ where: { email } });
-
 export const updateUserWithProfile = (
   userId: number,
   data: UpdateUserProfileData,
@@ -54,7 +50,6 @@ export const updateUserWithProfile = (
     where: { id: userId },
     data: {
       fullName: data.fullName,
-      email: data.email,
       profile: {
         upsert: {
           create: {

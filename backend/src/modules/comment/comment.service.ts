@@ -21,20 +21,37 @@ import {
   resolveMentionTargets,
 } from "@/shared/utils/mentions";
 import * as commentRepo from "@/modules/comment/comment.repository";
+import { runInBackground } from "@/shared/utils/background-task";
+import { retryOnReactionConflict } from "@/shared/utils/reaction-conflict";
+import {
+  buildKeysetWhere,
+  decodeCursor,
+  sliceWithCursor,
+  timeIdCursorSchema,
+} from "@/shared/utils/cursor";
+import { z } from "zod";
+import {
+  assertCanInteractWithPost,
+  assertCanViewPost,
+} from "@/shared/utils/post-access";
 
 type GetPostCommentsParams = {
   userId: number;
   postId: number;
-  page?: number;
+  cursor?: string;
   limit?: number;
 };
 
 type GetCommentRepliesParams = {
   userId: number;
   commentId: number;
-  page?: number;
+  cursor?: string;
   limit?: number;
 };
+
+const rootCommentCursorSchema = timeIdCursorSchema.extend({
+  p: z.boolean(),
+});
 
 type CreateCommentParams = {
   userId: number;
@@ -137,16 +154,12 @@ const formatCommentResponse = async (comment: any) => ({
 export const getPostCommentsService = async ({
   userId,
   postId,
-  page = 1,
+  cursor,
   limit = 10,
 }: GetPostCommentsParams) => {
-  const skip = (page - 1) * limit;
+  const decoded = decodeCursor(cursor, rootCommentCursorSchema);
 
-  const existingPost = await commentRepo.getPostBasic(postId);
-
-  if (!existingPost) {
-    throw new AppError(404, "Bài viết không tồn tại");
-  }
+  const existingPost = await assertCanViewPost(postId, userId);
 
   if (existingPost.status !== "ACTIVE") {
     throw new AppError(400, "Bài viết không khả dụng");
@@ -155,15 +168,24 @@ export const getPostCommentsService = async ({
   const comments = await commentRepo.getRootComments(
     postId,
     userId,
-    skip,
     limit + 1,
+    decoded
+      ? buildKeysetWhere([
+          { field: "isPinned", value: decoded.p, direction: "desc" },
+          { field: "createdAt", value: decoded.c, direction: "desc" },
+          { field: "id", value: decoded.i, direction: "desc" },
+        ])
+      : undefined,
   );
 
-  const hasMore = comments.length > limit;
-  const normalizedComments = hasMore ? comments.slice(0, limit) : comments;
+  const page = sliceWithCursor(comments, limit, (comment) => ({
+    p: comment.isPinned,
+    c: comment.createdAt.toISOString(),
+    i: comment.id,
+  }));
 
   let formattedComments = await Promise.all(
-    normalizedComments.map(formatCommentResponse),
+    page.items.map(formatCommentResponse),
   );
 
   if (existingPost.groupId) {
@@ -175,9 +197,9 @@ export const getPostCommentsService = async ({
   }
 
   return {
-    page,
     limit,
-    hasMore,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
     comments: formattedComments,
   };
 };
@@ -185,10 +207,10 @@ export const getPostCommentsService = async ({
 export const getCommentRepliesService = async ({
   userId,
   commentId,
-  page = 1,
+  cursor,
   limit = 10,
 }: GetCommentRepliesParams) => {
-  const skip = (page - 1) * limit;
+  const decoded = decodeCursor(cursor, timeIdCursorSchema);
 
   const existingComment = await commentRepo.getCommentForReplies(commentId);
 
@@ -200,18 +222,27 @@ export const getCommentRepliesService = async ({
     throw new AppError(400, "Comment không khả dụng");
   }
 
+  await assertCanViewPost(existingComment.postId, userId);
+
   const replies = await commentRepo.getReplies(
     commentId,
     userId,
-    skip,
     limit + 1,
+    decoded
+      ? buildKeysetWhere([
+          { field: "createdAt", value: decoded.c, direction: "asc" },
+          { field: "id", value: decoded.i, direction: "asc" },
+        ])
+      : undefined,
   );
 
-  const hasMore = replies.length > limit;
-  const normalizedReplies = hasMore ? replies.slice(0, limit) : replies;
+  const page = sliceWithCursor(replies, limit, (reply) => ({
+    c: reply.createdAt.toISOString(),
+    i: reply.id,
+  }));
 
   let formattedReplies = await Promise.all(
-    normalizedReplies.map(formatCommentResponse),
+    page.items.map(formatCommentResponse),
   );
 
   const groupId = existingComment.post?.groupId;
@@ -224,9 +255,9 @@ export const getCommentRepliesService = async ({
   }
 
   return {
-    page,
     limit,
-    hasMore,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
     replies: formattedReplies,
   };
 };
@@ -239,22 +270,13 @@ export const createCommentService = async ({
   mentionAll = false,
   isAnonymous: wantsAnonymous = false,
 }: CreateCommentParams) => {
-  const [existingUser, existingPost] = await Promise.all([
-    commentRepo.getUserId(userId),
-    commentRepo.getPostBasic(postId),
-  ]);
+  const existingUser = await commentRepo.getUserId(userId);
 
   if (!existingUser) {
     throw new AppError(404, "Người dùng không tồn tại");
   }
 
-  if (!existingPost) {
-    throw new AppError(404, "Bài viết không tồn tại");
-  }
-
-  if (existingPost.status !== "ACTIVE") {
-    throw new AppError(400, "Bài viết không khả dụng");
-  }
+  const existingPost = await assertCanInteractWithPost(postId, userId);
 
   const isAnonymous = wantsAnonymous === true;
   if (existingPost.groupId) {
@@ -285,13 +307,15 @@ export const createCommentService = async ({
     mentionedUserIds: uniqueMentionedUserIds,
   });
 
-  await notifyPostComment(postId, comment.id, userId);
-  await notifyCommentMentions(
-    postId,
-    comment.id,
-    userId,
-    uniqueMentionedUserIds,
-  );
+  runInBackground("notifyPostComment", async () => {
+    await notifyPostComment(postId, comment.id, userId);
+    await notifyCommentMentions(
+      postId,
+      comment.id,
+      userId,
+      uniqueMentionedUserIds,
+    );
+  });
 
   const formatted = await formatCommentResponse(comment);
   if (!existingPost.groupId) {
@@ -329,6 +353,8 @@ export const replyCommentService = async ({
     throw new AppError(400, "Comment cha không khả dụng");
   }
 
+  await assertCanInteractWithPost(parentComment.postId, userId);
+
   const isAnonymous = wantsAnonymous === true;
   const groupId = parentComment.post?.groupId;
   if (groupId) {
@@ -357,18 +383,20 @@ export const replyCommentService = async ({
     mentionedUserIds: uniqueMentionedUserIds,
   });
 
-  await notifyCommentReply(
-    parentComment.postId,
-    reply.id,
-    parentCommentId,
-    userId,
-  );
-  await notifyCommentMentions(
-    parentComment.postId,
-    reply.id,
-    userId,
-    uniqueMentionedUserIds,
-  );
+  runInBackground("notifyCommentReply", async () => {
+    await notifyCommentReply(
+      parentComment.postId,
+      reply.id,
+      parentCommentId,
+      userId,
+    );
+    await notifyCommentMentions(
+      parentComment.postId,
+      reply.id,
+      userId,
+      uniqueMentionedUserIds,
+    );
+  });
 
   const formatted = await formatCommentResponse(reply);
   if (!groupId) {
@@ -378,6 +406,12 @@ export const replyCommentService = async ({
   const [masked] = await maskGroupCommentAuthors(groupId, userId, [formatted]);
   return masked;
 };
+
+const COMMENT_REACTION_MESSAGES = {
+  CREATED: "Thả cảm xúc cho comment thành công",
+  REMOVED: "Bỏ cảm xúc khỏi comment thành công",
+  UPDATED: "Cập nhật cảm xúc comment thành công",
+} as const;
 
 export const reactCommentService = async ({
   userId,
@@ -401,63 +435,55 @@ export const reactCommentService = async ({
     throw new AppError(400, "Comment không khả dụng để tương tác");
   }
 
-  const existingReaction = await commentRepo.getUserCommentReaction(
-    userId,
-    commentId,
-  );
+  await assertCanInteractWithPost(existingComment.postId, userId);
 
-  if (!existingReaction) {
-    const createdReaction = await commentRepo.addCommentReaction(
+  const outcome = await retryOnReactionConflict(async () => {
+    const existingReaction = await commentRepo.getUserCommentReaction(
       userId,
       commentId,
-      reactionType,
     );
 
-    const stats = await commentRepo.getCommentReactionStats(commentId);
-    await notifyCommentReaction(commentId, userId, reactionType);
+    if (!existingReaction) {
+      return {
+        action: "CREATED" as const,
+        reaction: await commentRepo.addCommentReaction(
+          userId,
+          commentId,
+          reactionType,
+        ),
+      };
+    }
+
+    if (existingReaction.reactionType === reactionType) {
+      await commentRepo.removeCommentReaction(userId, commentId);
+      return { action: "REMOVED" as const, reaction: null };
+    }
 
     return {
-      message: "Thả cảm xúc cho comment thành công",
-      data: {
-        action: "CREATED",
-        currentReaction: createdReaction.reactionType,
-        ...stats,
-        reaction: createdReaction,
-      },
+      action: "UPDATED" as const,
+      reaction: await commentRepo.changeCommentReaction(
+        userId,
+        commentId,
+        reactionType,
+      ),
     };
-  }
-
-  if (existingReaction.reactionType === reactionType) {
-    await commentRepo.removeCommentReaction(userId, commentId);
-
-    const stats = await commentRepo.getCommentReactionStats(commentId);
-
-    return {
-      message: "Bỏ cảm xúc khỏi comment thành công",
-      data: {
-        action: "REMOVED",
-        currentReaction: null,
-        ...stats,
-        reaction: null,
-      },
-    };
-  }
-
-  const updatedReaction = await commentRepo.changeCommentReaction(
-    userId,
-    commentId,
-    reactionType,
-  );
+  });
 
   const stats = await commentRepo.getCommentReactionStats(commentId);
 
+  if (outcome.action === "CREATED") {
+    runInBackground("notifyCommentReaction", () =>
+      notifyCommentReaction(commentId, userId, reactionType),
+    );
+  }
+
   return {
-    message: "Cập nhật cảm xúc comment thành công",
+    message: COMMENT_REACTION_MESSAGES[outcome.action],
     data: {
-      action: "UPDATED",
-      currentReaction: updatedReaction.reactionType,
+      action: outcome.action,
+      currentReaction: outcome.reaction?.reactionType ?? null,
       ...stats,
-      reaction: updatedReaction,
+      reaction: outcome.reaction,
     },
   };
 };
@@ -503,11 +529,13 @@ export const updateCommentService = async ({
     uniqueMentionedUserIds,
   );
 
-  await notifyCommentMentions(
-    existingComment.postId,
-    commentId,
-    userId,
-    uniqueMentionedUserIds,
+  runInBackground("notifyCommentMentions", () =>
+    notifyCommentMentions(
+      existingComment.postId,
+      commentId,
+      userId,
+      uniqueMentionedUserIds,
+    ),
   );
 
   return await formatCommentResponse(updatedComment);
@@ -531,7 +559,7 @@ export const deleteCommentService = async ({
     throw new AppError(403, "Bạn không có quyền xóa comment này");
   }
 
-  await commentRepo.deleteCommentWithReplies(commentId);
+  await commentRepo.softDeleteCommentWithReplies(commentId);
 
   return {
     message: "Xóa comment thành công",

@@ -18,7 +18,17 @@ import { processPostContent } from "@/shared/utils/sanitize-html";
 import {
   assertGroupAllowsAnonymousContent,
   maskGroupPostAuthors,
+  maskPostAuthorsAcrossGroups,
 } from "@/shared/utils/group-anonymous";
+import { runInBackground } from "@/shared/utils/background-task";
+import { retryOnReactionConflict } from "@/shared/utils/reaction-conflict";
+import {
+  buildKeysetWhere,
+  decodeCursor,
+  sliceWithCursor,
+  timeIdCursorSchema,
+} from "@/shared/utils/cursor";
+import { z } from "zod";
 import {
   notifyPostMentions,
   notifyPostPinned,
@@ -39,6 +49,12 @@ import {
 import type { PollUpdateInput } from "@/modules/poll/poll.schema";
 import * as postRepo from "@/modules/post/post.repository";
 import { can } from "@/shared/permissions";
+import {
+  assertCanInteractWithPost,
+  assertCanViewGroupContent,
+  assertCanViewPost,
+} from "@/shared/utils/post-access";
+import { withAuthorAvatarUrl } from "@/shared/utils/post-author";
 
 type EventInput = {
   title: string;
@@ -55,10 +71,6 @@ type EventForSummary = {
   startAt: Date;
   endAt: Date | null;
   location: string | null;
-  attendees?: Array<{
-    userId: number;
-    status: EventAttendanceStatus;
-  }>;
 };
 
 const attachEventSummaryToPosts = async <
@@ -67,39 +79,42 @@ const attachEventSummaryToPosts = async <
   posts: T[],
   userId: number,
 ) => {
-  return posts.map((post) => ({
-    ...post,
-    event: post.event
-      ? (() => {
-          const { attendees, ...eventBase } = post.event;
-          return {
-            ...eventBase,
-            startAt: eventBase.startAt.toISOString(),
-            endAt: eventBase.endAt ? eventBase.endAt.toISOString() : null,
-            attendeeSummary: {
-              going:
-                attendees?.filter(
-                  (attendee) =>
-                    attendee.status === EventAttendanceStatus.GOING,
-                ).length ?? 0,
-              maybe:
-                attendees?.filter(
-                  (attendee) =>
-                    attendee.status === EventAttendanceStatus.MAYBE,
-                ).length ?? 0,
-              declined:
-                attendees?.filter(
-                  (attendee) =>
-                    attendee.status === EventAttendanceStatus.DECLINED,
-                ).length ?? 0,
-            },
-            myResponse:
-              attendees?.find((attendee) => attendee.userId === userId)
-                ?.status ?? null,
-          };
-        })()
-      : null,
-  }));
+  const eventIds = posts
+    .map((post) => post.event?.id)
+    .filter((id): id is number => typeof id === "number");
+
+  const [counts, responses] = eventIds.length
+    ? await Promise.all([
+        postRepo.getEventAttendanceCounts(eventIds),
+        postRepo.getViewerEventResponses(eventIds, userId),
+      ])
+    : [[], []];
+
+  const countOf = (eventId: number, status: EventAttendanceStatus) =>
+    counts.find((row) => row.eventId === eventId && row.status === status)
+      ?._count._all ?? 0;
+
+  return posts.map((post) => {
+    if (!post.event) return { ...post, event: null };
+
+    const event = post.event;
+    return {
+      ...post,
+      event: {
+        ...event,
+        startAt: event.startAt.toISOString(),
+        endAt: event.endAt ? event.endAt.toISOString() : null,
+        attendeeSummary: {
+          going: countOf(event.id, EventAttendanceStatus.GOING),
+          maybe: countOf(event.id, EventAttendanceStatus.MAYBE),
+          declined: countOf(event.id, EventAttendanceStatus.DECLINED),
+        },
+        myResponse:
+          responses.find((response) => response.eventId === event.id)
+            ?.status ?? null,
+      },
+    };
+  });
 };
 
 const defaultReactionSummary = (): Record<ReactionType, number> => ({
@@ -157,7 +172,13 @@ const attachPostEnhancements = async <
     Record<string, any> & { id: number; savedBy?: Array<{ id: number }> }
   >;
   const withReactions = await attachReactionSummariesToPosts(withEvent);
-  return withReactions.map((post) => ({
+  const withAuthors = await Promise.all(
+    withReactions.map(async (post) => ({
+      ...post,
+      user: post.user ? await withAuthorAvatarUrl(post.user) : post.user,
+    })),
+  );
+  return withAuthors.map((post) => ({
     ...post,
     isSaved: (post.savedBy?.length ?? 0) > 0,
   }));
@@ -181,102 +202,163 @@ const attachUrlsToPostAttachments = async <
   );
 
 type GetPostListParams = {
-  page?: number;
+  cursor?: string;
   limit?: number;
   sort?: "latest" | "trending";
   groupId?: number;
 };
 
+const TRENDING_CANDIDATE_LIMIT = 300;
+
+const trendingCursorSchema = z.object({
+  t: z.number().int().positive(),
+  s: z.number().nonnegative(),
+  i: z.number().int().positive(),
+});
+
+const trendingScore = (
+  reactions: number,
+  comments: number,
+  createdAt: Date,
+  referenceTime: number,
+) => {
+  const ageHours = Math.max(0, referenceTime - createdAt.getTime()) / 3_600_000;
+  return (reactions + comments * 2 + 1) / Math.pow(ageHours + 2, 1.5);
+};
+
+const getTrendingPage = async (
+  where: Prisma.PostWhereInput,
+  userId: number,
+  limit: number,
+  cursor?: string,
+) => {
+  const decoded = decodeCursor(cursor, trendingCursorSchema);
+  const referenceTime = decoded?.t ?? Date.now();
+
+  const candidates = await postRepo.getTrendingCandidates(
+    {
+      ...where,
+      createdAt: { lte: new Date(referenceTime) },
+    },
+    TRENDING_CANDIDATE_LIMIT,
+  );
+
+  const ranked = candidates
+    .map((post) => ({
+      id: post.id,
+      score: trendingScore(
+        post._count.reactions,
+        post._count.comments,
+        post.createdAt,
+        referenceTime,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score || b.id - a.id)
+    .filter(
+      (post) =>
+        !decoded ||
+        post.score < decoded.s ||
+        (post.score === decoded.s && post.id < decoded.i),
+    );
+
+  const page = sliceWithCursor(ranked.slice(0, limit + 1), limit, (post) => ({
+    t: referenceTime,
+    s: post.score,
+    i: post.id,
+  }));
+
+  const rows = await postRepo.getPostsByIds(
+    page.items.map((post) => post.id),
+    userId,
+  );
+  const rowById = new Map(rows.map((row) => [row.id, row]));
+
+  return {
+    posts: page.items
+      .map((post) => rowById.get(post.id))
+      .filter((row): row is (typeof rows)[number] => Boolean(row)),
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+  };
+};
+
+const getLatestPage = async (
+  where: Prisma.PostWhereInput,
+  userId: number,
+  limit: number,
+  cursor?: string,
+) => {
+  const decoded = decodeCursor(cursor, timeIdCursorSchema);
+  const rows = await postRepo.getLatestPosts(
+    decoded
+      ? {
+          AND: [
+            where,
+            buildKeysetWhere([
+              { field: "createdAt", value: decoded.c, direction: "desc" },
+              { field: "id", value: decoded.i, direction: "desc" },
+            ]),
+          ],
+        }
+      : where,
+    userId,
+    limit + 1,
+  );
+
+  const page = sliceWithCursor(rows, limit, (post) => ({
+    c: post.createdAt.toISOString(),
+    i: post.id,
+  }));
+
+  return {
+    posts: page.items,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+  };
+};
+
 export const getPostListService = async ({
-  page = 1,
+  cursor,
   limit = 10,
   sort = "latest",
   groupId,
   userId,
 }: GetPostListParams & { userId: number }) => {
-  const skip = (page - 1) * limit;
-
-  let postStatusFilter: PostStatus | { in: PostStatus[] } = PostStatus.ACTIVE;
-
   if (groupId) {
-    postStatusFilter = PostStatus.ACTIVE;
+    await assertCanViewGroupContent(groupId, userId);
   }
 
-  const where: Prisma.PostWhereInput = {
-    status: postStatusFilter,
-  };
+  const where: Prisma.PostWhereInput = groupId
+    ? { status: PostStatus.ACTIVE, groupId, visibility: "GROUP" }
+    : { status: PostStatus.ACTIVE, groupId: null, visibility: "PUBLIC" };
 
-  if (groupId) {
-    where.groupId = groupId;
-    where.visibility = "GROUP";
-  } else {
-    where.groupId = null;
-    where.visibility = "PUBLIC";
-  }
-
-  let pinnedPosts: Awaited<ReturnType<typeof postRepo.getPinnedPosts>> = [];
-
-  if (page === 1) {
-    pinnedPosts = await postRepo.getPinnedPosts(where, userId);
-  }
-
-  const orderBy: Prisma.PostOrderByWithRelationInput[] =
+  const isFirstPage = !cursor;
+  const [pinnedPosts, page] = await Promise.all([
+    isFirstPage ? postRepo.getPinnedPosts(where, userId) : Promise.resolve([]),
     sort === "trending"
-      ? [{ viewCount: "desc" }, { createdAt: "desc" }]
-      : [{ createdAt: "desc" }];
+      ? getTrendingPage(where, userId, limit, cursor)
+      : getLatestPage(where, userId, limit, cursor),
+  ]);
 
-  // lấy dư 1 bản ghi để biết còn dữ liệu không
-  const posts = await postRepo.getNormalPosts(
-    where,
-    userId,
-    skip,
-    limit + 1,
-    orderBy,
-  );
+  const [postsWithUrls, pinnedWithUrls] = await Promise.all([
+    attachUrlsToPostAttachments(page.posts),
+    attachUrlsToPostAttachments(pinnedPosts),
+  ]);
 
-  const hasMore = posts.length > limit;
-  const normalizedPosts = hasMore ? posts.slice(0, limit) : posts;
-
-  const normalizePostsWithUrlAttachments =
-    await attachUrlsToPostAttachments(normalizedPosts);
-  const pinnedPostsWithUrlAttachments =
-    await attachUrlsToPostAttachments(pinnedPosts);
-
-  if (groupId) {
-    const maskedPinned = await maskGroupPostAuthors(
-      groupId,
-      userId,
-      pinnedPostsWithUrlAttachments,
-    );
-    const maskedPosts = await maskGroupPostAuthors(
-      groupId,
-      userId,
-      normalizePostsWithUrlAttachments,
-    );
-
-    return {
-      page,
-      limit,
-      sort,
-      hasMore,
-      pinnedPosts: await attachPostEnhancements(maskedPinned, userId),
-      posts: await attachPostEnhancements(maskedPosts, userId),
-    };
-  }
+  const [maskedPosts, maskedPinned] = groupId
+    ? await Promise.all([
+        maskGroupPostAuthors(groupId, userId, postsWithUrls),
+        maskGroupPostAuthors(groupId, userId, pinnedWithUrls),
+      ])
+    : [postsWithUrls, pinnedWithUrls];
 
   return {
-    page,
     limit,
     sort,
-    hasMore,
-    pinnedPosts: await attachPostEnhancements(
-      pinnedPostsWithUrlAttachments,
-      userId,
-    ),
-    posts: await attachPostEnhancements(
-      normalizePostsWithUrlAttachments,
-      userId,
-    ),
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+    pinnedPosts: await attachPostEnhancements(maskedPinned, userId),
+    posts: await attachPostEnhancements(maskedPosts, userId),
   };
 };
 
@@ -427,7 +509,9 @@ export const createPostService = async ({
   }
 
   if (post.status === PostStatus.ACTIVE && uniqueMentionedUserIds.length > 0) {
-    await notifyPostMentions(post.id, userId, uniqueMentionedUserIds);
+    runInBackground("notifyPostMentions", () =>
+      notifyPostMentions(post.id, userId, uniqueMentionedUserIds),
+    );
   }
 
   const [mappedPost] = await attachPostEnhancements([post], userId);
@@ -440,6 +524,12 @@ type ReactPostParams = {
   reactionType: ReactionType;
 };
 
+const REACTION_MESSAGES = {
+  CREATED: "Thả cảm xúc thành công",
+  REMOVED: "Bỏ cảm xúc thành công",
+  UPDATED: "Cập nhật cảm xúc thành công",
+} as const;
+
 export const reactPostService = async ({
   userId,
   postId,
@@ -451,78 +541,46 @@ export const reactPostService = async ({
     throw new AppError(404, "Người dùng không tồn tại");
   }
 
-  const existingPost = await postRepo.getPostBasic(postId);
+  await assertCanInteractWithPost(postId, userId);
 
-  if (!existingPost) {
-    throw new AppError(404, "Bài viết không tồn tại");
-  }
+  const outcome = await retryOnReactionConflict(async () => {
+    const existingReaction = await postRepo.getUserPostReaction(userId, postId);
 
-  if (existingPost.status !== "ACTIVE") {
-    throw new AppError(400, "Bài viết không khả dụng để tương tác");
-  }
+    if (!existingReaction) {
+      return {
+        action: "CREATED" as const,
+        reaction: await postRepo.addReaction(userId, postId, reactionType),
+      };
+    }
 
-  const existingReaction = await postRepo.getUserPostReaction(userId, postId);
-
-  if (!existingReaction) {
-    const createdReaction = await postRepo.addReaction(
-      userId,
-      postId,
-      reactionType,
-    );
-
-    const { reactionCount, reactionSummary } =
-      await postRepo.getPostReactionStats(postId);
-
-    await notifyPostReaction(postId, userId, reactionType);
+    if (existingReaction.reactionType === reactionType) {
+      await postRepo.removeReaction(userId, postId);
+      return { action: "REMOVED" as const, reaction: null };
+    }
 
     return {
-      message: "Thả cảm xúc thành công",
-      data: {
-        action: "CREATED",
-        currentReaction: createdReaction.reactionType,
-        reactionCount,
-        reactionSummary,
-        reaction: createdReaction,
-      },
+      action: "UPDATED" as const,
+      reaction: await postRepo.changeReaction(userId, postId, reactionType),
     };
-  }
-
-  // cùng loại => bỏ reaction
-  if (existingReaction.reactionType === reactionType) {
-    await postRepo.removeReaction(userId, postId);
-
-    const { reactionCount, reactionSummary } =
-      await postRepo.getPostReactionStats(postId);
-
-    return {
-      message: "Bỏ cảm xúc thành công",
-      data: {
-        action: "REMOVED",
-        currentReaction: null,
-        reactionCount,
-        reactionSummary,
-        reaction: null,
-      },
-    };
-  }
-
-  const updatedReaction = await postRepo.changeReaction(
-    userId,
-    postId,
-    reactionType,
-  );
+  });
 
   const { reactionCount, reactionSummary } =
     await postRepo.getPostReactionStats(postId);
 
+  if (outcome.action === "CREATED") {
+    runInBackground("notifyPostReaction", () =>
+      notifyPostReaction(postId, userId, reactionType),
+    );
+  }
+
   return {
-    message: "Cập nhật cảm xúc thành công",
+    message: REACTION_MESSAGES[outcome.action],
     data: {
-      action: "UPDATED",
-      currentReaction: updatedReaction.reactionType,
+      action: outcome.action,
+      currentReaction: outcome.reaction?.reactionType ?? null,
       reactionCount,
       reactionSummary,
-      reaction: updatedReaction,
+      reaction: outcome.reaction,
     },
   };
 };
@@ -642,7 +700,9 @@ export const updatePostService = async ({
   });
 
   if (uniqueMentionedUserIds.length > 0) {
-    await notifyPostMentions(postId, userId, uniqueMentionedUserIds);
+    runInBackground("notifyPostMentions", () =>
+      notifyPostMentions(postId, userId, uniqueMentionedUserIds),
+    );
   }
 
   return getPostById(postId, userId);
@@ -663,11 +723,13 @@ export const deletePostService = async (userId: number, postId: number) => {
     throw new AppError(403, "Bạn không có quyền xóa bài viết này");
   }
 
-  await postRepo.removePost(postId);
+  await postRepo.softDeletePost(postId);
   return true;
 };
 
 export const getPostById = async (postId: number, userId: number) => {
+  await assertCanViewPost(postId, userId);
+
   const existingPost = await postRepo.getPostDetail(postId, userId);
   if (!existingPost) {
     throw new AppError(404, "Post không tồn tại");
@@ -695,31 +757,10 @@ export const getPostById = async (postId: number, userId: number) => {
   return mappedPost;
 };
 
-const assertUserCanAccessPost = async (postId: number, userId: number) => {
-  const post = await postRepo.getPostBasic(postId);
-
-  if (!post) {
-    throw new AppError(404, "Bài viết không tồn tại");
-  }
-
-  if (post.status !== PostStatus.ACTIVE) {
-    throw new AppError(400, "Bài viết không khả dụng");
-  }
-
-  if (post.groupId) {
-    const member = await postRepo.getMembership(post.groupId, userId);
-    if (!member || member.status !== GroupMemberStatus.ACTIVE) {
-      throw new AppError(403, "Bạn không có quyền truy cập bài viết này");
-    }
-  }
-
-  return post;
-};
-
 type GetPostReactionsParams = {
   userId: number;
   postId: number;
-  page?: number;
+  cursor?: string;
   limit?: number;
   reactionType?: ReactionType;
 };
@@ -727,22 +768,34 @@ type GetPostReactionsParams = {
 export const getPostReactionsService = async ({
   userId,
   postId,
-  page = 1,
+  cursor,
   limit = 20,
   reactionType,
 }: GetPostReactionsParams) => {
-  await assertUserCanAccessPost(postId, userId);
+  await assertCanViewPost(postId, userId);
 
-  const skip = (page - 1) * limit;
-  const where = {
+  const decoded = decodeCursor(cursor, timeIdCursorSchema);
+  const where: Prisma.ReactionWhereInput = {
     postId,
     ...(reactionType ? { reactionType } : {}),
   };
 
-  const [stats, total, reactions] = await Promise.all([
+  const [stats, rows] = await Promise.all([
     postRepo.getPostReactionStats(postId),
-    postRepo.countReactions(where),
-    postRepo.listReactions(where, skip, limit),
+    postRepo.listReactions(
+      decoded
+        ? {
+            AND: [
+              where,
+              buildKeysetWhere([
+                { field: "createdAt", value: decoded.c, direction: "desc" },
+                { field: "id", value: decoded.i, direction: "desc" },
+              ]),
+            ],
+          }
+        : where,
+      limit + 1,
+    ),
   ]);
 
   const summary = {
@@ -750,8 +803,13 @@ export const getPostReactionsService = async ({
     ...(stats.reactionSummary as Partial<Record<ReactionType, number>>),
   };
 
+  const page = sliceWithCursor(rows, limit, (reaction) => ({
+    c: reaction.createdAt.toISOString(),
+    i: reaction.id,
+  }));
+
   const items = await Promise.all(
-    reactions.map(async (reaction) => ({
+    page.items.map(async (reaction) => ({
       id: reaction.id,
       reactionType: reaction.reactionType,
       createdAt: reaction.createdAt,
@@ -771,13 +829,10 @@ export const getPostReactionsService = async ({
 
   return {
     summary,
-    total,
+    total: reactionType ? summary[reactionType] : stats.reactionCount,
     items,
-    pagination: {
-      page,
-      limit,
-      hasMore: skip + items.length < total,
-    },
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
   };
 };
 
@@ -788,7 +843,7 @@ export const toggleSavePostService = async ({
   postId: number;
   userId: number;
 }) => {
-  await assertUserCanAccessPost(postId, userId);
+  await assertCanInteractWithPost(postId, userId);
 
   const existed = await postRepo.getSavedPost(userId, postId);
 
@@ -803,48 +858,86 @@ export const toggleSavePostService = async ({
 
 export const getSavedPostListService = async ({
   userId,
-  page = 1,
+  cursor,
   limit = 10,
 }: {
   userId: number;
-  page?: number;
+  cursor?: string;
   limit?: number;
 }) => {
-  const skip = (page - 1) * limit;
-
-  const saved = await postRepo.getSavedPostList(userId, skip, limit + 1);
-
-  const hasMore = saved.length > limit;
-  const sliced = hasMore ? saved.slice(0, limit) : saved;
-  const posts = sliced.map((item) => item.post);
-
-  const postsWithAttachmentUrls = await attachUrlsToPostAttachments(posts);
-
-  const groupIds = [
-    ...new Set(
-      postsWithAttachmentUrls.map((p) => p.groupId).filter(Boolean),
-    ),
-  ] as number[];
-  let maskedPosts = postsWithAttachmentUrls;
-  for (const gId of groupIds) {
-    const groupPosts = maskedPosts.filter((p) => p.groupId === gId);
-    const others = maskedPosts.filter((p) => p.groupId !== gId);
-    const masked = await maskGroupPostAuthors(gId, userId, groupPosts);
-    maskedPosts = [...others, ...masked];
-  }
-
-  const idOrder = new Map(
-    postsWithAttachmentUrls.map((post, idx) => [post.id, idx]),
+  const decoded = decodeCursor(cursor, timeIdCursorSchema);
+  const rows = await postRepo.getSavedPostList(
+    userId,
+    limit + 1,
+    decoded
+      ? buildKeysetWhere([
+          { field: "savedAt", value: decoded.c, direction: "desc" },
+          { field: "id", value: decoded.i, direction: "desc" },
+        ])
+      : undefined,
   );
-  maskedPosts.sort(
-    (a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0),
+
+  const page = sliceWithCursor(rows, limit, (item) => ({
+    c: item.savedAt.toISOString(),
+    i: item.id,
+  }));
+
+  const postsWithAttachmentUrls = await attachUrlsToPostAttachments(
+    page.items.map((item) => item.post),
+  );
+  const maskedPosts = await maskPostAuthorsAcrossGroups(
+    userId,
+    postsWithAttachmentUrls,
   );
 
   return {
-    page,
     limit,
-    hasMore,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
     posts: await attachPostEnhancements(maskedPosts, userId),
+  };
+};
+
+export const getUserPostListService = async ({
+  viewerId,
+  authorId,
+  cursor,
+  limit = 10,
+}: {
+  viewerId: number;
+  authorId: number;
+  cursor?: string;
+  limit?: number;
+}) => {
+  const author = await postRepo.getUser(authorId);
+  if (!author) {
+    throw new AppError(404, "Người dùng không tồn tại");
+  }
+
+  const decoded = decodeCursor(cursor, timeIdCursorSchema);
+  const rows = await postRepo.getUserVisiblePosts(
+    authorId,
+    viewerId,
+    limit + 1,
+    decoded
+      ? buildKeysetWhere([
+          { field: "createdAt", value: decoded.c, direction: "desc" },
+          { field: "id", value: decoded.i, direction: "desc" },
+        ])
+      : undefined,
+  );
+
+  const page = sliceWithCursor(rows, limit, (post) => ({
+    c: post.createdAt.toISOString(),
+    i: post.id,
+  }));
+  const postsWithAttachmentUrls = await attachUrlsToPostAttachments(page.items);
+
+  return {
+    limit,
+    hasMore: page.hasMore,
+    nextCursor: page.nextCursor,
+    posts: await attachPostEnhancements(postsWithAttachmentUrls, viewerId),
   };
 };
 
@@ -876,7 +969,9 @@ export const pinPostByUserId = async (
 
   const updated = await postRepo.updatePinStatus(postId, isPinned);
 
-  await notifyPostPinned(postId, userId, isPinned);
+  runInBackground("notifyPostPinned", () =>
+    notifyPostPinned(postId, userId, isPinned),
+  );
 
   return updated;
 };

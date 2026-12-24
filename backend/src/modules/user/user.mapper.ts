@@ -72,7 +72,6 @@ export function mapUpdateProfileData(
 ): UpdateUserProfileData {
   return {
     fullName: data.fullName,
-    email: data.email,
     profile: {
       bio: data.bio,
       phone: data.phone,

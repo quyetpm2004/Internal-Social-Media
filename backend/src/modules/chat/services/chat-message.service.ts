@@ -2,6 +2,7 @@ import {
   MessageContentType,
   MessageStatus,
 } from "@prisma/client";
+import { runInBackground } from "@/shared/utils/background-task";
 import { AppError } from "@/shared/errors/app-error";
 import { CHAT_DEFAULTS } from "@/modules/chat/chat.types";
 import * as chatRepo from "@/modules/chat/chat.repository";
@@ -184,12 +185,14 @@ export const sendMessageService = async ({
 
   const mapped = await mapMessage(message, userId);
   if (uniqueMentionedUserIds.length > 0) {
-    await notifyMessageMentions(
-      conversationId,
-      message.id,
-      userId,
-      uniqueMentionedUserIds,
-      message.content,
+    runInBackground("notifyMessageMentions", () =>
+      notifyMessageMentions(
+        conversationId,
+        message.id,
+        userId,
+        uniqueMentionedUserIds,
+        message.content,
+      ),
     );
   }
   await invalidateConversationCaches(conversationId);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cursorQuerySchema } from "@/shared/utils/cursor";
 import { pollInputSchema, pollUpdateSchema } from "@/modules/poll/poll.schema";
 
 export const contentFormatSchema = z.enum(["PLAIN", "HTML"]);
@@ -13,15 +14,24 @@ export const reactionTypeSchema = z.enum([
 ]);
 
 export const postListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  cursor: cursorQuerySchema,
   limit: z.coerce.number().int().min(1).max(50).default(10),
   sort: z.enum(["latest", "trending"]).default("latest"),
   groupId: z.coerce.number().int().positive().optional(),
 });
 
 export const savedPostListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  cursor: cursorQuerySchema,
   limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
+export const userPostListQuerySchema = z.object({
+  cursor: cursorQuerySchema,
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
+export const userIdParamsSchema = z.object({
+  userId: z.coerce.number().int().positive("userId không hợp lệ"),
 });
 
 export const postIdParamsSchema = z.object({
@@ -133,7 +143,7 @@ export const reactPostSchema = z.object({
 });
 
 export const postReactionListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  cursor: cursorQuerySchema,
   limit: z.coerce.number().int().min(1).max(50).default(20),
   reactionType: reactionTypeSchema.optional(),
 });
@@ -145,6 +155,7 @@ export const pinPostSchema = z.object({
 
 export type PostListQuery = z.infer<typeof postListQuerySchema>;
 export type SavedPostListQuery = z.infer<typeof savedPostListQuerySchema>;
+export type UserPostListQuery = z.infer<typeof userPostListQuerySchema>;
 export type CreatePostInput = z.infer<typeof createPostSchema>;
 export type UpdatePostInput = z.infer<typeof updatePostSchema>;
 export type ReactPostInput = z.infer<typeof reactPostSchema>;

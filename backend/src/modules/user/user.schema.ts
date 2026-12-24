@@ -6,7 +6,6 @@ export const userIdParamsSchema = z.object({
 
 export const updateProfileSchema = z.object({
   fullName: z.string().trim().min(1).optional(),
-  email: z.string().trim().email().optional(),
   bio: z.string().nullish(),
   phone: z.string().nullish(),
   gender: z.string().nullish(),

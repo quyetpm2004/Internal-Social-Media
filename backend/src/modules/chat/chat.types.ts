@@ -19,6 +19,8 @@ export const memberInclude = {
           avatarKey: true,
         },
       },
+      department: { select: { name: true } },
+      position: { select: { name: true } },
     },
   },
 } satisfies Prisma.ConversationMemberInclude;
@@ -34,6 +36,8 @@ export const messageInclude = {
           avatarKey: true,
         },
       },
+      department: { select: { name: true } },
+      position: { select: { name: true } },
     },
   },
   attachments: true,

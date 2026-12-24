@@ -1,5 +1,7 @@
 import {
+  CommentStatus,
   GroupMemberStatus,
+  GroupStatus,
   PostContentFormat,
   PostStatus,
   PostVisibility,
@@ -8,6 +10,7 @@ import {
 } from "@prisma/client";
 import prisma from "@/shared/utils/prisma";
 import { getPollInclude } from "@/modules/poll/poll.types";
+import { postAuthorSelect } from "@/shared/utils/post-author";
 
 type Tx = Prisma.TransactionClient;
 
@@ -15,13 +18,7 @@ type Tx = Prisma.TransactionClient;
 export function buildPostInclude(userId: number) {
   return {
     user: {
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        role: true,
-        profile: { select: { avatarKey: true } },
-      },
+      select: postAuthorSelect,
     },
     group: {
       select: { id: true, groupName: true },
@@ -32,21 +29,33 @@ export function buildPostInclude(userId: number) {
     },
     attachments: true,
     poll: getPollInclude(userId),
-    event: {
-      include: {
-        attendees: {
-          select: { userId: true, status: true },
-        },
-      },
-    },
+    event: true,
     savedBy: {
       where: { userId },
       select: { id: true },
     },
     _count: {
-      select: { comments: true, reactions: true },
+      select: {
+        comments: { where: { status: CommentStatus.ACTIVE } },
+        reactions: true,
+      },
     },
   };
+}
+
+export function getEventAttendanceCounts(eventIds: number[]) {
+  return prisma.eventAttendee.groupBy({
+    by: ["eventId", "status"],
+    where: { eventId: { in: eventIds } },
+    _count: { _all: true },
+  });
+}
+
+export function getViewerEventResponses(eventIds: number[], userId: number) {
+  return prisma.eventAttendee.findMany({
+    where: { eventId: { in: eventIds }, userId },
+    select: { eventId: true, status: true },
+  });
 }
 
 export async function getReactionSummaryForPosts(postIds: number[]) {
@@ -86,19 +95,83 @@ export function getPinnedPosts(where: Prisma.PostWhereInput, userId: number) {
   });
 }
 
-export function getNormalPosts(
+const latestOrder: Prisma.PostOrderByWithRelationInput[] = [
+  { createdAt: "desc" },
+  { id: "desc" },
+];
+
+export function getLatestPosts(
   where: Prisma.PostWhereInput,
   userId: number,
-  skip: number,
   take: number,
-  orderBy: Prisma.PostOrderByWithRelationInput[],
 ) {
   return prisma.post.findMany({
     where: { ...where, isPinned: false },
-    skip,
     take,
-    orderBy,
+    orderBy: latestOrder,
     include: buildPostInclude(userId),
+  });
+}
+
+export function getTrendingCandidates(
+  where: Prisma.PostWhereInput,
+  take: number,
+) {
+  return prisma.post.findMany({
+    where: { ...where, isPinned: false },
+    take,
+    orderBy: latestOrder,
+    select: {
+      id: true,
+      createdAt: true,
+      _count: {
+        select: {
+          reactions: true,
+          comments: { where: { status: CommentStatus.ACTIVE } },
+        },
+      },
+    },
+  });
+}
+
+export function getPostsByIds(ids: number[], userId: number) {
+  return prisma.post.findMany({
+    where: { id: { in: ids } },
+    include: buildPostInclude(userId),
+  });
+}
+
+export function getUserVisiblePosts(
+  authorId: number,
+  viewerId: number,
+  take: number,
+  after?: Prisma.PostWhereInput,
+) {
+  return prisma.post.findMany({
+    where: {
+      AND: [
+        {
+          userId: authorId,
+          status: PostStatus.ACTIVE,
+          OR: [
+            { groupId: null, visibility: PostVisibility.PUBLIC },
+            {
+              isAnonymous: false,
+              group: {
+                status: GroupStatus.ACTIVE,
+                members: {
+                  some: { userId: viewerId, status: GroupMemberStatus.ACTIVE },
+                },
+              },
+            },
+          ],
+        },
+        ...(after ? [after] : []),
+      ],
+    },
+    orderBy: latestOrder,
+    take,
+    include: buildPostInclude(viewerId),
   });
 }
 
@@ -156,8 +229,11 @@ export function updatePinStatus(postId: number, isPinned: boolean) {
   });
 }
 
-export function removePost(postId: number) {
-  return prisma.post.delete({ where: { id: postId } });
+export function softDeletePost(postId: number) {
+  return prisma.post.update({
+    where: { id: postId },
+    data: { status: PostStatus.DELETED, isPinned: false },
+  });
 }
 
 export function getGroupForCreatePost(groupId: number) {
@@ -222,7 +298,6 @@ export async function createPostWithRelations(opts: {
         visibility: data.visibility,
         isPinned: false,
         status: data.status,
-        viewCount: 0,
         isAnonymous: data.isAnonymous,
       },
     });
@@ -311,15 +386,10 @@ export function changeReaction(
   });
 }
 
-export function listReactions(
-  where: Prisma.ReactionWhereInput,
-  skip: number,
-  take: number,
-) {
+export function listReactions(where: Prisma.ReactionWhereInput, take: number) {
   return prisma.reaction.findMany({
     where,
-    orderBy: { createdAt: "desc" },
-    skip,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take,
     include: {
       user: {
@@ -331,10 +401,6 @@ export function listReactions(
       },
     },
   });
-}
-
-export function countReactions(where: Prisma.ReactionWhereInput) {
-  return prisma.reaction.count({ where });
 }
 
 export function getSavedPost(userId: number, postId: number) {
@@ -355,9 +421,14 @@ export function savePost(userId: number, postId: number) {
   });
 }
 
-export function getSavedPostList(userId: number, skip: number, take: number) {
+export function getSavedPostList(
+  userId: number,
+  take: number,
+  after?: Prisma.SavedPostWhereInput,
+) {
   return prisma.savedPost.findMany({
     where: {
+      ...after,
       userId,
       post: {
         status: PostStatus.ACTIVE,
@@ -376,8 +447,7 @@ export function getSavedPostList(userId: number, skip: number, take: number) {
         ],
       },
     },
-    orderBy: { savedAt: "desc" },
-    skip,
+    orderBy: [{ savedAt: "desc" }, { id: "desc" }],
     take,
     include: {
       post: {

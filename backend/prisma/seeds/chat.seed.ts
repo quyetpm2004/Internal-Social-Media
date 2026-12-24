@@ -8,8 +8,6 @@ import {
   MediaStatus,
 } from "@prisma/client";
 
-const CHAT_SEED_MARKER = "seed-chat-v1";
-
 type AttachmentSeed = {
   fileName: string;
   fileKey: string;
@@ -232,7 +230,7 @@ export async function seedChat(prisma: PrismaClient) {
       {
         from: itManager.id,
         offsetMinutes: 0,
-        content: `Chào sếp, em vừa tổng hợp báo cáo Q1 cho dự án Alpha ạ. [${CHAT_SEED_MARKER}]`,
+        content: "Chào sếp, em vừa tổng hợp báo cáo Q1 cho dự án Alpha ạ.",
       },
       {
         from: director.id,
@@ -353,7 +351,7 @@ export async function seedChat(prisma: PrismaClient) {
   // --------------------------------------------------------------------
   await createConversationWithMessages(prisma, {
     type: ConversationType.GROUP,
-    name: `Đội kỹ thuật [${CHAT_SEED_MARKER}]`,
+    name: "Đội kỹ thuật",
     createdById: itManager.id,
     members: [
       { userId: itManager.id, role: ConversationMemberRole.ADMIN },
@@ -416,7 +414,7 @@ export async function seedChat(prisma: PrismaClient) {
   // --------------------------------------------------------------------
   await createConversationWithMessages(prisma, {
     type: ConversationType.GROUP,
-    name: `Họp dự án Alpha [${CHAT_SEED_MARKER}]`,
+    name: "Họp dự án Alpha",
     createdById: itManager.id,
     members: [
       { userId: itManager.id, role: ConversationMemberRole.ADMIN },

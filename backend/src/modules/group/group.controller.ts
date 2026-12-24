@@ -267,11 +267,11 @@ export async function createGroupPost(req: Request, res: Response) {
 
 export async function getGroupPosts(req: Request, res: Response) {
   const groupId = Number(req.params.groupId);
-  const { page, limit, sort } = req.validated as GroupPostListQuery;
+  const { cursor, limit, sort } = req.validated as GroupPostListQuery;
 
   const result = await getPostListService({
     userId: req.user!.id,
-    page,
+    cursor,
     limit,
     sort,
     groupId,

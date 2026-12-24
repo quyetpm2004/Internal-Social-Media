@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cursorQuerySchema } from "@/shared/utils/cursor";
 import { reactionTypeSchema } from "@/modules/post/post.schema";
 
 export const commentIdParamsSchema = z.object({
@@ -6,7 +7,7 @@ export const commentIdParamsSchema = z.object({
 });
 
 export const commentListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  cursor: cursorQuerySchema,
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 

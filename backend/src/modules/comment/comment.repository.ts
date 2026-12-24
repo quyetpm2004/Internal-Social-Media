@@ -1,15 +1,18 @@
-import { CommentStatus, ReactionType } from "@prisma/client";
+import { CommentStatus, Prisma, ReactionType } from "@prisma/client";
 import prisma from "@/shared/utils/prisma";
+
+const commentAuthorSelect = {
+  id: true,
+  fullName: true,
+  profile: { select: { avatarKey: true } },
+  department: { select: { name: true } },
+  position: { select: { name: true } },
+} as const;
 
 export function commentInclude(userId: number) {
   return {
     user: {
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        profile: { select: { avatarKey: true } },
-      },
+      select: commentAuthorSelect,
     },
     reactions: {
       where: { userId },
@@ -18,7 +21,7 @@ export function commentInclude(userId: number) {
     mentions: {
       include: {
         mentionedUser: {
-          select: { id: true, fullName: true, email: true },
+          select: { id: true, fullName: true },
         },
       },
     },
@@ -36,17 +39,12 @@ export function commentInclude(userId: number) {
 // lúc create/update chưa cần reaction của user
 const commentWriteInclude = {
   user: {
-    select: {
-      id: true,
-      fullName: true,
-      email: true,
-      profile: { select: { avatarKey: true } },
-    },
+    select: commentAuthorSelect,
   },
   mentions: {
     include: {
       mentionedUser: {
-        select: { id: true, fullName: true, email: true },
+        select: { id: true, fullName: true },
       },
     },
   },
@@ -113,18 +111,18 @@ export async function getCommentReactionStats(commentId: number) {
 export function getRootComments(
   postId: number,
   userId: number,
-  skip: number,
   take: number,
+  after?: Prisma.CommentWhereInput,
 ) {
   return prisma.comment.findMany({
     where: {
+      ...after,
       postId,
       parentCommentId: null,
       status: "ACTIVE",
     },
-    skip,
     take,
-    orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     include: commentInclude(userId),
   });
 }
@@ -144,17 +142,17 @@ export function getCommentForReplies(commentId: number) {
 export function getReplies(
   parentCommentId: number,
   userId: number,
-  skip: number,
   take: number,
+  after?: Prisma.CommentWhereInput,
 ) {
   return prisma.comment.findMany({
     where: {
+      ...after,
       parentCommentId,
       status: "ACTIVE",
     },
-    skip,
     take,
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: commentInclude(userId),
   });
 }
@@ -202,7 +200,7 @@ export function getParentComment(parentCommentId: number) {
 export function getCommentStatus(commentId: number) {
   return prisma.comment.findUnique({
     where: { id: commentId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, postId: true },
   });
 }
 
@@ -305,15 +303,11 @@ export function updateCommentContent(
   });
 }
 
-export function deleteCommentWithReplies(commentId: number) {
-  return prisma.$transaction([
-    prisma.comment.deleteMany({
-      where: { parentCommentId: commentId },
-    }),
-    prisma.comment.delete({
-      where: { id: commentId },
-    }),
-  ]);
+export function softDeleteCommentWithReplies(commentId: number) {
+  return prisma.comment.updateMany({
+    where: { OR: [{ id: commentId }, { parentCommentId: commentId }] },
+    data: { status: CommentStatus.DELETED, isPinned: false },
+  });
 }
 
 export async function setCommentPinned(

@@ -33,14 +33,6 @@ export async function updateProfile(userId: number, data: UpdateProfileInput) {
     throw new AppError(404, "Người dùng không tồn tại");
   }
 
-  if (data.email && data.email !== existingUser.email) {
-    const emailExists = await userRepo.findUserByEmail(data.email);
-
-    if (emailExists) {
-      throw new AppError(400, "Email đã được sử dụng bởi người dùng khác");
-    }
-  }
-
   const updatedUser = await userRepo.updateUserWithProfile(
     userId,
     mapUpdateProfileData(data),
