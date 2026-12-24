@@ -1217,6 +1217,62 @@
       "members": "Thành viên",
       "yes": "Có",
       "no": "Không",
+      "schedulePanel": {
+        "title": "Lịch trình và đường găng",
+        "loadFailed": "Không tải được lịch trình dự án",
+        "empty": "Dự án chưa có công việc nào để lập lịch.",
+        "critical": "Găng",
+        "dataDate": "Tính từ ngày {{date}}.",
+        "pathsTruncated": "Có quá nhiều đường găng, chỉ hiển thị 100 đường đầu tiên.",
+        "mode": {
+          "PLAN": "Kế hoạch",
+          "ACTUAL": "Thực tế"
+        },
+        "modeHint": {
+          "PLAN": "Tính theo phụ thuộc và thời lượng kế hoạch, mọi công việc bắt đầu từ ngày bắt đầu dự án.",
+          "ACTUAL": "Công việc đã xong giữ nguyên ngày hoàn thành, công việc còn lại không bắt đầu trước hôm nay."
+        },
+        "summary": {
+          "finish": "Dự kiến hoàn thành",
+          "finishHint": "Bắt đầu {{date}}",
+          "duration": "Tổng thời gian",
+          "durationValue": "{{count}} ngày",
+          "durationHint": "Ngày làm việc, đã trừ cuối tuần và ngày nghỉ",
+          "delay": "So với hạn dự án",
+          "delayLate": "Trễ {{count}} ngày",
+          "delayEarly": "Sớm {{count}} ngày",
+          "delayOnTime": "Đúng hạn",
+          "delayHint": "Hạn dự án {{date}}",
+          "critical": "Công việc găng",
+          "criticalHint": "{{count}} việc thiếu dữ liệu thời lượng"
+        },
+        "gantt": {
+          "title": "Biểu đồ Gantt",
+          "legendCritical": "Găng",
+          "legendNormal": "Thường",
+          "legendFloat": "Dự phòng",
+          "legendDone": "Đã xong"
+        },
+        "table": {
+          "task": "Công việc",
+          "duration": "Thời lượng (ngày)",
+          "earlyStart": "Bắt đầu sớm",
+          "earlyFinish": "Kết thúc sớm",
+          "lateStart": "Bắt đầu muộn",
+          "lateFinish": "Kết thúc muộn",
+          "float": "Dự phòng (ngày)",
+          "variance": "Lệch hạn (ngày)",
+          "missingShort": "Tạm tính",
+          "missingDuration": "Công việc chưa có ngày bắt đầu/hạn hoặc ước lượng, tạm tính 1 ngày"
+        },
+        "issues": {
+          "openTask": "Mở công việc",
+          "CYCLE": {
+            "title": "Phụ thuộc tạo thành vòng lặp",
+            "description": "Các công việc dưới đây chờ lẫn nhau nên không thể lập lịch. Hãy bỏ bớt một phụ thuộc trong vòng."
+          }
+        }
+      },
       "overviewPanel": {
         "title": "Tổng quan dự án",
         "subtitle": "Tiến độ công việc và phân bổ trong dự án",
@@ -1227,8 +1283,8 @@
         "inProgressHint": "{{count}} cần làm",
         "overdue": "Quá hạn",
         "overdueHint": "{{count}} khẩn cấp",
-        "time": "Thời gian",
-        "timeHint": "{{hours}} ước tính",
+        "time": "Giờ công hoàn thành",
+        "timeHint": "Trên {{hours}} giờ ước tính ({{percent}}%)",
         "overall": "Tiến độ tổng thể",
         "prioritySplit": "Phân bổ theo mức ưu tiên",
         "weekly": "Tiến độ theo tuần",
@@ -1254,13 +1310,26 @@
           "IN_PROGRESS": "Đang xử lý",
           "DONE": "Hoàn thành",
           "CANCELLED": "Đã hủy"
-        }
+        },
+        "timeValue": "{{hours}} giờ",
+        "elapsedDays": "Đã qua {{count}} ngày",
+        "totalDays": "{{count}} ngày làm việc",
+        "remainingDays": "Còn {{count}} ngày làm việc đến hạn {{date}}",
+        "forecastLate": "Dự kiến xong {{date}}, trễ {{count}} ngày",
+        "forecastEarly": "Dự kiến xong {{date}}, sớm {{count}} ngày",
+        "forecastOnTime": "Dự kiến xong {{date}}, đúng hạn",
+        "forecastEmpty": "Chưa có công việc để dự báo ngày xong",
+        "forecastIssue": "Chưa dự báo được: phụ thuộc công việc đang có lỗi",
+        "criticalLine": "{{count}} công việc găng, theo tình hình thực tế",
+        "unassigned": "Chưa giao",
+        "openSchedule": "Xem lịch trình"
       },
       "tabs": {
         "chat": "Chat",
         "phases": "Giai đoạn",
         "tasks": "Công việc",
         "milestones": "Cột mốc",
+        "schedule": "Lịch trình",
         "members": "Thành viên",
         "workflow": "Quy trình",
         "overview": "Tổng quan dự án",
@@ -1382,6 +1451,7 @@
         "reporter": "Người giao việc",
         "reviewer": "Người duyệt",
         "date": "Ngày",
+        "overdueFilter": "Quá hạn",
         "filter": "Lọc",
         "filterTitle": "Bộ lọc",
         "searchMember": "Tìm thành viên...",
@@ -1552,7 +1622,9 @@
             "files": "Tệp"
           },
           "imagesEmpty": "Chưa có ảnh trong mô tả",
-          "filesEmpty": "Chưa có tệp đính kèm"
+          "filesEmpty": "Chưa có tệp đính kèm",
+          "dependencyWaiting": "đang chờ {{codes}}",
+          "dependencyBlockedHint": "Chưa thể chuyển sang {{status}}: đang chờ {{codes}}"
         },
         "dependencies": {
           "predecessors": "Việc phải làm trước",
@@ -1562,11 +1634,6 @@
           "add": "Thêm phụ thuộc",
           "edit": "Sửa",
           "delete": "Xóa",
-          "mergeGroup": "Gộp nhóm",
-          "groupSettings": "Thiết lập nhóm",
-          "groupName": "Nhóm {{index}}",
-          "selected": "Đang chọn",
-          "noSelection": "Chưa chọn phụ thuộc",
           "createTitle": "Thêm quan hệ phụ thuộc",
           "editTitle": "Sửa quan hệ phụ thuộc",
           "predecessor": "Công việc tiền nhiệm",
@@ -1594,29 +1661,9 @@
             "DAY": "ngày",
             "HOUR": "giờ"
           },
-          "group": "Nhóm điều kiện",
-          "newGroup": "Nhóm mới (Tất cả)",
-          "logicLabel": "Điều kiện",
-          "logic": {
-            "AND": "Tất cả (AND)",
-            "OR": "Một trong (OR)"
-          },
-          "modeLabel": "Cách chọn",
-          "mode": {
-            "MANUAL": "Thủ công",
-            "AUTO": "Tự động"
-          },
-          "groupCreateTitle": "Gộp thành nhóm điều kiện",
-          "groupEditTitle": "Thiết lập nhóm điều kiện",
-          "groupHint": "Các nhóm của một công việc luôn kết hợp với nhau bằng AND",
-          "groupMembers": "Phụ thuộc trong nhóm",
-          "groupPickRequired": "Chọn ít nhất một quan hệ phụ thuộc",
-          "selectedLabel": "Phụ thuộc được dùng",
           "created": "Đã thêm quan hệ phụ thuộc",
           "updated": "Đã cập nhật quan hệ phụ thuộc",
           "deleted": "Đã xóa quan hệ phụ thuộc",
-          "groupCreated": "Đã tạo nhóm điều kiện",
-          "groupUpdated": "Đã cập nhật nhóm điều kiện",
           "deleteTitle": "Xóa quan hệ phụ thuộc",
           "deleteDescription": "Xóa phụ thuộc vào {{code}}?",
           "sectionTitle": "Phụ thuộc",

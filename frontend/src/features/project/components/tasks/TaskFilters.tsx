@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Filter, LayoutGrid, LayoutList, Search, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Filter,
+  LayoutGrid,
+  LayoutList,
+  Search,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Input from "@/components/shared/Input";
 import Select from "@/components/shared/Select";
@@ -30,6 +38,8 @@ type TaskFiltersProps = {
   onClearPeople: () => void;
   date: string;
   onDateChange: (value: string) => void;
+  overdue: boolean;
+  onOverdueChange: (value: boolean) => void;
   view: TaskView;
   onViewChange: (value: TaskView) => void;
   workflows: ProjectWorkflow[];
@@ -60,6 +70,8 @@ export default function TaskFilters({
   onClearPeople,
   date,
   onDateChange,
+  overdue,
+  onOverdueChange,
   view,
   onViewChange,
   workflows,
@@ -231,6 +243,21 @@ export default function TaskFilters({
             onChange={(event) => onDateChange(event.target.value)}
           />
         </label>
+
+        <button
+          type="button"
+          aria-pressed={overdue}
+          onClick={() => onOverdueChange(!overdue)}
+          className={cn(
+            "inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium",
+            overdue
+              ? "border-rose-300 bg-rose-50 text-rose-600"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+          )}
+        >
+          <AlertTriangle className="size-4" />
+          {t("pages.projects.tasks.overdueFilter")}
+        </button>
 
         <div className="inline-flex h-10 items-center rounded-lg border border-slate-200 bg-white p-0.5">
           <button

@@ -55,3 +55,52 @@ export function findCycle(edges: GraphEdge[]): number[] | null {
 
   return null;
 }
+
+function insertSorted(list: number[], value: number) {
+  const index = list.findIndex((item) => item > value);
+  if (index === -1) list.push(value);
+  else list.splice(index, 0, value);
+}
+
+export type TopologicalResult = {
+  order: number[];
+  remaining: number[];
+};
+
+export function topologicalSort(
+  nodes: number[],
+  edges: GraphEdge[],
+): TopologicalResult {
+  const indegree = new Map<number, number>();
+  const next = new Map<number, number[]>();
+  for (const node of nodes) {
+    indegree.set(node, 0);
+    next.set(node, []);
+  }
+  for (const edge of edges) {
+    if (!indegree.has(edge.from) || !indegree.has(edge.to)) continue;
+    next.get(edge.from)!.push(edge.to);
+    indegree.set(edge.to, indegree.get(edge.to)! + 1);
+  }
+
+  const ready = nodes
+    .filter((node) => indegree.get(node) === 0)
+    .sort((a, b) => a - b);
+  const order: number[] = [];
+
+  while (ready.length > 0) {
+    const node = ready.shift()!;
+    order.push(node);
+    for (const target of next.get(node)!) {
+      const left = indegree.get(target)! - 1;
+      indegree.set(target, left);
+      if (left === 0) insertSorted(ready, target);
+    }
+  }
+
+  const placed = new Set(order);
+  const remaining = nodes
+    .filter((node) => !placed.has(node))
+    .sort((a, b) => a - b);
+  return { order, remaining };
+}

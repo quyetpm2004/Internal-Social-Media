@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Layers, Pencil, Plus, Settings2, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { projectApi } from "@/features/project/api/project.api";
 import DependencyFormModal from "@/features/project/components/tasks/DependencyFormModal";
-import DependencyGroupFormModal from "@/features/project/components/tasks/DependencyGroupFormModal";
 import { taskStatusColor } from "@/features/project/components/tasks/task-display";
 import type {
-  DependencyGroup,
   DependencyLagUnit,
   DependencyTaskRef,
   DependencyType,
@@ -26,11 +24,6 @@ type TaskDependencyPanelProps = {
 
 type DependencyEditor = {
   dependency: TaskDependency | null;
-  groupId: number | null;
-};
-
-type GroupEditor = {
-  group: DependencyGroup | null;
 };
 
 function TaskLink({
@@ -96,7 +89,6 @@ export default function TaskDependencyPanel({
   const [view, setView] = useState<TaskDependencyView | null>(null);
   const [loading, setLoading] = useState(false);
   const [editor, setEditor] = useState<DependencyEditor | null>(null);
-  const [groupEditor, setGroupEditor] = useState<GroupEditor | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TaskDependency | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -120,10 +112,7 @@ export default function TaskDependencyPanel({
     };
   }, [projectId, taskId]);
 
-  const dependencies = useMemo(
-    () => view?.groups.flatMap((group) => group.dependencies) ?? [],
-    [view],
-  );
+  const dependencies = useMemo(() => view?.dependencies ?? [], [view]);
 
   useEffect(() => {
     if (view) onCountChange(dependencies.length);
@@ -169,19 +158,9 @@ export default function TaskDependencyPanel({
         </p>
         {view.canEdit && (
           <div className="flex flex-wrap gap-2">
-            {dependencies.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => setGroupEditor({ group: null })}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Layers className="size-4" />
-                {t("pages.projects.tasks.dependencies.mergeGroup")}
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => setEditor({ dependency: null, groupId: null })}
+              onClick={() => setEditor({ dependency: null })}
               className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-white hover:bg-primary/90"
             >
               <Plus className="size-4" />
@@ -191,111 +170,47 @@ export default function TaskDependencyPanel({
         )}
       </div>
 
-      {view.groups.length === 0 ? (
+      {dependencies.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-400">
           {t("pages.projects.tasks.dependencies.empty")}
         </p>
       ) : (
-        <ul className="space-y-3">
-          {view.groups.map((group, index) => {
-            const manualOr =
-              group.logicType === "OR" && group.selectionMode === "MANUAL";
-            return (
-              <li
-                key={group.id}
-                className="rounded-xl border border-slate-200"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-600">
-                      {t("pages.projects.tasks.dependencies.groupName", {
-                        index: index + 1,
-                      })}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        group.logicType === "AND"
-                          ? "bg-blue-50 text-blue-700"
-                          : "bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {t(`pages.projects.tasks.dependencies.logic.${group.logicType}`)}
-                    </span>
-                    {group.logicType === "OR" && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                        {t(`pages.projects.tasks.dependencies.mode.${group.selectionMode}`)}
-                      </span>
-                    )}
-                    {manualOr && group.selectedDependencyId == null && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
-                        <AlertTriangle className="size-3.5" />
-                        {t("pages.projects.tasks.dependencies.noSelection")}
-                      </span>
-                    )}
-                  </div>
-                  {view.canEdit && (
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {dependencies.map((dependency) => (
+            <li
+              key={dependency.id}
+              className="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <TaskLink task={dependency.predecessor} onOpen={onOpenTask} />
+              <span className="flex shrink-0 items-center gap-2">
+                <RelationBadges
+                  type={dependency.relationshipType}
+                  lag={dependency.lag}
+                  lagUnit={dependency.lagUnit}
+                />
+                {view.canEdit && (
+                  <>
                     <button
                       type="button"
-                      onClick={() => setGroupEditor({ group })}
-                      title={t("pages.projects.tasks.dependencies.groupSettings")}
-                      className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-white hover:text-slate-700"
+                      onClick={() => setEditor({ dependency })}
+                      title={t("pages.projects.tasks.dependencies.edit")}
+                      className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                     >
-                      <Settings2 className="size-4" />
+                      <Pencil className="size-3.5" />
                     </button>
-                  )}
-                </div>
-                <ul className="divide-y divide-slate-100">
-                  {group.dependencies.map((dependency) => (
-                    <li
-                      key={dependency.id}
-                      className={`flex items-center justify-between gap-3 px-3 py-2 ${
-                        manualOr && group.selectedDependencyId === dependency.id
-                          ? "bg-primary/5"
-                          : ""
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(dependency)}
+                      title={t("pages.projects.tasks.dependencies.delete")}
+                      className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
-                      <TaskLink task={dependency.predecessor} onOpen={onOpenTask} />
-                      <span className="flex shrink-0 items-center gap-2">
-                        {manualOr &&
-                          group.selectedDependencyId === dependency.id && (
-                            <span className="text-xs font-semibold text-primary">
-                              {t("pages.projects.tasks.dependencies.selected")}
-                            </span>
-                          )}
-                        <RelationBadges
-                          type={dependency.relationshipType}
-                          lag={dependency.lag}
-                          lagUnit={dependency.lagUnit}
-                        />
-                        {view.canEdit && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditor({ dependency, groupId: group.id })
-                              }
-                              title={t("pages.projects.tasks.dependencies.edit")}
-                              className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                            >
-                              <Pencil className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPendingDelete(dependency)}
-                              title={t("pages.projects.tasks.dependencies.delete")}
-                              className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            );
-          })}
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </>
+                )}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
 
@@ -330,21 +245,9 @@ export default function TaskDependencyPanel({
         open={editor != null}
         projectId={projectId}
         taskId={taskId}
-        groups={view.groups}
         dependency={editor?.dependency ?? null}
-        currentGroupId={editor?.groupId ?? null}
         excludedTaskIds={excludedTaskIds}
         onClose={() => setEditor(null)}
-        onSaved={setView}
-      />
-
-      <DependencyGroupFormModal
-        open={groupEditor != null}
-        projectId={projectId}
-        taskId={taskId}
-        dependencies={dependencies}
-        group={groupEditor?.group ?? null}
-        onClose={() => setGroupEditor(null)}
         onSaved={setView}
       />
 

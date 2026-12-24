@@ -1,3 +1,5 @@
+import type { StatusBlock } from "@/modules/project/dependency-gate";
+
 export function mapTemplateOptions(templates: any) {
   return templates.map((template: any) => ({
     id: template.id,
@@ -463,6 +465,7 @@ export function mapProjectTaskDetail(
     canChangeStatus: boolean;
     approvalActions?: Array<{ toStatusId: number; rejectStatusId: number }>;
     blockedStatusIds?: number[];
+    dependencyBlocks?: StatusBlock[];
   },
 ) {
   const approvalActions = access.approvalActions ?? [];
@@ -492,6 +495,7 @@ export function mapProjectTaskDetail(
     statusOptions: selectableTaskStatuses(task).filter(
       (status) => status.id === task.statusId || !blocked.has(status.id),
     ),
+    dependencyBlocks: access.dependencyBlocks ?? [],
     // Các bước duyệt mà người xem là người duyệt (duyệt = chuyển sang toStatus; từ chối = về rejectStatus).
     approvalActions: approvalActions.flatMap((action) => {
       const toStatus = statusById.get(action.toStatusId);
@@ -551,35 +555,17 @@ function mapDependencyFields(dependency: DependencyFieldsRow) {
   };
 }
 
-export function mapDependencyGroup(group: {
-  id: number;
-  taskId: number;
-  logicType: "AND" | "OR";
-  selectionMode: "MANUAL" | "AUTO";
-  selectedDependencyId: number | null;
-  dependencies: Array<DependencyFieldsRow & { predecessor: DependencyTaskRow }>;
-}) {
-  return {
-    id: group.id,
-    taskId: group.taskId,
-    logicType: group.logicType,
-    selectionMode: group.selectionMode,
-    selectedDependencyId: group.selectedDependencyId,
-    dependencies: group.dependencies.map((dependency) => ({
-      ...mapDependencyFields(dependency),
-      predecessor: mapDependencyTask(dependency.predecessor),
-    })),
-  };
-}
-
 export function mapTaskDependencies(data: {
   canEdit: boolean;
-  groups: Parameters<typeof mapDependencyGroup>[0][];
+  predecessors: Array<DependencyFieldsRow & { predecessor: DependencyTaskRow }>;
   successors: Array<DependencyFieldsRow & { successor: DependencyTaskRow }>;
 }) {
   return {
     canEdit: data.canEdit,
-    groups: data.groups.map(mapDependencyGroup),
+    dependencies: data.predecessors.map((dependency) => ({
+      ...mapDependencyFields(dependency),
+      predecessor: mapDependencyTask(dependency.predecessor),
+    })),
     successors: data.successors.map((dependency) => ({
       ...mapDependencyFields(dependency),
       successor: mapDependencyTask(dependency.successor),

@@ -20,6 +20,7 @@ import { projectApi } from "@/features/project/api/project.api";
 import TaskDependencyPanel from "@/features/project/components/tasks/TaskDependencyPanel";
 import TaskHistoryPanel from "@/features/project/components/tasks/TaskHistoryPanel";
 import {
+  dependencyWaitingByCategory,
   formatTaskCreated,
   priorityBadgeClass,
   taskStatusColor,
@@ -111,7 +112,12 @@ function TaskStatusControl({
   saving: boolean;
   onChange: (statusId: number) => void;
 }) {
+  const { t } = useTranslation();
   const options = task.statusOptions ?? [];
+  const waitingByCategory = dependencyWaitingByCategory(task.dependencyBlocks);
+  const firstBlocked = options.find((status) =>
+    waitingByCategory.has(status.category),
+  );
   const selected =
     options.find((status) => status.id === value) ?? task.status;
   const canMove =
@@ -131,27 +137,42 @@ function TaskStatusControl({
   }
 
   return (
-    <label className="flex min-w-0 items-center gap-2">
-      <span
-        className="size-2.5 shrink-0 rounded-full"
-        style={{ backgroundColor: taskStatusColor(selected) }}
-      />
-      <span className="relative min-w-0 flex-1">
-        <select
-          value={value}
-          disabled={saving}
-          onChange={(event) => onChange(Number(event.target.value))}
-          className="w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pr-8 pl-2.5 text-sm font-medium text-slate-800 outline-none focus:border-primary disabled:cursor-wait"
-        >
-          {options.map((status) => (
-            <option key={status.id} value={status.id}>
-              {status.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-slate-400" />
-      </span>
-    </label>
+    <div className="min-w-0">
+      <label className="flex min-w-0 items-center gap-2">
+        <span
+          className="size-2.5 shrink-0 rounded-full"
+          style={{ backgroundColor: taskStatusColor(selected) }}
+        />
+        <span className="relative min-w-0 flex-1">
+          <select
+            value={value}
+            disabled={saving}
+            onChange={(event) => onChange(Number(event.target.value))}
+            className="w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pr-8 pl-2.5 text-sm font-medium text-slate-800 outline-none focus:border-primary disabled:cursor-wait"
+          >
+            {options.map((status) => {
+              const waiting = waitingByCategory.get(status.category);
+              return (
+                <option key={status.id} value={status.id} disabled={Boolean(waiting)}>
+                  {waiting
+                    ? `${status.name} (${t("pages.projects.tasks.detail.dependencyWaiting", { codes: waiting })})`
+                    : status.name}
+                </option>
+              );
+            })}
+          </select>
+          <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-slate-400" />
+        </span>
+      </label>
+      {firstBlocked && (
+        <p className="mt-1 text-xs text-amber-600">
+          {t("pages.projects.tasks.detail.dependencyBlockedHint", {
+            status: firstBlocked.name,
+            codes: waitingByCategory.get(firstBlocked.category),
+          })}
+        </p>
+      )}
+    </div>
   );
 }
 

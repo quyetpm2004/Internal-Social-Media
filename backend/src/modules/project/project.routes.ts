@@ -21,14 +21,12 @@ import {
   createProjectWorkflowSchema,
   createProjectWorkflowStatusSchema,
   createProjectWorkflowTransitionSchema,
-  createDependencyGroupSchema,
   createProjectTaskSchema,
-  dependencyGroupParamsSchema,
   getProjectListSchema,
   saveTaskDependencySchema,
   taskDependencyParamsSchema,
-  updateDependencyGroupSchema,
   projectOverviewQuerySchema,
+  projectScheduleQuerySchema,
   memberCandidateQuerySchema,
   projectIdParamsSchema,
   projectMemberListQuerySchema,
@@ -114,6 +112,13 @@ router.get(
   validateParams(projectIdParamsSchema),
   validateQuery(projectOverviewQuerySchema),
   asyncHandler(projectController.getProjectOverview),
+);
+
+router.get(
+  "/:id/schedule",
+  validateParams(projectIdParamsSchema),
+  validateQuery(projectScheduleQuerySchema),
+  asyncHandler(projectController.getProjectSchedule),
 );
 
 router.patch(
@@ -409,12 +414,6 @@ router.post(
 );
 
 router.get(
-  "/:id/dependencies",
-  validateParams(projectIdParamsSchema),
-  asyncHandler(projectController.getProjectDependencies),
-);
-
-router.get(
   "/:id/tasks/:taskId/dependencies",
   validateParams(projectTaskParamsSchema),
   asyncHandler(projectController.getTaskDependencies),
@@ -438,20 +437,6 @@ router.delete(
   "/:id/tasks/:taskId/dependencies/:dependencyId",
   validateParams(taskDependencyParamsSchema),
   asyncHandler(projectController.deleteTaskDependency),
-);
-
-router.post(
-  "/:id/tasks/:taskId/dependency-groups",
-  validateParams(projectTaskParamsSchema),
-  validateBody(createDependencyGroupSchema),
-  asyncHandler(projectController.createDependencyGroup),
-);
-
-router.patch(
-  "/:id/tasks/:taskId/dependency-groups/:groupId",
-  validateParams(dependencyGroupParamsSchema),
-  validateBody(updateDependencyGroupSchema),
-  asyncHandler(projectController.updateDependencyGroup),
 );
 
 router.patch(

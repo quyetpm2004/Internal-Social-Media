@@ -2,15 +2,45 @@ import {
   ProjectPriority,
   WorkflowStatusCategory,
 } from "@prisma/client";
+import { holidayDaySet } from "@/modules/holiday/holiday.service";
 import * as projectOverviewRepository from "@/modules/project/project-overview.repository";
 import * as projectRepository from "@/modules/project/project.repository";
+import * as scheduleRepository from "@/modules/project/project-schedule.repository";
 import * as projectTaskRepository from "@/modules/project/project-task.repository";
+import { avatarUrlMap } from "@/modules/project/task-common";
 import type { ProjectOverviewQuery } from "@/modules/project/project.schema";
+import type { ProjectScheduleView } from "@/modules/project/scheduling/schedule-view";
+import { getProjectSchedule } from "@/modules/project/services/project-schedule.service";
 import { AppError } from "@/shared/errors/app-error";
+import { createWorkCalendar, isoDate, utcDay } from "@/shared/utils/work-calendar";
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const UPCOMING_LIMIT = 5;
 const ATTENTION_LIMIT = 5;
+
+type OverviewUserRow = {
+  id: number;
+  fullName: string;
+  email: string;
+  profile: { avatarKey: string | null } | null;
+  department: { name: string } | null;
+  position: { name: string } | null;
+};
+
+function mapOverviewUser(
+  user: OverviewUserRow,
+  avatarUrls: Map<string, string>,
+) {
+  const avatarKey = user.profile?.avatarKey;
+  return {
+    userId: user.id,
+    name: user.fullName,
+    email: user.email,
+    avatarUrl: avatarKey ? (avatarUrls.get(avatarKey) ?? null) : null,
+    departmentName: user.department?.name ?? null,
+    positionName: user.position?.name ?? null,
+  };
+}
 
 const CATEGORY_ORDER: WorkflowStatusCategory[] = [
   WorkflowStatusCategory.TODO,
@@ -58,7 +88,7 @@ function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
-function todayVnDate(now = new Date()) {
+export function todayVnDate(now = new Date()) {
   const { year, month, day } = vnParts(now);
   return new Date(Date.UTC(year, month, day));
 }
@@ -88,6 +118,53 @@ function formatDateOnly(value: Date | null) {
 function inRange(value: Date | null, start: Date, end: Date) {
   if (!value) return false;
   return value >= start && value < end;
+}
+
+function buildTimeSummary(
+  rows: { estimatedMinutes: number | null; status: { category: WorkflowStatusCategory } }[],
+) {
+  let estimatedMinutes = 0;
+  let doneMinutes = 0;
+  for (const row of rows) {
+    const minutes = row.estimatedMinutes ?? 0;
+    estimatedMinutes += minutes;
+    if (row.status.category === WorkflowStatusCategory.DONE) doneMinutes += minutes;
+  }
+  return {
+    estimatedMinutes,
+    doneMinutes,
+    percent: wholePercent(doneMinutes, estimatedMinutes),
+  };
+}
+
+function buildTimeBudget(
+  project: { startDate: Date; endDate: Date } | null,
+  holidays: ReadonlySet<number>,
+  schedule: ProjectScheduleView,
+  today: Date,
+) {
+  if (!project) return null;
+  const calendar = createWorkCalendar(project.startDate, holidays);
+  const totalDays = calendar.workingDaysInclusive(project.startDate, project.endDate);
+  const elapsedUntil = utcDay(today) < utcDay(project.endDate) ? today : project.endDate;
+  const elapsedDays =
+    utcDay(today) < utcDay(project.startDate)
+      ? 0
+      : calendar.workingDaysInclusive(project.startDate, elapsedUntil);
+  const remainingDays = Math.max(0, calendar.workdayDiff(today, project.endDate));
+
+  return {
+    startDate: isoDate(project.startDate),
+    deadline: isoDate(project.endDate),
+    totalDays,
+    elapsedDays,
+    remainingDays,
+    percent: wholePercent(elapsedDays, totalDays),
+    scheduleStatus: schedule.status,
+    forecastFinish: schedule.projectFinish,
+    delayDays: schedule.delayDays,
+    criticalCount: schedule.tasks.filter((task) => task.isCritical).length,
+  };
 }
 
 export async function getProjectOverview(
@@ -126,6 +203,10 @@ export async function getProjectOverview(
     upcoming,
     attentionOverdue,
     attentionTotal,
+    estimateRows,
+    scheduleProject,
+    holidays,
+    schedule,
   ] = await Promise.all([
     projectOverviewRepository.groupTasksByStatus(where),
     projectOverviewRepository.listStatuses(projectId, query.workflowId),
@@ -137,6 +218,10 @@ export async function getProjectOverview(
     projectOverviewRepository.listUpcomingTasks(where, UPCOMING_LIMIT),
     projectOverviewRepository.listOverdueTasks(where, today, ATTENTION_LIMIT),
     projectOverviewRepository.countAttention(where, today),
+    projectOverviewRepository.listEstimateRows(where),
+    scheduleRepository.findScheduleProject(projectId),
+    holidayDaySet(),
+    getProjectSchedule(projectId, userId, "ACTUAL"),
   ]);
 
   const attentionRoom = ATTENTION_LIMIT - attentionOverdue.length;
@@ -148,6 +233,16 @@ export async function getProjectOverview(
           attentionRoom,
         )
       : [];
+
+  const noticeTasks = [...upcoming, ...attentionOverdue, ...attentionUrgent];
+  const avatarUrls = await avatarUrlMap([
+    ...assignees.map((row) => row.user.profile?.avatarKey),
+    ...noticeTasks.flatMap((task) =>
+      task.members.map((member) => member.user.profile?.avatarKey),
+    ),
+  ]);
+  const noticeAssignees = (task: (typeof noticeTasks)[number]) =>
+    task.members.map((member) => mapOverviewUser(member.user, avatarUrls));
 
   const countByStatus = new Map(
     statusCounts.map((row) => [row.statusId, row._count._all]),
@@ -189,12 +284,15 @@ export async function getProjectOverview(
 
   const members = new Map<
     number,
-    { userId: number; name: string; taskIds: Set<number>; doneIds: Set<number> }
+    {
+      user: ReturnType<typeof mapOverviewUser>;
+      taskIds: Set<number>;
+      doneIds: Set<number>;
+    }
   >();
   for (const row of assignees) {
     const bucket = members.get(row.userId) ?? {
-      userId: row.userId,
-      name: row.user.fullName,
+      user: mapOverviewUser(row.user, avatarUrls),
       taskIds: new Set<number>(),
       doneIds: new Set<number>(),
     };
@@ -216,7 +314,7 @@ export async function getProjectOverview(
       overdue,
       urgentOpen,
     },
-    time: null,
+    time: buildTimeSummary(estimateRows),
     progress: {
       percent: ratioPercent(done, total - cancelled),
       mode: query.workflowId ? ("status" as const) : ("category" as const),
@@ -241,8 +339,7 @@ export async function getProjectOverview(
         const assigned = member.taskIds.size;
         const memberDone = member.doneIds.size;
         return {
-          userId: member.userId,
-          name: member.name,
+          ...member.user,
           done: memberDone,
           assigned,
           percent: wholePercent(memberDone, assigned),
@@ -259,8 +356,9 @@ export async function getProjectOverview(
       code: task.code,
       title: task.title,
       dueDate: formatDateOnly(task.dueDate),
+      assignees: noticeAssignees(task),
     })),
-    timeBudget: null,
+    timeBudget: buildTimeBudget(scheduleProject, holidays, schedule, today),
     attention: {
       total: attentionTotal,
       items: [
@@ -270,6 +368,7 @@ export async function getProjectOverview(
           title: task.title,
           dueDate: formatDateOnly(task.dueDate),
           priority: task.priority,
+          assignees: noticeAssignees(task),
           reason: "OVERDUE" as const,
         })),
         ...attentionUrgent.map((task) => ({
@@ -278,6 +377,7 @@ export async function getProjectOverview(
           title: task.title,
           dueDate: formatDateOnly(task.dueDate),
           priority: task.priority,
+          assignees: noticeAssignees(task),
           reason: "URGENT" as const,
         })),
       ],

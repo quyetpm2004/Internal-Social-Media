@@ -1,26 +1,25 @@
-import { Prisma, TaskDependencyLogic } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { AUDIT_ACTIONS, recordEvent } from "@/shared/audit";
+import { mapTaskDependencies } from "@/modules/project/project.mapper";
 import {
-  mapDependencyGroup,
-  mapTaskDependencies,
-} from "@/modules/project/project.mapper";
+  dependencyBlockers,
+  type StatusBlock,
+} from "@/modules/project/dependency-gate";
 import * as dependencyRepository from "@/modules/project/project-dependency.repository";
 import * as projectRepository from "@/modules/project/project.repository";
 import * as projectTaskRepository from "@/modules/project/project-task.repository";
 import type {
-  CreateDependencyGroupInput,
   NewTaskDependencyInput,
   SaveTaskDependencyInput,
-  UpdateDependencyGroupInput,
 } from "@/modules/project/project.schema";
 import { findCycle } from "@/modules/project/scheduling/graph";
+import type { StatusCategory } from "@/modules/project/scheduling/schedule-builder";
 import { AppError } from "@/shared/errors/app-error";
 import prisma from "@/shared/utils/prisma";
 
 const FORBIDDEN = "Bạn không có quyền thực hiện thao tác này";
 const TASK_NOT_FOUND = "Không tìm thấy công việc";
 const DEPENDENCY_NOT_FOUND = "Không tìm thấy quan hệ phụ thuộc";
-const GROUP_INVALID = "Nhóm điều kiện không hợp lệ";
 const DUPLICATE_DEPENDENCY =
   "Quan hệ phụ thuộc giữa hai công việc này đã tồn tại";
 
@@ -82,56 +81,26 @@ async function assertPredecessor(
   }
 }
 
-async function resolveTargetGroup(
-  tx: Prisma.TransactionClient,
-  taskId: number,
-  groupId: number | null,
-) {
-  if (groupId == null) {
-    const group = await dependencyRepository.createGroup(tx, {
-      taskId,
-      logicType: TaskDependencyLogic.AND,
-      selectionMode: "MANUAL",
-    });
-    return group.id;
-  }
-  const group = await dependencyRepository.findGroup(tx, groupId);
-  if (!group || group.taskId !== taskId) {
-    throw new AppError(400, GROUP_INVALID);
-  }
-  return group.id;
-}
-
 async function requireDependency(
   tx: Prisma.TransactionClient,
   taskId: number,
   dependencyId: number,
 ) {
-  const [dependency] = await dependencyRepository.findDependencies(tx, [
-    dependencyId,
-  ]);
+  const dependency = await dependencyRepository.findDependency(tx, dependencyId);
   if (!dependency || dependency.successorTaskId !== taskId) {
     throw new AppError(404, DEPENDENCY_NOT_FOUND);
   }
   return dependency;
 }
 
-async function assertNoMandatoryCycle(
-  tx: Prisma.TransactionClient,
-  projectId: number,
-) {
+async function assertNoCycle(tx: Prisma.TransactionClient, projectId: number) {
   const rows = await dependencyRepository.listProjectDependencyEdges(
     tx,
     projectId,
   );
-  const edges = rows
-    .filter(
-      (row) =>
-        row.group.logicType === TaskDependencyLogic.AND ||
-        row.group._count.dependencies === 1,
-    )
-    .map((row) => ({ from: row.predecessorTaskId, to: row.successorTaskId }));
-  const cycle = findCycle(edges);
+  const cycle = findCycle(
+    rows.map((row) => ({ from: row.predecessorTaskId, to: row.successorTaskId })),
+  );
   if (!cycle) return;
 
   const tasks = await dependencyRepository.findTaskCodes(tx, [
@@ -169,7 +138,7 @@ async function mutate(
       async (tx) => {
         const data = await write(tx);
         if (checkCycle) {
-          await assertNoMandatoryCycle(tx, projectId);
+          await assertNoCycle(tx, projectId);
         }
         await recordEvent(tx, {
           action,
@@ -205,13 +174,7 @@ export async function createInitialDependencies(
 
   for (const item of dependencies) {
     await assertPredecessor(tx, projectId, taskId, item.predecessorTaskId);
-    const group = await dependencyRepository.createGroup(tx, {
-      taskId,
-      logicType: TaskDependencyLogic.AND,
-      selectionMode: "MANUAL",
-    });
     await dependencyRepository.createDependency(tx, {
-      groupId: group.id,
       predecessorTaskId: item.predecessorTaskId,
       successorTaskId: taskId,
       relationshipType: item.relationshipType,
@@ -221,13 +184,39 @@ export async function createInitialDependencies(
   }
 }
 
-export async function getProjectDependencies(
-  projectId: number,
-  userId: number,
+export async function assertDependenciesSatisfied(
+  client: Prisma.TransactionClient,
+  taskId: number,
+  fromCategory: StatusCategory,
+  toCategory: StatusCategory,
 ) {
-  await assertCanView(projectId, userId);
-  const groups = await dependencyRepository.listProjectGroups(projectId);
-  return { groups: groups.map(mapDependencyGroup) };
+  const blockers = dependencyBlockers(
+    await dependencyRepository.listGateDependencies(client, taskId),
+    fromCategory,
+    toCategory,
+  );
+  if (blockers.length === 0) return;
+  const list = blockers
+    .map((blocker) => `${blocker.code} (${blocker.relationshipType})`)
+    .join(", ");
+  throw new AppError(400, `Chưa thể chuyển trạng thái vì đang chờ: ${list}`);
+}
+
+const TARGET_CATEGORIES: StatusCategory[] = ["IN_PROGRESS", "DONE"];
+
+export async function dependencyStatusBlocks(
+  taskId: number,
+  fromCategory: StatusCategory,
+): Promise<StatusBlock[]> {
+  const dependencies = await dependencyRepository.listGateDependencies(
+    prisma,
+    taskId,
+  );
+  if (dependencies.length === 0) return [];
+  return TARGET_CATEGORIES.map((category) => ({
+    category,
+    blockers: dependencyBlockers(dependencies, fromCategory, category),
+  })).filter((block) => block.blockers.length > 0);
 }
 
 export async function getTaskDependencies(
@@ -237,12 +226,12 @@ export async function getTaskDependencies(
 ) {
   await assertCanView(projectId, userId);
   const task = await requireTask(projectId, taskId);
-  const [groups, successors, canEdit] = await Promise.all([
-    dependencyRepository.listTaskGroups(taskId),
+  const [predecessors, successors, canEdit] = await Promise.all([
+    dependencyRepository.listTaskPredecessors(taskId),
     dependencyRepository.listTaskSuccessors(taskId),
     canEditDependencies(projectId, userId, task),
   ]);
-  return mapTaskDependencies({ canEdit, groups, successors });
+  return mapTaskDependencies({ canEdit, predecessors, successors });
 }
 
 export async function createTaskDependency(
@@ -258,9 +247,7 @@ export async function createTaskDependency(
     AUDIT_ACTIONS.TASK_DEPENDENCY_ADDED,
     async (tx) => {
       await assertPredecessor(tx, projectId, taskId, input.predecessorTaskId);
-      const groupId = await resolveTargetGroup(tx, taskId, input.groupId);
       await dependencyRepository.createDependency(tx, {
-        groupId,
         predecessorTaskId: input.predecessorTaskId,
         successorTaskId: taskId,
         relationshipType: input.relationshipType,
@@ -290,27 +277,14 @@ export async function updateTaskDependency(
     userId,
     AUDIT_ACTIONS.TASK_DEPENDENCY_UPDATED,
     async (tx) => {
-      const dependency = await requireDependency(tx, taskId, dependencyId);
+      await requireDependency(tx, taskId, dependencyId);
       await assertPredecessor(tx, projectId, taskId, input.predecessorTaskId);
-
-      const moving = input.groupId !== dependency.groupId;
-      const groupId = moving
-        ? await resolveTargetGroup(tx, taskId, input.groupId)
-        : dependency.groupId;
-      if (moving && dependency.selectedBy) {
-        await dependencyRepository.clearGroupSelection(tx, [dependencyId]);
-      }
-
       await dependencyRepository.updateDependency(tx, dependencyId, {
-        groupId,
         predecessorTaskId: input.predecessorTaskId,
         relationshipType: input.relationshipType,
         lag: input.lag,
         lagUnit: input.lagUnit,
       });
-      if (moving) {
-        await dependencyRepository.deleteEmptyGroups(tx, [dependency.groupId]);
-      }
       return {
         dependencyId,
         predecessorTaskId: input.predecessorTaskId,
@@ -334,103 +308,10 @@ export async function deleteTaskDependency(
     userId,
     AUDIT_ACTIONS.TASK_DEPENDENCY_REMOVED,
     async (tx) => {
-      const dependency = await requireDependency(tx, taskId, dependencyId);
+      await requireDependency(tx, taskId, dependencyId);
       await dependencyRepository.deleteDependency(tx, dependencyId);
-      await dependencyRepository.deleteEmptyGroups(tx, [dependency.groupId]);
       return { dependencyId };
     },
     false,
-  );
-}
-
-export async function createDependencyGroup(
-  projectId: number,
-  taskId: number,
-  userId: number,
-  input: CreateDependencyGroupInput,
-) {
-  return mutate(
-    projectId,
-    taskId,
-    userId,
-    AUDIT_ACTIONS.TASK_DEPENDENCY_UPDATED,
-    async (tx) => {
-      const dependencyIds = [...new Set(input.dependencyIds)];
-      const dependencies = await dependencyRepository.findDependencies(
-        tx,
-        dependencyIds,
-      );
-      if (
-        dependencies.length !== dependencyIds.length ||
-        dependencies.some((dependency) => dependency.successorTaskId !== taskId)
-      ) {
-        throw new AppError(400, GROUP_INVALID);
-      }
-
-      await dependencyRepository.clearGroupSelection(tx, dependencyIds);
-      const group = await dependencyRepository.createGroup(tx, {
-        taskId,
-        logicType: input.logicType,
-        selectionMode: input.selectionMode,
-      });
-      await dependencyRepository.moveDependencies(tx, dependencyIds, group.id);
-      await dependencyRepository.deleteEmptyGroups(tx, [
-        ...new Set(dependencies.map((dependency) => dependency.groupId)),
-      ]);
-      return {
-        target: "group_created",
-        groupId: group.id,
-        logicType: input.logicType,
-        dependencyIds,
-      };
-    },
-  );
-}
-
-export async function updateDependencyGroup(
-  projectId: number,
-  taskId: number,
-  groupId: number,
-  userId: number,
-  input: UpdateDependencyGroupInput,
-) {
-  return mutate(
-    projectId,
-    taskId,
-    userId,
-    AUDIT_ACTIONS.TASK_DEPENDENCY_UPDATED,
-    async (tx) => {
-      const group = await dependencyRepository.findGroup(tx, groupId);
-      if (!group || group.taskId !== taskId) {
-        throw new AppError(404, "Không tìm thấy nhóm điều kiện");
-      }
-
-      const keepsSelection =
-        input.logicType === TaskDependencyLogic.OR &&
-        input.selectionMode === "MANUAL";
-      const selectedDependencyId = keepsSelection
-        ? input.selectedDependencyId
-        : null;
-      if (
-        selectedDependencyId != null &&
-        !group.dependencies.some(
-          (dependency) => dependency.id === selectedDependencyId,
-        )
-      ) {
-        throw new AppError(400, "Phụ thuộc được chọn không thuộc nhóm này");
-      }
-
-      await dependencyRepository.updateGroup(tx, groupId, {
-        logicType: input.logicType,
-        selectionMode: input.selectionMode,
-        selectedDependencyId,
-      });
-      return {
-        target: "group_updated",
-        groupId,
-        logicType: input.logicType,
-        selectionMode: input.selectionMode,
-      };
-    },
   );
 }

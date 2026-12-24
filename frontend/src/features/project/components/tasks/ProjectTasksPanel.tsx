@@ -43,6 +43,7 @@ type Filters = {
   reporterId: number | null;
   reviewerId: number | null;
   date: string;
+  overdue: boolean;
 };
 
 const EMPTY_FILTERS: Filters = {
@@ -53,6 +54,7 @@ const EMPTY_FILTERS: Filters = {
   reporterId: null,
   reviewerId: null,
   date: "",
+  overdue: false,
 };
 
 export default function ProjectTasksPanel({
@@ -92,6 +94,31 @@ export default function ProjectTasksPanel({
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const seenSignal = useRef(0);
+  const [criticalTaskIds, setCriticalTaskIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    projectApi
+      .getSchedule(projectId, "PLAN")
+      .then((response) => {
+        if (cancelled) return;
+        setCriticalTaskIds(
+          new Set(
+            response.data.tasks
+              .filter((task) => task.isCritical)
+              .map((task) => task.taskId),
+          ),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setCriticalTaskIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, reloadKey]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -149,6 +176,7 @@ export default function ProjectTasksPanel({
           reporterId: filters.reporterId ?? undefined,
           reviewerId: filters.reviewerId ?? undefined,
           date: filters.date || undefined,
+          overdue: filters.overdue || undefined,
         });
         if (cancelled) return;
         setTasks(response.data.tasks);
@@ -258,7 +286,8 @@ export default function ProjectTasksPanel({
     filters.assigneeId != null ||
     filters.reporterId != null ||
     filters.reviewerId != null ||
-    Boolean(filters.date);
+    Boolean(filters.date) ||
+    filters.overdue;
 
   const updateFilters = (partial: Partial<Filters>) => {
     setFilters((current) => ({ ...current, ...partial }));
@@ -344,6 +373,8 @@ export default function ProjectTasksPanel({
         }
         date={filters.date}
         onDateChange={(date) => updateFilters({ date })}
+        overdue={filters.overdue}
+        onOverdueChange={(overdue) => updateFilters({ overdue })}
         view={view}
         onViewChange={setView}
         workflows={workflows}
@@ -404,6 +435,7 @@ export default function ProjectTasksPanel({
           tasks={tasks}
           language={i18n.language}
           onOpen={(taskId) => setViewingId(taskId)}
+          criticalTaskIds={criticalTaskIds}
         />
       ) : (
         <TaskGrid

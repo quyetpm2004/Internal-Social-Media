@@ -110,6 +110,7 @@ export type ProjectTab =
   | "tasks"
   | "proposals"
   | "milestones"
+  | "schedule"
   | "members"
   | "workflow"
   | "overview"

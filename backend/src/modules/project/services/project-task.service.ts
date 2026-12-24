@@ -24,7 +24,11 @@ import {
 import * as projectRepository from "@/modules/project/project.repository";
 import * as projectTaskRepository from "@/modules/project/project-task.repository";
 import type { TaskMemberWrite } from "@/modules/project/project-task.repository";
-import { createInitialDependencies } from "@/modules/project/services/project-dependency.service";
+import {
+  assertDependenciesSatisfied,
+  createInitialDependencies,
+  dependencyStatusBlocks,
+} from "@/modules/project/services/project-dependency.service";
 import type {
   CreateProjectTaskCommentInput,
   CreateProjectTaskInput,
@@ -49,6 +53,7 @@ import {
 import { AppError } from "@/shared/errors/app-error";
 import prisma from "@/shared/utils/prisma";
 import { buildTaskHistory } from "@/modules/project/services/task-history.service";
+import { todayVnDate } from "@/modules/project/services/project-overview.service";
 
 function taskTypeBelongsToWorkflow(
   taskTypeWorkflowId: number | null,
@@ -282,6 +287,7 @@ function listFilter(projectId: number, query: ProjectTaskListQuery) {
     reporterId: query.reporterId,
     reviewerId: query.reviewerId,
     date: query.date,
+    overdueBefore: query.overdue ? todayVnDate() : undefined,
   };
 }
 
@@ -350,14 +356,16 @@ async function loadDetail(projectId: number, taskId: number, userId: number) {
   if (!task) {
     throw new AppError(404, "Không tìm thấy công việc");
   }
-  const [access, approval, avatarUrls] = await Promise.all([
+  const [access, approval, avatarUrls, dependencyBlocks] = await Promise.all([
     taskAccess(projectId, userId, task),
     approvalView(projectId, userId, task),
     avatarUrlMap(task.members.map((member) => member.user.profile?.avatarKey)),
+    dependencyStatusBlocks(task.id, task.status.category),
   ]);
   const detail = mapProjectTaskDetail(task, avatarUrls, {
     ...access,
     ...approval,
+    dependencyBlocks,
   });
   detail.description = await presentDescription(detail.description);
   return detail;
@@ -558,6 +566,7 @@ export async function createTaskWithin(
     task.id,
     input.dependencies,
   );
+  await assertDependenciesSatisfied(tx, task.id, "TODO", statusCategory);
   // Lưu log
   await recordTaskCreated(
     tx,
@@ -650,6 +659,12 @@ export async function updateProjectTask(
         if (input.workflowId === current.workflowId) {
           assertStatusMove(current.workflow, current.statusId, statusId);
         }
+        await assertDependenciesSatisfied(
+          tx,
+          taskId,
+          current.status.category,
+          statusCategory,
+        );
         const completedAt = resolveCompletedAt(
           statusCategory,
           current.status.category,
@@ -932,6 +947,12 @@ export async function updateProjectTaskStatus(
 
   assertStatusMove(current.workflow, current.statusId, input.statusId);
   await assertTransitionApprover(projectId, userId, current, input.statusId);
+  await assertDependenciesSatisfied(
+    prisma,
+    taskId,
+    current.status.category,
+    status.category,
+  );
 
   const nextCompletedAt = resolveCompletedAt(
     status.category,
@@ -1141,6 +1162,12 @@ export async function rejectProjectTask(
   if (!status) {
     throw new AppError(400, "Trạng thái từ chối không hợp lệ");
   }
+  await assertDependenciesSatisfied(
+    prisma,
+    taskId,
+    current.status.category,
+    status.category,
+  );
 
   const nextCompletedAt = resolveCompletedAt(
     status.category,

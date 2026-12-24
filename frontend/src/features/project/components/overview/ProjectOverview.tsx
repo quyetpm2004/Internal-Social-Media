@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock3,
   ListTodo,
+  Route,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import BudgetMeter from "@/components/shared/dashboard/BudgetMeter";
@@ -18,12 +19,15 @@ import { projectApi } from "@/features/project/api/project.api";
 import type {
   OverviewCategory,
   OverviewPriority,
+  OverviewTimeBudget,
+  OverviewUser,
   ProjectOverviewData,
 } from "@/features/project/types/overview.type";
 import {
   getApiErrorMessages,
   toastApiError,
 } from "@/features/project-template/utils/api-error";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 const CATEGORY_COLORS: Record<OverviewCategory, string> = {
   TODO: "#94a3b8",
@@ -38,15 +42,6 @@ const PRIORITY_COLORS: Record<OverviewPriority, string> = {
   MEDIUM: "#0A6AF6",
   LOW: "#94a3b8",
 };
-
-const MEMBER_COLORS = [
-  "#0A6AF6",
-  "#7c3aed",
-  "#0891b2",
-  "#f59e0b",
-  "#e11d48",
-  "#10b981",
-];
 
 const STATUS_FALLBACK = [
   "#94a3b8",
@@ -81,15 +76,164 @@ function weekLabel(weekStart: string, index: number) {
   return `T${index + 1} (${Number(day)}/${Number(month)})`;
 }
 
+function formatFullDate(value: string | null) {
+  if (!value) return "—";
+  const [year, month, day] = value.split("-");
+  if (!year || !month || !day) return value;
+  return `${day}/${month}/${year}`;
+}
+
+function formatHours(minutes: number) {
+  return String(Math.round((minutes / 60) * 10) / 10);
+}
+
 function EmptyNote({ children }: { children: string }) {
   return <p className="py-6 text-center text-sm text-slate-400">{children}</p>;
 }
 
 type ProjectOverviewProps = {
   projectId: number;
+  onOpenSchedule: () => void;
+  onOpenTask: (taskId: number) => void;
+  onOpenTasks: () => void;
 };
 
-export default function ProjectOverview({ projectId }: ProjectOverviewProps) {
+function AssigneeCell({ assignees }: { assignees: OverviewUser[] }) {
+  const { t } = useTranslation();
+  const [first] = assignees;
+
+  if (!first) {
+    return (
+      <span className="w-36 shrink-0 text-xs text-slate-400">
+        {t("pages.projects.overviewPanel.unassigned")}
+      </span>
+    );
+  }
+
+  return (
+    <div className="flex w-36 shrink-0 items-center gap-2">
+      <MemberAvatarCard
+        userId={first.userId}
+        name={first.name}
+        avatarUrl={first.avatarUrl}
+        email={first.email}
+        departmentName={first.departmentName ?? t("common.none")}
+        position={first.positionName ?? undefined}
+        tone={first.userId}
+      />
+      <span className="min-w-0 truncate text-xs font-medium text-slate-700">
+        {first.name}
+      </span>
+      {assignees.length > 1 && (
+        <span className="shrink-0 text-[11px] font-semibold text-slate-400">
+          +{assignees.length - 1}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ViewAllButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="cursor-pointer text-xs font-semibold text-primary hover:underline"
+    >
+      {t("common.viewAll")}
+    </button>
+  );
+}
+
+function TimeBudgetCard({
+  budget,
+  onOpenSchedule,
+}: {
+  budget: OverviewTimeBudget | null;
+  onOpenSchedule: () => void;
+}) {
+  const { t } = useTranslation();
+
+  if (!budget) {
+    return <EmptyNote>{t("pages.projects.overviewPanel.timeBudgetEmpty")}</EmptyNote>;
+  }
+
+  const delay = budget.delayDays ?? 0;
+  const forecastDate = formatFullDate(budget.forecastFinish);
+  const forecast =
+    budget.scheduleStatus === "EMPTY"
+      ? t("pages.projects.overviewPanel.forecastEmpty")
+      : budget.scheduleStatus !== "OK"
+        ? t("pages.projects.overviewPanel.forecastIssue")
+        : delay > 0
+          ? t("pages.projects.overviewPanel.forecastLate", {
+              date: forecastDate,
+              count: delay,
+            })
+          : delay < 0
+            ? t("pages.projects.overviewPanel.forecastEarly", {
+                date: forecastDate,
+                count: -delay,
+              })
+            : t("pages.projects.overviewPanel.forecastOnTime", {
+                date: forecastDate,
+              });
+
+  return (
+    <div className="space-y-4">
+      <BudgetMeter
+        usedLabel={t("pages.projects.overviewPanel.elapsedDays", {
+          count: budget.elapsedDays,
+        })}
+        totalLabel={t("pages.projects.overviewPanel.totalDays", {
+          count: budget.totalDays,
+        })}
+        percent={budget.percent}
+        status={t("pages.projects.overviewPanel.remainingDays", {
+          count: budget.remainingDays,
+          date: formatFullDate(budget.deadline),
+        })}
+        over={budget.scheduleStatus === "OK" && delay > 0}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
+        <div className="min-w-0">
+          <p
+            className={
+              budget.scheduleStatus === "OK" && delay > 0
+                ? "text-sm font-semibold text-rose-600"
+                : "text-sm font-semibold text-slate-800"
+            }
+          >
+            {forecast}
+          </p>
+          {budget.scheduleStatus === "OK" && (
+            <p className="mt-0.5 text-xs text-slate-500">
+              {t("pages.projects.overviewPanel.criticalLine", {
+                count: budget.criticalCount,
+              })}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onOpenSchedule}
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+        >
+          <Route className="size-3.5" />
+          {t("pages.projects.overviewPanel.openSchedule")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function ProjectOverview({
+  projectId,
+  onOpenSchedule,
+  onOpenTask,
+  onOpenTasks,
+}: ProjectOverviewProps) {
   const { t } = useTranslation();
   const [data, setData] = useState<ProjectOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -198,8 +342,13 @@ export default function ProjectOverview({ projectId }: ProjectOverviewProps) {
           tone="emerald"
           icon={<Clock3 className="size-4" />}
           label={t("pages.projects.overviewPanel.time")}
-          value={t("pages.projects.overviewPanel.timeEmpty")}
-          hint={t("pages.projects.overviewPanel.timeEmpty")}
+          value={t("pages.projects.overviewPanel.timeValue", {
+            hours: formatHours(data.time.doneMinutes),
+          })}
+          hint={t("pages.projects.overviewPanel.timeHint", {
+            hours: formatHours(data.time.estimatedMinutes),
+            percent: data.time.percent,
+          })}
         />
       </div>
 
@@ -244,16 +393,27 @@ export default function ProjectOverview({ projectId }: ProjectOverviewProps) {
             <EmptyNote>{t("pages.projects.overviewPanel.membersEmpty")}</EmptyNote>
           ) : (
             <MeterList
-              rows={data.members.map((member, index) => ({
+              rows={data.members.map((member) => ({
                 name: member.name,
                 detail: `${member.done}/${member.assigned}`,
                 percent: member.percent,
-                color: MEMBER_COLORS[index % MEMBER_COLORS.length],
+                color: "#0A6AF6",
+                member: {
+                  userId: member.userId,
+                  avatarUrl: member.avatarUrl,
+                  email: member.email,
+                  departmentName: member.departmentName ?? t("common.none"),
+                  position: member.positionName ?? undefined,
+                  tone: member.userId,
+                },
               }))}
             />
           )}
         </DashboardCard>
-        <DashboardCard title={t("pages.projects.overviewPanel.upcoming")}>
+        <DashboardCard
+          title={t("pages.projects.overviewPanel.upcoming")}
+          extra={<ViewAllButton onClick={onOpenTasks} />}
+        >
           {data.upcoming.length === 0 ? (
             <EmptyNote>{t("pages.projects.overviewPanel.upcomingEmpty")}</EmptyNote>
           ) : (
@@ -263,6 +423,8 @@ export default function ProjectOverview({ projectId }: ProjectOverviewProps) {
                 title: task.title,
                 meta: formatDayMonth(task.dueDate),
                 tone: "slate",
+                aside: <AssigneeCell assignees={task.assignees} />,
+                onClick: () => onOpenTask(task.id),
               }))}
             />
           )}
@@ -271,17 +433,16 @@ export default function ProjectOverview({ projectId }: ProjectOverviewProps) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <DashboardCard title={t("pages.projects.overviewPanel.timeBudget")}>
-          <BudgetMeter
-            usedLabel={`${t("pages.projects.overviewPanel.used")} ${t("pages.projects.overviewPanel.timeEmpty")}`}
-            totalLabel={t("pages.projects.overviewPanel.timeEmpty")}
-            percent={0}
-            status={t("pages.projects.overviewPanel.timeBudgetEmpty")}
+          <TimeBudgetCard
+            budget={data.timeBudget}
+            onOpenSchedule={onOpenSchedule}
           />
         </DashboardCard>
         <DashboardCard
           title={t("pages.projects.overviewPanel.attention", {
             count: data.attention.total,
           })}
+          extra={<ViewAllButton onClick={onOpenTasks} />}
         >
           {data.attention.items.length === 0 ? (
             <EmptyNote>{t("pages.projects.overviewPanel.attentionEmpty")}</EmptyNote>
@@ -297,6 +458,8 @@ export default function ProjectOverview({ projectId }: ProjectOverviewProps) {
                     : "pages.projects.overviewPanel.urgentBadge",
                 ),
                 tone: task.reason === "OVERDUE" ? "rose" : "orange",
+                aside: <AssigneeCell assignees={task.assignees} />,
+                onClick: () => onOpenTask(task.id),
               }))}
             />
           )}

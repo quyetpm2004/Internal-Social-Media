@@ -1,5 +1,8 @@
 import type { ProjectPriority } from "@/features/project/types/project.type";
-import type { TaskStatusInfo } from "@/features/project/types/task.type";
+import type {
+  TaskDependencyBlock,
+  TaskStatusInfo,
+} from "@/features/project/types/task.type";
 
 const CATEGORY_COLOR: Record<TaskStatusInfo["category"], string> = {
   TODO: "#64748b",
@@ -46,4 +49,15 @@ export function formatTaskDateTime(value: string, language: string) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+export function dependencyWaitingByCategory(
+  blocks: TaskDependencyBlock[] | undefined,
+) {
+  return new Map(
+    (blocks ?? []).map((block) => [
+      block.category,
+      block.blockers.map((blocker) => blocker.code).join(", "),
+    ]),
+  );
 }

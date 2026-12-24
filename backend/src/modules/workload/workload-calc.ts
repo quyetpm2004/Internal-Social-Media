@@ -1,6 +1,10 @@
-export const MINUTES_PER_WORKDAY = 480;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import {
+  MINUTES_PER_WORKDAY,
+  countWorkingDaysBetween,
+  dayToDate,
+  isoDate,
+  utcDay,
+} from "@/shared/utils/work-calendar";
 
 export type WorkloadSource = "THIS_PROJECT" | "OTHER_PROJECT" | "DEPARTMENT";
 
@@ -33,44 +37,11 @@ export type WorkloadResult = {
   contributions: Array<{ taskId: number; minutes: number; overdue: boolean }>;
 };
 
-export function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-export function utcDay(date: Date): number {
-  return Math.floor(date.getTime() / DAY_MS);
-}
-
-function isWeekend(day: number): boolean {
-  const weekday = (day + 4) % 7;
-  return weekday === 0 || weekday === 6;
-}
-
-function isWorkingDay(day: number, holidays: ReadonlySet<number>): boolean {
-  return !isWeekend(day) && !holidays.has(day);
-}
-
-function dayToDate(day: number): Date {
-  return new Date(day * DAY_MS);
-}
-
 export function startOfWeek(date: Date): Date {
   const day = utcDay(date);
   const weekday = (day + 4) % 7;
   const offset = weekday === 0 ? 6 : weekday - 1;
   return dayToDate(day - offset);
-}
-
-function countWorkingDaysBetween(
-  startDay: number,
-  endDay: number,
-  holidays: ReadonlySet<number>,
-): number {
-  let count = 0;
-  for (let day = startDay; day <= endDay; day += 1) {
-    if (isWorkingDay(day, holidays)) count += 1;
-  }
-  return count;
 }
 
 export function levelOf(percent: number): WorkloadLevel {

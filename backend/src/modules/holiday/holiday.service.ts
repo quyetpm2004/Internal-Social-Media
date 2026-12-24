@@ -1,6 +1,6 @@
 import { AppError } from "@/shared/errors/app-error";
 import { addDays, utcDate, vietnamIso } from "@/modules/kpi/kpi.service";
-import { utcDay } from "@/modules/workload/workload-calc";
+import { utcDay } from "@/shared/utils/work-calendar";
 import * as holidayRepository from "@/modules/holiday/holiday.repository";
 import type { CreateHolidayInput } from "@/modules/holiday/holiday.schema";
 

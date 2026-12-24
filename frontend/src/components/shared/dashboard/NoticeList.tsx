@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export type NoticeTone = "rose" | "orange" | "amber" | "slate";
@@ -8,6 +9,8 @@ export type NoticeItem = {
   meta: string;
   badge?: string;
   tone: NoticeTone;
+  aside?: ReactNode;
+  onClick?: () => void;
 };
 
 const tones: Record<NoticeTone, string> = {
@@ -27,12 +30,26 @@ export default function NoticeList({ items }: NoticeListProps) {
       {items.map((item) => (
         <li
           key={item.id ?? `${item.title}-${item.meta}`}
-          className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
         >
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-slate-800">{item.title}</p>
-            <p className="text-xs text-slate-400">{item.meta}</p>
-          </div>
+          {item.onClick ? (
+            <button
+              type="button"
+              onClick={item.onClick}
+              className="group min-w-0 flex-1 cursor-pointer text-left"
+            >
+              <p className="truncate text-sm font-medium text-slate-800 group-hover:text-primary">
+                {item.title}
+              </p>
+              <p className="text-xs text-slate-400">{item.meta}</p>
+            </button>
+          ) : (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-slate-800">{item.title}</p>
+              <p className="text-xs text-slate-400">{item.meta}</p>
+            </div>
+          )}
+          {item.aside}
           {item.badge ? (
             <span
               className={cn(

@@ -7,7 +7,6 @@ import Modal from "@/components/shared/Modal";
 import Select from "@/components/shared/Select";
 import { projectApi } from "@/features/project/api/project.api";
 import type {
-  DependencyGroup,
   DependencyLagUnit,
   DependencyType,
   TaskDependency,
@@ -24,9 +23,7 @@ type DependencyFormModalProps = {
   open: boolean;
   projectId: number;
   taskId: number;
-  groups: DependencyGroup[];
   dependency: TaskDependency | null;
-  currentGroupId: number | null;
   excludedTaskIds: number[];
   onClose: () => void;
   onSaved: (view: TaskDependencyView) => void;
@@ -36,9 +33,7 @@ export default function DependencyFormModal({
   open,
   projectId,
   taskId,
-  groups,
   dependency,
-  currentGroupId,
   excludedTaskIds,
   onClose,
   onSaved,
@@ -51,7 +46,6 @@ export default function DependencyFormModal({
   const [relationshipType, setRelationshipType] = useState<DependencyType>("FS");
   const [lag, setLag] = useState("0");
   const [lagUnit, setLagUnit] = useState<DependencyLagUnit>("DAY");
-  const [groupId, setGroupId] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -62,9 +56,8 @@ export default function DependencyFormModal({
     setRelationshipType(dependency?.relationshipType ?? "FS");
     setLag(dependency ? String(dependency.lag) : "0");
     setLagUnit(dependency?.lagUnit ?? "DAY");
-    setGroupId(currentGroupId != null ? String(currentGroupId) : "");
     setError("");
-  }, [open, dependency, currentGroupId]);
+  }, [open, dependency]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,7 +111,6 @@ export default function DependencyFormModal({
       relationshipType,
       lag: lagValue,
       lagUnit,
-      groupId: groupId ? Number(groupId) : null,
     };
     setSaving(true);
     try {
@@ -261,29 +253,6 @@ export default function DependencyFormModal({
             </Select>
           </Field>
         </div>
-
-        <Field
-          label={t("pages.projects.tasks.dependencies.group")}
-          htmlFor="dependency-group"
-        >
-          <Select
-            id="dependency-group"
-            value={groupId}
-            onChange={(event) => setGroupId(event.target.value)}
-          >
-            <option value="">
-              {t("pages.projects.tasks.dependencies.newGroup")}
-            </option>
-            {groups.map((group, index) => (
-              <option key={group.id} value={group.id}>
-                {t("pages.projects.tasks.dependencies.groupName", {
-                  index: index + 1,
-                })}{" "}
-                · {t(`pages.projects.tasks.dependencies.logic.${group.logicType}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>

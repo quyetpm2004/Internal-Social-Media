@@ -27,11 +27,13 @@ import type {
 } from "@/features/project/types/project.type";
 import type { ProjectOverviewData } from "@/features/project/types/overview.type";
 import type {
-  CreateDependencyGroupPayload,
+  ProjectSchedule,
+  ScheduleMode,
+} from "@/features/project/types/schedule.type";
+import type {
   NewDependencyPayload,
   SaveDependencyPayload,
   TaskDependencyView,
-  UpdateDependencyGroupPayload,
 } from "@/features/project/types/dependency.type";
 import type {
   MilestoneList,
@@ -75,6 +77,13 @@ export const projectApi = {
   getOverview(projectId: number) {
     return axiosClient.get<ApiResponse<ProjectOverviewData>>(
       `/projects/${projectId}/overview`,
+    );
+  },
+
+  getSchedule(projectId: number, mode: ScheduleMode) {
+    return axiosClient.get<ApiResponse<ProjectSchedule>>(
+      `/projects/${projectId}/schedule`,
+      { params: { mode } },
     );
   },
 
@@ -449,29 +458,6 @@ export const projectApi = {
   ) {
     return axiosClient.delete<ApiResponse<TaskDependencyView>>(
       `/projects/${projectId}/tasks/${taskId}/dependencies/${dependencyId}`,
-    );
-  },
-
-  createDependencyGroup(
-    projectId: number,
-    taskId: number,
-    data: CreateDependencyGroupPayload,
-  ) {
-    return axiosClient.post<ApiResponse<TaskDependencyView>>(
-      `/projects/${projectId}/tasks/${taskId}/dependency-groups`,
-      data,
-    );
-  },
-
-  updateDependencyGroup(
-    projectId: number,
-    taskId: number,
-    groupId: number,
-    data: UpdateDependencyGroupPayload,
-  ) {
-    return axiosClient.patch<ApiResponse<TaskDependencyView>>(
-      `/projects/${projectId}/tasks/${taskId}/dependency-groups/${groupId}`,
-      data,
     );
   },
 

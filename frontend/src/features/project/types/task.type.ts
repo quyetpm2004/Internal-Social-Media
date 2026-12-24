@@ -103,6 +103,7 @@ export type TaskListParams = {
   reporterId?: number;
   reviewerId?: number;
   date?: string;
+  overdue?: boolean;
 };
 
 export type SaveTaskPayload = {
@@ -152,6 +153,18 @@ export type TaskApprovalAction = {
   rejectStatus: TaskStatusInfo;
 };
 
+export type TaskDependencyBlocker = {
+  taskId: number;
+  code: string;
+  title: string;
+  relationshipType: "FS" | "SS" | "FF" | "SF";
+};
+
+export type TaskDependencyBlock = {
+  category: TaskStatusInfo["category"];
+  blockers: TaskDependencyBlocker[];
+};
+
 export type TaskDetail = {
   id: number;
   code: string;
@@ -164,6 +177,7 @@ export type TaskDetail = {
   workflow: TaskWorkflowInfo;
   status: TaskStatusInfo;
   statusOptions: TaskStatusInfo[];
+  dependencyBlocks?: TaskDependencyBlock[];
   approvalActions?: TaskApprovalAction[];
   priority: ProjectPriority;
   startDate: string | null;

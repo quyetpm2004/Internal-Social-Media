@@ -1222,6 +1222,62 @@
       "members": "Members",
       "yes": "Yes",
       "no": "No",
+      "schedulePanel": {
+        "title": "Schedule and critical path",
+        "loadFailed": "Could not load the project schedule",
+        "empty": "This project has no tasks to schedule yet.",
+        "critical": "Critical",
+        "dataDate": "Calculated from {{date}}.",
+        "pathsTruncated": "There are too many critical paths; only the first 100 are shown.",
+        "mode": {
+          "PLAN": "Planned",
+          "ACTUAL": "Actual"
+        },
+        "modeHint": {
+          "PLAN": "Based on dependencies and planned durations, with every task able to start on the project start date.",
+          "ACTUAL": "Finished tasks keep their completion date; the remaining tasks cannot start before today."
+        },
+        "summary": {
+          "finish": "Expected finish",
+          "finishHint": "Starts {{date}}",
+          "duration": "Total duration",
+          "durationValue": "{{count}} days",
+          "durationHint": "Working days, excluding weekends and holidays",
+          "delay": "Against deadline",
+          "delayLate": "{{count}} days late",
+          "delayEarly": "{{count}} days early",
+          "delayOnTime": "On time",
+          "delayHint": "Project deadline {{date}}",
+          "critical": "Critical tasks",
+          "criticalHint": "{{count}} tasks missing duration data"
+        },
+        "gantt": {
+          "title": "Gantt chart",
+          "legendCritical": "Critical",
+          "legendNormal": "Normal",
+          "legendFloat": "Float",
+          "legendDone": "Done"
+        },
+        "table": {
+          "task": "Task",
+          "duration": "Duration (days)",
+          "earlyStart": "Early start",
+          "earlyFinish": "Early finish",
+          "lateStart": "Late start",
+          "lateFinish": "Late finish",
+          "float": "Float (days)",
+          "variance": "Vs. due date (days)",
+          "missingShort": "Estimated",
+          "missingDuration": "This task has no start/due date or estimate, so it counts as 1 day"
+        },
+        "issues": {
+          "openTask": "Open task",
+          "CYCLE": {
+            "title": "Dependencies form a loop",
+            "description": "The tasks below wait on each other, so no schedule is possible. Remove one dependency in the loop."
+          }
+        }
+      },
       "overviewPanel": {
         "title": "Project overview",
         "subtitle": "Task progress and how work is spread across the project",
@@ -1232,8 +1288,8 @@
         "inProgressHint": "{{count}} to do",
         "overdue": "Overdue",
         "overdueHint": "{{count}} urgent",
-        "time": "Time",
-        "timeHint": "{{hours}} estimated",
+        "time": "Effort completed",
+        "timeHint": "Of {{hours}} h estimated ({{percent}}%)",
         "overall": "Overall progress",
         "prioritySplit": "Priority breakdown",
         "weekly": "Weekly progress",
@@ -1259,13 +1315,26 @@
           "IN_PROGRESS": "In progress",
           "DONE": "Done",
           "CANCELLED": "Cancelled"
-        }
+        },
+        "timeValue": "{{hours}} h",
+        "elapsedDays": "{{count}} days elapsed",
+        "totalDays": "{{count}} working days",
+        "remainingDays": "{{count}} working days left until {{date}}",
+        "forecastLate": "Forecast finish {{date}}, {{count}} days late",
+        "forecastEarly": "Forecast finish {{date}}, {{count}} days early",
+        "forecastOnTime": "Forecast finish {{date}}, on time",
+        "forecastEmpty": "No tasks to forecast a finish date",
+        "forecastIssue": "Cannot forecast: task dependencies have errors",
+        "criticalLine": "{{count}} critical tasks, based on actual progress",
+        "unassigned": "Unassigned",
+        "openSchedule": "View schedule"
       },
       "tabs": {
         "chat": "Chat",
         "phases": "Phases",
         "tasks": "Tasks",
         "milestones": "Milestones",
+        "schedule": "Schedule",
         "members": "Members",
         "workflow": "Workflow",
         "overview": "Overview",
@@ -1387,6 +1456,7 @@
         "reporter": "Reporter",
         "reviewer": "Reviewer",
         "date": "Date",
+        "overdueFilter": "Overdue",
         "filter": "Filter",
         "filterTitle": "Filters",
         "searchMember": "Search members...",
@@ -1557,7 +1627,9 @@
             "files": "Files"
           },
           "imagesEmpty": "No images in the description",
-          "filesEmpty": "No files attached"
+          "filesEmpty": "No files attached",
+          "dependencyWaiting": "waiting for {{codes}}",
+          "dependencyBlockedHint": "Cannot move to {{status}} yet: waiting for {{codes}}"
         },
         "dependencies": {
           "predecessors": "Predecessors",
@@ -1567,11 +1639,6 @@
           "add": "Add dependency",
           "edit": "Edit",
           "delete": "Delete",
-          "mergeGroup": "Group",
-          "groupSettings": "Group settings",
-          "groupName": "Group {{index}}",
-          "selected": "Selected",
-          "noSelection": "No dependency selected",
           "createTitle": "Add dependency",
           "editTitle": "Edit dependency",
           "predecessor": "Predecessor task",
@@ -1599,29 +1666,9 @@
             "DAY": "days",
             "HOUR": "hours"
           },
-          "group": "Condition group",
-          "newGroup": "New group (All)",
-          "logicLabel": "Condition",
-          "logic": {
-            "AND": "All (AND)",
-            "OR": "Any one (OR)"
-          },
-          "modeLabel": "Selection",
-          "mode": {
-            "MANUAL": "Manual",
-            "AUTO": "Automatic"
-          },
-          "groupCreateTitle": "Group dependencies",
-          "groupEditTitle": "Group settings",
-          "groupHint": "Groups of the same task are always combined with AND",
-          "groupMembers": "Dependencies in group",
-          "groupPickRequired": "Pick at least one dependency",
-          "selectedLabel": "Dependency in use",
           "created": "Dependency added",
           "updated": "Dependency updated",
           "deleted": "Dependency deleted",
-          "groupCreated": "Group created",
-          "groupUpdated": "Group updated",
           "deleteTitle": "Delete dependency",
           "deleteDescription": "Remove the dependency on {{code}}?",
           "sectionTitle": "Dependencies",

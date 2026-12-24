@@ -1,6 +1,11 @@
 import prisma from "@/shared/utils/prisma";
 import { recordEvent, type AuditEventInput } from "@/shared/audit";
-import { Prisma, ProjectPriority, TemplateTaskRole } from "@prisma/client";
+import {
+  Prisma,
+  ProjectPriority,
+  TemplateTaskRole,
+  WorkflowStatusCategory,
+} from "@prisma/client";
 
 export type TaskListFilter = {
   projectId: number;
@@ -13,6 +18,7 @@ export type TaskListFilter = {
   reporterId?: number;
   reviewerId?: number;
   date?: string;
+  overdueBefore?: Date;
 };
 
 const userSelect = {
@@ -210,6 +216,19 @@ export function buildTaskWhere(
   }
   if (filter.date) {
     and.push(dateWhere(filter.date));
+  }
+  if (filter.overdueBefore) {
+    and.push({
+      dueDate: { lt: filter.overdueBefore },
+      status: {
+        category: {
+          notIn: [
+            WorkflowStatusCategory.DONE,
+            WorkflowStatusCategory.CANCELLED,
+          ],
+        },
+      },
+    });
   }
 
   return { AND: and };

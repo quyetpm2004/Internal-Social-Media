@@ -19,7 +19,7 @@ const tones: Record<StatTone, { card: string; icon: string }> = {
 type StatCardProps = {
   label: string;
   value: string;
-  hint: string;
+  hint?: string;
   icon: ReactNode;
   tone: StatTone;
 };
@@ -49,7 +49,7 @@ export default function StatCard({
         </span>
       </div>
       <p className="mt-3 text-3xl font-bold tracking-tight">{value}</p>
-      <p className="mt-1 text-xs font-medium opacity-75">{hint}</p>
+      {hint && <p className="mt-1 text-xs font-medium opacity-75">{hint}</p>}
     </article>
   );
 }

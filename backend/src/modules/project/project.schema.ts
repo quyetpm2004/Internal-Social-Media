@@ -94,6 +94,12 @@ export const projectOverviewQuerySchema = z.object({
 
 export type ProjectOverviewQuery = z.infer<typeof projectOverviewQuerySchema>;
 
+export const projectScheduleQuerySchema = z.object({
+  mode: z.enum(["PLAN", "ACTUAL"]).optional().default("PLAN"),
+});
+
+export type ProjectScheduleQuery = z.infer<typeof projectScheduleQuerySchema>;
+
 export const projectMemberUserParamsSchema = z.object({
   id: z.coerce.number().int().positive("ID dự án không hợp lệ"),
   userId: z.coerce.number().int().positive("ID người dùng không hợp lệ"),
@@ -434,6 +440,10 @@ export const projectTaskListQuerySchema = z.object({
   reporterId: z.coerce.number().int().positive().optional(),
   reviewerId: z.coerce.number().int().positive().optional(),
   date: taskDateSchema.optional(),
+  overdue: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
 });
 
 export const saveProjectTaskSchema = z.object({
@@ -576,15 +586,6 @@ export const taskDependencyParamsSchema = z.object({
     .positive("ID quan hệ phụ thuộc không hợp lệ"),
 });
 
-export const dependencyGroupParamsSchema = z.object({
-  id: z.coerce.number().int().positive("ID dự án không hợp lệ"),
-  taskId: z.coerce.number().int().positive("ID công việc không hợp lệ"),
-  groupId: z.coerce.number().int().positive("ID nhóm điều kiện không hợp lệ"),
-});
-
-const dependencyLogicSchema = z.enum(["AND", "OR"]);
-const dependencySelectionModeSchema = z.enum(["MANUAL", "AUTO"]);
-
 export const saveTaskDependencySchema = z.object({
   predecessorTaskId: z
     .number()
@@ -598,27 +599,9 @@ export const saveTaskDependencySchema = z.object({
     .multipleOf(0.01, "Độ trễ tối đa 2 chữ số thập phân")
     .default(0),
   lagUnit: z.enum(["DAY", "HOUR"]).default("DAY"),
-  groupId: z.number().int().positive().nullable().default(null),
 });
 
-export const createDependencyGroupSchema = z.object({
-  logicType: dependencyLogicSchema,
-  selectionMode: dependencySelectionModeSchema.default("MANUAL"),
-  dependencyIds: z
-    .array(z.number().int().positive())
-    .min(1, "Chọn ít nhất một quan hệ phụ thuộc")
-    .max(50, "Tối đa 50 quan hệ phụ thuộc mỗi nhóm"),
-});
-
-export const updateDependencyGroupSchema = z.object({
-  logicType: dependencyLogicSchema,
-  selectionMode: dependencySelectionModeSchema,
-  selectedDependencyId: z.number().int().positive().nullable(),
-});
-
-export const newTaskDependencySchema = saveTaskDependencySchema.omit({
-  groupId: true,
-});
+export const newTaskDependencySchema = saveTaskDependencySchema;
 
 export const createProjectTaskSchema = saveProjectTaskSchema.extend({
   dependencies: z
@@ -630,9 +613,3 @@ export const createProjectTaskSchema = saveProjectTaskSchema.extend({
 export type NewTaskDependencyInput = z.infer<typeof newTaskDependencySchema>;
 export type CreateProjectTaskInput = z.infer<typeof createProjectTaskSchema>;
 export type SaveTaskDependencyInput = z.infer<typeof saveTaskDependencySchema>;
-export type CreateDependencyGroupInput = z.infer<
-  typeof createDependencyGroupSchema
->;
-export type UpdateDependencyGroupInput = z.infer<
-  typeof updateDependencyGroupSchema
->;

@@ -25,6 +25,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  Route,
   Sparkles,
   UserRound,
   Users,
@@ -42,6 +43,7 @@ import ReassignManagerModal from "@/features/project/components/ReassignManagerM
 import ProjectMembersPanel from "@/features/project/components/members/ProjectMembersPanel";
 import ProjectMilestonesPanel from "@/features/project/components/planning/ProjectMilestonesPanel";
 import ProjectPhasesPanel from "@/features/project/components/planning/ProjectPhasesPanel";
+import ProjectSchedulePanel from "@/features/project/components/schedule/ProjectSchedulePanel";
 import ProjectTasksPanel from "@/features/project/components/tasks/ProjectTasksPanel";
 import ProposalsPanel from "@/features/project/components/proposals/ProposalsPanel";
 import ProjectOverview from "@/features/project/components/overview/ProjectOverview";
@@ -72,6 +74,7 @@ const TABS: ProjectTab[] = [
   "workflow",
   "phases",
   "milestones",
+  "schedule",
   "info",
 ];
 
@@ -135,6 +138,13 @@ const TAB_STYLE: Record<
     active: "bg-amber-100 text-amber-700",
     text: "text-amber-700",
     line: "border-amber-500",
+  },
+  schedule: {
+    icon: Route,
+    idle: "bg-orange-50 text-orange-600",
+    active: "bg-orange-100 text-orange-700",
+    text: "text-orange-700",
+    line: "border-orange-500",
   },
   info: {
     icon: Info,
@@ -632,7 +642,18 @@ export default function ProjectDetailPage() {
             )}
           </section>
         ) : tab === "overview" ? (
-          <ProjectOverview projectId={project.id} />
+          <ProjectOverview
+            projectId={project.id}
+            onOpenSchedule={() => setTab("schedule")}
+            onOpenTask={(taskId) => {
+              setTab("tasks");
+              setSearchParams({ tab: "tasks", task: String(taskId) });
+            }}
+            onOpenTasks={() => {
+              setTab("tasks");
+              setSearchParams({ tab: "tasks" });
+            }}
+          />
         ) : tab === "members" ? (
           <ProjectMembersPanel
             projectId={project.id}
@@ -661,6 +682,14 @@ export default function ProjectDetailPage() {
           <ProjectPhasesPanel projectId={project.id} />
         ) : tab === "milestones" ? (
           <ProjectMilestonesPanel projectId={project.id} />
+        ) : tab === "schedule" ? (
+          <ProjectSchedulePanel
+            projectId={project.id}
+            onOpenTask={(taskId) => {
+              setTab("tasks");
+              setSearchParams({ tab: "tasks", task: String(taskId) });
+            }}
+          />
         ) : (
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center">
             <p className="text-base font-semibold text-slate-800">

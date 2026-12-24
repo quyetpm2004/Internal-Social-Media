@@ -2,10 +2,9 @@ import prisma from "@/shared/utils/prisma";
 import {
   Prisma,
   TaskDependencyLagUnit,
-  TaskDependencyLogic,
-  TaskDependencySelectionMode,
   TaskDependencyType,
 } from "@prisma/client";
+import type { GateDependency } from "@/modules/project/dependency-gate";
 
 const dependencyTaskSelect = {
   id: true,
@@ -29,40 +28,58 @@ const dependencyFieldsSelect = {
   lagUnit: true,
 } satisfies Prisma.TaskDependencySelect;
 
-export const dependencyGroupSelect = {
-  id: true,
-  taskId: true,
-  logicType: true,
-  selectionMode: true,
-  selectedDependencyId: true,
-  dependencies: {
-    orderBy: { id: "asc" },
-    select: {
-      ...dependencyFieldsSelect,
-      predecessor: { select: dependencyTaskSelect },
-    },
-  },
-} satisfies Prisma.TaskDependencyGroupSelect;
+export const dependencyPredecessorSelect = {
+  ...dependencyFieldsSelect,
+  predecessor: { select: dependencyTaskSelect },
+} satisfies Prisma.TaskDependencySelect;
 
 export const dependencySuccessorSelect = {
   ...dependencyFieldsSelect,
   successor: { select: dependencyTaskSelect },
 } satisfies Prisma.TaskDependencySelect;
 
-export type DependencyGroupRow = Prisma.TaskDependencyGroupGetPayload<{
-  select: typeof dependencyGroupSelect;
+export type DependencyPredecessorRow = Prisma.TaskDependencyGetPayload<{
+  select: typeof dependencyPredecessorSelect;
 }>;
 
 export type DependencySuccessorRow = Prisma.TaskDependencyGetPayload<{
   select: typeof dependencySuccessorSelect;
 }>;
 
-export function listTaskGroups(taskId: number) {
-  return prisma.taskDependencyGroup.findMany({
-    where: { taskId },
+export function listTaskPredecessors(taskId: number) {
+  return prisma.taskDependency.findMany({
+    where: { successorTaskId: taskId },
     orderBy: { id: "asc" },
-    select: dependencyGroupSelect,
+    select: dependencyPredecessorSelect,
   });
+}
+
+export async function listGateDependencies(
+  client: Prisma.TransactionClient,
+  taskId: number,
+): Promise<GateDependency[]> {
+  const rows = await client.taskDependency.findMany({
+    where: { successorTaskId: taskId },
+    orderBy: { id: "asc" },
+    select: {
+      relationshipType: true,
+      predecessor: {
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          status: { select: { category: true } },
+        },
+      },
+    },
+  });
+  return rows.map((row) => ({
+    predecessorTaskId: row.predecessor.id,
+    code: row.predecessor.code,
+    title: row.predecessor.title,
+    relationshipType: row.relationshipType,
+    predecessorCategory: row.predecessor.status.category,
+  }));
 }
 
 export function listTaskSuccessors(taskId: number) {
@@ -70,14 +87,6 @@ export function listTaskSuccessors(taskId: number) {
     where: { predecessorTaskId: taskId },
     orderBy: { id: "asc" },
     select: dependencySuccessorSelect,
-  });
-}
-
-export function listProjectGroups(projectId: number) {
-  return prisma.taskDependencyGroup.findMany({
-    where: { task: { projectId } },
-    orderBy: { id: "asc" },
-    select: dependencyGroupSelect,
   });
 }
 
@@ -92,72 +101,17 @@ export function findTaskInProject(
   });
 }
 
-export function findGroup(tx: Prisma.TransactionClient, groupId: number) {
-  return tx.taskDependencyGroup.findUnique({
-    where: { id: groupId },
-    select: {
-      id: true,
-      taskId: true,
-      logicType: true,
-      dependencies: { select: { id: true } },
-    },
-  });
-}
-
-export function findDependencies(
+export function findDependency(
   tx: Prisma.TransactionClient,
-  dependencyIds: number[],
+  dependencyId: number,
 ) {
-  return tx.taskDependency.findMany({
-    where: { id: { in: dependencyIds } },
-    select: {
-      id: true,
-      groupId: true,
-      successorTaskId: true,
-      selectedBy: { select: { id: true } },
-    },
-  });
-}
-
-export function createGroup(
-  tx: Prisma.TransactionClient,
-  data: {
-    taskId: number;
-    logicType: TaskDependencyLogic;
-    selectionMode: TaskDependencySelectionMode;
-  },
-) {
-  return tx.taskDependencyGroup.create({ data, select: { id: true } });
-}
-
-export function updateGroup(
-  tx: Prisma.TransactionClient,
-  groupId: number,
-  data: {
-    logicType: TaskDependencyLogic;
-    selectionMode: TaskDependencySelectionMode;
-    selectedDependencyId: number | null;
-  },
-) {
-  return tx.taskDependencyGroup.update({
-    where: { id: groupId },
-    data,
-    select: { id: true },
-  });
-}
-
-export function clearGroupSelection(
-  tx: Prisma.TransactionClient,
-  dependencyIds: number[],
-) {
-  return tx.taskDependencyGroup.updateMany({
-    where: { selectedDependencyId: { in: dependencyIds } },
-    data: { selectedDependencyId: null },
+  return tx.taskDependency.findUnique({
+    where: { id: dependencyId },
+    select: { id: true, successorTaskId: true },
   });
 }
 
 export type DependencyWrite = {
-  groupId: number;
   predecessorTaskId: number;
   relationshipType: TaskDependencyType;
   lag: number;
@@ -183,31 +137,11 @@ export function updateDependency(
   });
 }
 
-export function moveDependencies(
-  tx: Prisma.TransactionClient,
-  dependencyIds: number[],
-  groupId: number,
-) {
-  return tx.taskDependency.updateMany({
-    where: { id: { in: dependencyIds } },
-    data: { groupId },
-  });
-}
-
 export function deleteDependency(
   tx: Prisma.TransactionClient,
   dependencyId: number,
 ) {
   return tx.taskDependency.delete({ where: { id: dependencyId } });
-}
-
-export function deleteEmptyGroups(
-  tx: Prisma.TransactionClient,
-  groupIds: number[],
-) {
-  return tx.taskDependencyGroup.deleteMany({
-    where: { id: { in: groupIds }, dependencies: { none: {} } },
-  });
 }
 
 export function listProjectDependencyEdges(
@@ -219,12 +153,6 @@ export function listProjectDependencyEdges(
     select: {
       predecessorTaskId: true,
       successorTaskId: true,
-      group: {
-        select: {
-          logicType: true,
-          _count: { select: { dependencies: true } },
-        },
-      },
     },
   });
 }

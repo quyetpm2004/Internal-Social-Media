@@ -72,6 +72,15 @@ export function listWeekActivity(
   });
 }
 
+const memberUserSelect = {
+  id: true,
+  fullName: true,
+  email: true,
+  profile: { select: { avatarKey: true } },
+  department: { select: { name: true } },
+  position: { select: { name: true } },
+} satisfies Prisma.UserSelect;
+
 export function listAssigneeRows(where: Prisma.TaskWhereInput) {
   return prisma.taskMember.findMany({
     where: {
@@ -80,7 +89,7 @@ export function listAssigneeRows(where: Prisma.TaskWhereInput) {
     },
     select: {
       userId: true,
-      user: { select: { fullName: true } },
+      user: { select: memberUserSelect },
       task: {
         select: {
           id: true,
@@ -97,6 +106,11 @@ const taskNoticeSelect = {
   title: true,
   dueDate: true,
   priority: true,
+  members: {
+    where: { taskRole: "ASSIGNEE" },
+    orderBy: { id: "asc" },
+    select: { user: { select: memberUserSelect } },
+  },
 } satisfies Prisma.TaskSelect;
 
 export function listUpcomingTasks(where: Prisma.TaskWhereInput, take: number) {
@@ -176,6 +190,19 @@ export function countUrgentOpen(where: Prisma.TaskWhereInput) {
       ...where,
       priority: ProjectPriority.URGENT,
       status: { category: { notIn: CLOSED_CATEGORIES } },
+    },
+  });
+}
+
+export function listEstimateRows(where: Prisma.TaskWhereInput) {
+  return prisma.task.findMany({
+    where: {
+      ...where,
+      status: { category: { not: WorkflowStatusCategory.CANCELLED } },
+    },
+    select: {
+      estimatedMinutes: true,
+      status: { select: { category: true } },
     },
   });
 }

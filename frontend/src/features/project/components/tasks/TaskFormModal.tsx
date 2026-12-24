@@ -13,7 +13,10 @@ import Modal from "@/components/shared/Modal";
 import Select from "@/components/shared/Select";
 import { projectApi } from "@/features/project/api/project.api";
 import DependencyDraftEditor from "@/features/project/components/tasks/DependencyDraftEditor";
-import { formatTaskCreated } from "@/features/project/components/tasks/task-display";
+import {
+  dependencyWaitingByCategory,
+  formatTaskCreated,
+} from "@/features/project/components/tasks/task-display";
 import type { NewDependencyPayload } from "@/features/project/types/dependency.type";
 import {
   buildDependencyPayloads,
@@ -238,6 +241,12 @@ export default function TaskFormModal({
           : null,
       )
     : [];
+  const waitingByCategory = dependencyWaitingByCategory(
+    mode === "detail" ? detail?.dependencyBlocks : undefined,
+  );
+  const firstBlocked = statuses.find((status) =>
+    waitingByCategory.has(status.category),
+  );
   const typeOptions = taskTypes.filter(
     (taskType) =>
       taskType.isActive && taskTypeMatchesWorkflow(taskType, selectedWorkflow),
@@ -936,12 +945,29 @@ export default function TaskFormModal({
                   onChange={(event) => patch({ statusId: event.target.value })}
                 >
                   <option value="">{t("pages.projects.tasks.form.pickStatus")}</option>
-                  {statuses.map((status) => (
-                    <option key={status.id} value={status.id}>
-                      {status.name}
-                    </option>
-                  ))}
+                  {statuses.map((status) => {
+                    const waiting = waitingByCategory.get(status.category);
+                    return (
+                      <option
+                        key={status.id}
+                        value={status.id}
+                        disabled={Boolean(waiting)}
+                      >
+                        {waiting
+                          ? `${status.name} (${t("pages.projects.tasks.detail.dependencyWaiting", { codes: waiting })})`
+                          : status.name}
+                      </option>
+                    );
+                  })}
                 </Select>
+                {!readOnly && firstBlocked && (
+                  <p className="mt-1 text-xs text-amber-600">
+                    {t("pages.projects.tasks.detail.dependencyBlockedHint", {
+                      status: firstBlocked.name,
+                      codes: waitingByCategory.get(firstBlocked.category),
+                    })}
+                  </p>
+                )}
               </Field>
 
               <Field

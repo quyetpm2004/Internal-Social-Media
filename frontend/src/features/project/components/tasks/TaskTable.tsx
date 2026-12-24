@@ -13,12 +13,14 @@ type TaskTableProps = {
   tasks: TaskListItem[];
   language: string;
   onOpen: (taskId: number) => void;
+  criticalTaskIds?: ReadonlySet<number>;
 };
 
 export default function TaskTable({
   tasks,
   language,
   onOpen,
+  criticalTaskIds,
 }: TaskTableProps) {
   const { t } = useTranslation();
 
@@ -49,7 +51,14 @@ export default function TaskTable({
             >
               <td className="px-4 py-3">
                 <p className="font-semibold text-slate-900">{task.title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{task.code}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                  {task.code}
+                  {criticalTaskIds?.has(task.id) && (
+                    <span className="rounded-full bg-rose-100 px-1.5 py-px text-[10px] font-semibold text-rose-700">
+                      {t("pages.projects.schedulePanel.critical")}
+                    </span>
+                  )}
+                </p>
               </td>
               <td className="px-3 py-3 text-slate-700">{task.taskType.name}</td>
               <td className="px-3 py-3 text-slate-700">{task.workflow.name}</td>

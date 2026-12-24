@@ -4,8 +4,10 @@ import * as projectDependencyService from "@/modules/project/services/project-de
 import * as projectMemberService from "@/modules/project/services/project-member.service";
 import * as projectOverviewService from "@/modules/project/services/project-overview.service";
 import * as projectPlanningService from "@/modules/project/services/project-planning.service";
+import * as projectScheduleService from "@/modules/project/services/project-schedule.service";
 import * as projectTaskService from "@/modules/project/services/project-task.service";
 import * as projectWorkflowService from "@/modules/project/services/project-workflow.service";
+import type { ProjectScheduleQuery } from "@/modules/project/project.schema";
 import { AppError } from "@/shared/errors/app-error";
 
 function requireUserId(req: Request) {
@@ -71,6 +73,19 @@ export async function getProjectOverview(req: Request, res: Response) {
   );
   res.status(200).json({
     message: "Lấy tổng quan dự án thành công",
+    data,
+  });
+}
+
+export async function getProjectSchedule(req: Request, res: Response) {
+  const query = req.validated as ProjectScheduleQuery;
+  const data = await projectScheduleService.getProjectSchedule(
+    Number(req.params.id),
+    requireUserId(req),
+    query.mode,
+  );
+  res.status(200).json({
+    message: "Lấy lịch trình dự án thành công",
     data,
   });
 }
@@ -577,17 +592,6 @@ export async function deleteProjectTask(req: Request, res: Response) {
   });
 }
 
-export async function getProjectDependencies(req: Request, res: Response) {
-  const data = await projectDependencyService.getProjectDependencies(
-    Number(req.params.id),
-    requireUserId(req),
-  );
-  res.status(200).json({
-    message: "Lấy quan hệ phụ thuộc thành công",
-    data,
-  });
-}
-
 export async function getTaskDependencies(req: Request, res: Response) {
   const data = await projectDependencyService.getTaskDependencies(
     Number(req.params.id),
@@ -636,33 +640,6 @@ export async function deleteTaskDependency(req: Request, res: Response) {
   );
   res.status(200).json({
     message: "Xóa quan hệ phụ thuộc thành công",
-    data,
-  });
-}
-
-export async function createDependencyGroup(req: Request, res: Response) {
-  const data = await projectDependencyService.createDependencyGroup(
-    Number(req.params.id),
-    Number(req.params.taskId),
-    requireUserId(req),
-    req.validated,
-  );
-  res.status(201).json({
-    message: "Tạo nhóm điều kiện thành công",
-    data,
-  });
-}
-
-export async function updateDependencyGroup(req: Request, res: Response) {
-  const data = await projectDependencyService.updateDependencyGroup(
-    Number(req.params.id),
-    Number(req.params.taskId),
-    Number(req.params.groupId),
-    requireUserId(req),
-    req.validated,
-  );
-  res.status(200).json({
-    message: "Cập nhật nhóm điều kiện thành công",
     data,
   });
 }
