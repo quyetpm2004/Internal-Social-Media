@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -72,8 +72,12 @@ export default function ProjectTemplateListPage() {
     }
   };
 
-  useEffect(() => {
+  const loadTemplates = useEffectEvent(() => {
     fetchTemplates();
+  });
+
+  useEffect(() => {
+    loadTemplates();
   }, [page]);
 
   const handleSearch = (e: React.FormEvent) => {

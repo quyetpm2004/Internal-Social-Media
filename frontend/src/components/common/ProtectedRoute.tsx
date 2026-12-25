@@ -1,24 +1,15 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { authApi } from "@/features/auth/api/auth.api";
 
+const subscribeHydration = (onChange: () => void) =>
+  useAuthStore.persist.onFinishHydration(onChange);
+
+const getHydrated = () => useAuthStore.persist.hasHydrated();
+
 function useAuthHydrated() {
-  const [hydrated, setHydrated] = useState(() =>
-    useAuthStore.persist.hasHydrated(),
-  );
-
-  useEffect(() => {
-    if (useAuthStore.persist.hasHydrated()) {
-      setHydrated(true);
-    }
-
-    return useAuthStore.persist.onFinishHydration(() => {
-      setHydrated(true);
-    });
-  }, []);
-
-  return hydrated;
+  return useSyncExternalStore(subscribeHydration, getHydrated, getHydrated);
 }
 
 export default function ProtectedRoute() {

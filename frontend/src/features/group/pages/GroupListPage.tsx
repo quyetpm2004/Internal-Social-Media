@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import GroupCard from "@/features/group/components/group-list/GroupCard";
 import GroupFilter from "@/features/group/components/group-list/GroupFilter";
@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Users } from "lucide-react";
+import { getErrorMessage } from "@/utils/get-error-message";
 
 const GroupListSkeleton = () => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" aria-hidden>
@@ -61,12 +62,10 @@ const GroupListPage = () => {
 
       setTotalPages(response.data.pagination.totalPages);
       setTotalCount(response.data.pagination.total);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to fetch groups:", error);
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
+        getErrorMessage(error, t("common.genericError"));
       toast.error(message);
     } finally {
       setLoading(false);
@@ -74,8 +73,12 @@ const GroupListPage = () => {
   };
 
   // fetch when filter/page changes
-  useEffect(() => {
+  const loadGroups = useEffectEvent(() => {
     fetchGroups();
+  });
+
+  useEffect(() => {
+    loadGroups();
   }, [filter, currentPage]);
 
   const handleFilterChange = (value: string) => {
@@ -101,12 +104,10 @@ const GroupListPage = () => {
       });
       setOnCreateGroupOpen(false);
       await fetchGroups();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to create group:", error);
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
+        getErrorMessage(error, t("common.genericError"));
       toast.error(message);
     }
   };
@@ -116,12 +117,10 @@ const GroupListPage = () => {
       const response = await groupApi.joinGroup(groupId);
       await fetchGroups();
       toast.success(response.message);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Cannot join this group: ", error);
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
+        getErrorMessage(error, t("common.genericError"));
       toast.error(message);
     }
   };

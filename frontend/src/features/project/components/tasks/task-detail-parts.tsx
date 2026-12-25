@@ -22,7 +22,7 @@ import {
   uploadTaskFiles,
 } from "@/features/project/utils/upload-task-file";
 import { toastApiError } from "@/features/project-template/utils/api-error";
-import { getDefaultAvatarUrl } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 const MAX_COMMENT_FILES = 10;
 
@@ -35,10 +35,15 @@ export function PersonLine({
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <img
-        src={person.avatarUrl || getDefaultAvatarUrl(person.fullName)}
-        alt=""
-        className="size-6 shrink-0 rounded-full object-cover"
+      <MemberAvatarCard
+        userId={person.userId}
+        name={person.fullName}
+        avatarUrl={person.avatarUrl}
+        email={person.email}
+        departmentName={person.departmentName}
+        position={person.positionName ?? undefined}
+        tone={person.userId}
+        className="size-6 shrink-0"
       />
       <span className="min-w-0">
         <span className="block truncate">{person.fullName}</span>
@@ -245,13 +250,15 @@ export function TaskCommentsPanel({
         <ul className="space-y-4">
           {comments.map((comment) => (
             <li key={comment.id} className="flex gap-3">
-              <img
-                src={
-                  comment.author.avatarUrl ||
-                  getDefaultAvatarUrl(comment.author.fullName)
-                }
-                alt=""
-                className="size-8 shrink-0 rounded-full object-cover"
+              <MemberAvatarCard
+                userId={comment.author.userId}
+                name={comment.author.fullName}
+                avatarUrl={comment.author.avatarUrl}
+                email={comment.author.email}
+                departmentName={comment.author.departmentName}
+                position={comment.author.positionName ?? undefined}
+                tone={comment.author.userId}
+                className="size-8 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
               />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-2">

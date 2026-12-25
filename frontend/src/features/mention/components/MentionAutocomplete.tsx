@@ -1,8 +1,8 @@
 import type { SearchUser } from "@/features/search/types/search.type";
 import { isMentionAllSearchUser } from "@/features/mention/utils/mention";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { Loader2, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type MentionAutocompleteProps = {
   users: SearchUser[];
@@ -55,10 +55,13 @@ const MentionAutocomplete = ({
                   <Users size={16} className="text-blue-700 dark:text-blue-300" />
                 </div>
               ) : (
-                <img
-                  src={user.avatarUrl || getDefaultAvatarUrl(user.fullName)}
-                  alt={user.fullName}
-                  className="w-8 h-8 rounded-full object-cover shrink-0"
+                <MemberAvatarCard
+                  userId={user.id}
+                  name={user.fullName}
+                  avatarUrl={user.avatarUrl}
+                  tone={user.id}
+                  hoverCard={false}
+                  className="size-8 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
                 />
               )}
               <div className="min-w-0">

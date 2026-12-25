@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { getDateLocale } from "@/utils/date-locale";
 import { Check, ExternalLink, X } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import type { PendingGroupPost } from "@/features/group/types/group.type";
 import ConfirmModal from "@/components/common/ConfirmModal";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import {
   Table,
@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/shared/Table";
 import Pagination from "@/components/shared/Pagination";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 function stripHtml(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -85,13 +86,13 @@ export const PendingPostReviewTable = ({
                 <TableRow key={post.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <img
-                        alt={post.author.fullName}
-                        className="h-10 w-10 rounded-lg object-cover"
-                        src={
-                          post.author.avatarUrl ||
-                          getDefaultAvatarUrl(post.author.fullName)
-                        }
+                      <MemberAvatarCard
+                        userId={post.author.id}
+                        name={post.author.fullName}
+                        avatarUrl={post.author.avatarUrl}
+                        email={post.author.email}
+                        tone={post.author.id}
+                        className="size-10 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
                       />
                       <div>
                         <NavLink to={`/profile/${post.author.id}`}>
@@ -121,7 +122,7 @@ export const PendingPostReviewTable = ({
                     </NavLink>
                   </TableCell>
                   <TableCell className="text-slate-500">
-                    {new Date(post.createdAt).toLocaleDateString("vi-VN", {
+                    {new Date(post.createdAt).toLocaleDateString(getDateLocale(), {
                       day: "2-digit",
                       month: "2-digit",
                       year: "numeric",

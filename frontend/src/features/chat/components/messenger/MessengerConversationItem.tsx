@@ -6,6 +6,7 @@ import type {
 import { formatConversationListTime } from "@/features/chat/utils/format-message-time";
 import { getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import ChatUserAvatar from "@/features/chat/components/ChatUserAvatar";
 
 interface MessengerConversationItemProps {
   conversation: Conversation;
@@ -93,13 +94,15 @@ const MessengerConversationItem = ({
               <Users size={22} className="text-[#65676b]" />
             </div>
           )
+        ) : conversation.counterpart ? (
+          <ChatUserAvatar
+            user={conversation.counterpart}
+            className="size-14 data-[size=sm]:size-14 **:data-[slot=avatar-fallback]:text-lg"
+          />
         ) : (
           <img
             className="w-14 h-14 rounded-full object-cover"
-            src={
-              avatarUrlCounterPart ||
-              getDefaultAvatarUrl(conversation.counterpart?.fullName)
-            }
+            src={avatarUrlCounterPart || getDefaultAvatarUrl(name)}
             alt={name}
           />
         )}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import Field from "@/components/shared/Field";
 import Input from "@/components/shared/Input";
@@ -33,14 +33,20 @@ export default function RoleFormModal({
   const [sortOrder, setSortOrder] = useState("0");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!open) return;
-    setKey(role?.key ?? "");
-    setName(role?.name ?? "");
-    setDescription(role?.description ?? "");
-    setSortOrder(String(role?.sortOrder ?? 0));
-    setError("");
-  }, [open, role]);
+  const [syncedOpen, setSyncedOpen] = useState(false);
+  const [syncedRole, setSyncedRole] = useState(role);
+
+  if (open !== syncedOpen || role !== syncedRole) {
+    setSyncedOpen(open);
+    setSyncedRole(role);
+    if (open) {
+      setKey(role?.key ?? "");
+      setName(role?.name ?? "");
+      setDescription(role?.description ?? "");
+      setSortOrder(String(role?.sortOrder ?? 0));
+      setError("");
+    }
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

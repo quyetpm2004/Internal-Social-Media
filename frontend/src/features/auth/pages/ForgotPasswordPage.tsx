@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getApiErrorMessage } from "@/utils/get-error-message";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -32,11 +33,10 @@ export default function ForgotPasswordPage() {
       await authApi.forgotPassword(email);
       setSuccess("Liên kết đặt lại mật khẩu đã được gửi vào email của bạn.");
       setEmail(""); // Clear email sau khi gửi thành công
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setError(
-        err?.response?.data?.message ||
-          "Đã có lỗi xảy ra. Vui lòng thử lại sau.",
+        getApiErrorMessage(err, "Đã có lỗi xảy ra. Vui lòng thử lại sau."),
       );
     } finally {
       setLoading(false);

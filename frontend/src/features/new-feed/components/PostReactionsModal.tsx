@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
 import Modal from "@/components/shared/Modal";
 import { useTranslation } from "react-i18next";
@@ -6,13 +7,18 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ReactionApi,
-  type PostReactionUser,
   type ReactionSummary,
   type ReactionType,
 } from "@/features/new-feed/api/reaction.api";
 import { chatApi } from "@/features/chat/apis/chat.api";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { getDefaultAvatarUrl } from "@/lib/utils";
+import { getErrorMessage } from "@/utils/get-error-message";
+import {
+  REACTION_ICONS,
+  REACTION_TYPES,
+  emptyReactionSummary,
+} from "@/features/new-feed/constants/reactions";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type PostReactionsModalProps = {
   postId: number;
@@ -22,27 +28,6 @@ type PostReactionsModalProps = {
 };
 
 type ReactionTab = "ALL" | ReactionType;
-
-const emptyReactionSummary = (): ReactionSummary => ({
-  LIKE: 0,
-  LOVE: 0,
-  HAHA: 0,
-  WOW: 0,
-  SAD: 0,
-  ANGRY: 0,
-});
-
-const reactionOptions: {
-  type: ReactionType;
-  icon: string;
-}[] = [
-  { type: "LIKE", icon: "/icons/like.png" },
-  { type: "LOVE", icon: "/icons/love.png" },
-  { type: "HAHA", icon: "/icons/haha.png" },
-  { type: "WOW", icon: "/icons/wow.png" },
-  { type: "SAD", icon: "/icons/sad.png" },
-  { type: "ANGRY", icon: "/icons/angry.png" },
-];
 
 const PostReactionsModal = ({
   postId,
@@ -54,69 +39,49 @@ const PostReactionsModal = ({
   const navigate = useNavigate();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const [activeTab, setActiveTab] = useState<ReactionTab>("ALL");
-  const [summary, setSummary] = useState<ReactionSummary>(
-    initialSummary ?? emptyReactionSummary(),
-  );
-  const [items, setItems] = useState<PostReactionUser[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [messagingUserId, setMessagingUserId] = useState<number | null>(null);
 
-  const fetchReactions = async (
-    tab: ReactionTab,
-    pageNum: number,
-    append = false,
-  ) => {
-    if (append) {
-      setLoadingMore(true);
-    } else {
-      setLoading(true);
-    }
-
-    try {
-      const res = await ReactionApi.getPostReactions(postId, {
-        page: pageNum,
-        limit: 20,
-        reactionType: tab === "ALL" ? undefined : tab,
-      });
-      const data = res.data;
-
-      setSummary(data.summary);
-      setHasMore(data.pagination.hasMore);
-      setPage(pageNum);
-      setItems((prev) => (append ? [...prev, ...data.items] : data.items));
-    } catch (error: any) {
-      console.error("Fetch post reactions failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  };
+  const reactionsQuery = useInfiniteQuery({
+    queryKey: ["posts", "reactions", postId, activeTab],
+    queryFn: async ({ pageParam }) =>
+      (
+        await ReactionApi.getPostReactions(postId, {
+          cursor: pageParam,
+          limit: 20,
+          reactionType: activeTab === "ALL" ? undefined : activeTab,
+        })
+      ).data,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore ? (lastPage.nextCursor ?? undefined) : undefined,
+    enabled: open,
+    staleTime: 0,
+  });
 
   useEffect(() => {
-    if (!open) return;
+    if (reactionsQuery.isError) {
+      toast.error(
+        getErrorMessage(reactionsQuery.error, t("common.genericError")),
+      );
+    }
+  }, [reactionsQuery.isError, reactionsQuery.error, t]);
 
-    setActiveTab("ALL");
-    setSummary(initialSummary ?? emptyReactionSummary());
-    fetchReactions("ALL", 1, false);
-  }, [open, postId]);
+  const pages = reactionsQuery.data?.pages ?? [];
+  const items = pages.flatMap((page) => page.items);
+  const summary: ReactionSummary =
+    pages[0]?.summary ?? initialSummary ?? emptyReactionSummary();
+  const loading = reactionsQuery.isPending;
+  const hasMore = Boolean(reactionsQuery.hasNextPage);
+  const loadingMore = reactionsQuery.isFetchingNextPage;
 
   const handleTabChange = (tab: ReactionTab) => {
-    if (tab === activeTab || loading) return;
+    if (tab === activeTab) return;
     setActiveTab(tab);
-    fetchReactions(tab, 1, false);
   };
 
   const handleLoadMore = () => {
-    if (!hasMore || loadingMore || loading) return;
-    fetchReactions(activeTab, page + 1, true);
+    if (!hasMore || loadingMore) return;
+    reactionsQuery.fetchNextPage();
   };
 
   const handleMessage = async (userId: number) => {
@@ -128,13 +93,9 @@ const PostReactionsModal = ({
       const conversation = res.data;
       onClose();
       navigate(`/messages/${conversation.id}`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Open chat failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
+      toast.error(getErrorMessage(error, t("common.genericError")));
     } finally {
       setMessagingUserId(null);
     }
@@ -152,13 +113,11 @@ const PostReactionsModal = ({
     label?: string;
   }[] = [
     { key: "ALL", count: totalCount, label: t("pages.posts.reactionsAll") },
-    ...reactionOptions
-      .filter((item) => summary[item.type] > 0)
-      .map((item) => ({
-        key: item.type,
-        count: summary[item.type],
-        icon: item.icon,
-      })),
+    ...REACTION_TYPES.filter((type) => summary[type] > 0).map((type) => ({
+      key: type,
+      count: summary[type],
+      icon: REACTION_ICONS[type],
+    })),
   ];
 
   return (
@@ -212,12 +171,7 @@ const PostReactionsModal = ({
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {items.map((item) => {
-                const reactionIcon = reactionOptions.find(
-                  (option) => option.type === item.reactionType,
-                )?.icon;
-                const avatarUrl =
-                  item.user.profile?.avatarUrl ||
-                  getDefaultAvatarUrl(item.user.fullName);
+                const reactionIcon = REACTION_ICONS[item.reactionType];
                 const isSelf = item.user.id === currentUserId;
 
                 return (
@@ -226,10 +180,12 @@ const PostReactionsModal = ({
                     className="flex items-center gap-3 px-4 py-3"
                   >
                     <div className="relative shrink-0">
-                      <img
-                        src={avatarUrl}
-                        alt={item.user.fullName}
-                        className="h-10 w-10 rounded-full object-cover"
+                      <MemberAvatarCard
+                        userId={item.user.id}
+                        name={item.user.fullName}
+                        avatarUrl={item.user.profile?.avatarUrl}
+                        tone={item.user.id}
+                        className="size-10 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
                       />
                       {reactionIcon && (
                         <img

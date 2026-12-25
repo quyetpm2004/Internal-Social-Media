@@ -60,12 +60,12 @@ export const groupApi = {
     );
     return response;
   },
-  getPost(groupId: string, page: number = 1, limit: number = 10) {
+  getPost(groupId: string, cursor?: string, limit: number = 10) {
     const response = axiosClient.get<ApiResponse<GetPostsResponse>>(
       `/groups/${groupId}/posts`,
       {
         params: {
-          page,
+          cursor,
           limit,
         },
       },

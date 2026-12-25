@@ -1,3 +1,5 @@
+import { getDateLocale } from "@/utils/date-locale";
+
 export const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return "0 B";
 
@@ -12,7 +14,7 @@ export const getShortDateLabel = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
 
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(getDateLocale(), {
     month: "short",
     day: "numeric",
   });

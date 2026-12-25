@@ -22,21 +22,27 @@ export type GetPostReactionsResponse = {
   summary: ReactionSummary;
   total: number;
   items: PostReactionUser[];
-  pagination: {
-    page: number;
-    limit: number;
-    hasMore: boolean;
-  };
+  hasMore: boolean;
+  nextCursor: string | null;
+};
+
+export type ReactToPostResponse = {
+  currentReaction: ReactionType | null;
+  reactionCount: number;
+  reactionSummary?: ReactionSummary;
 };
 
 export const ReactionApi = {
   reactToPost(postId: number, reactionType: ReactionType) {
-    return axiosClient.post(`/posts/${postId}/reactions`, { reactionType });
+    return axiosClient.post<ApiResponse<ReactToPostResponse>>(
+      `/posts/${postId}/reactions`,
+      { reactionType },
+    );
   },
 
   getPostReactions(
     postId: number,
-    params?: { page?: number; limit?: number; reactionType?: ReactionType },
+    params?: { cursor?: string; limit?: number; reactionType?: ReactionType },
   ) {
     return axiosClient.get<ApiResponse<GetPostReactionsResponse>>(
       `/posts/${postId}/reactions`,

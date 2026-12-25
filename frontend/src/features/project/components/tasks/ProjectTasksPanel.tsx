@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -223,6 +223,11 @@ export default function ProjectTasksPanel({
     setSearchParams(next, { replace: true });
   };
 
+  const handleDetailLoadFailed = useEffectEvent(() => {
+    setViewingId(null);
+    clearTaskQuery();
+  });
+
   useEffect(() => {
     if (viewingId == null) {
       if (editor == null || editor === "create") {
@@ -240,8 +245,7 @@ export default function ProjectTasksPanel({
       } catch (error) {
         if (!cancelled) {
           toastApiError(error);
-          setViewingId(null);
-          clearTaskQuery();
+          handleDetailLoadFailed();
         }
       } finally {
         if (!cancelled) setDetailLoading(false);

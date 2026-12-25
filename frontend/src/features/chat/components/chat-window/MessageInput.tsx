@@ -52,6 +52,7 @@ interface MessageInputProps {
   compact?: boolean;
   currentUserId?: number;
   mentionCandidates?: ChatUser[];
+  autoFocus?: boolean;
 }
 
 interface PreviewItem {
@@ -93,6 +94,7 @@ const MessageInput = ({
   compact = false,
   currentUserId,
   mentionCandidates,
+  autoFocus = false,
 }: MessageInputProps) => {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
@@ -440,6 +442,7 @@ const MessageInput = ({
 
           <div className="flex-1 relative flex items-center bg-[#f0f2f5] rounded-full px-3 py-1.5 min-w-0">
             <MentionTextarea
+              autoFocus={autoFocus}
               multiline
               rows={1}
               value={value}
@@ -655,6 +658,7 @@ const MessageInput = ({
         </div>
 
         <MentionTextarea
+          autoFocus={autoFocus}
           multiline
           rows={1}
           value={value}

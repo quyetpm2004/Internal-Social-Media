@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Post } from "@/features/new-feed/types/post.type";
 import PostCreator from "@/features/new-feed/components/PostCreator";
 import PostCard from "@/features/new-feed/components/PostCard";
@@ -6,7 +6,16 @@ import { Bell, Calendar, Loader2, Newspaper, Pin, Users2 } from "lucide-react";
 import RightSidebarWidget from "@/features/new-feed/components/RightSidebarWidget";
 import GroupItem from "@/features/new-feed/components/GroupItem";
 import { PostsApi } from "@/features/new-feed/api/post.api";
-import { mapApiPostToPostCard, formatTimeAgo } from "@/utils/formatTimeAgo";
+import { formatTimeAgo } from "@/utils/formatTimeAgo";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  firstPagePinned,
+  flattenPosts,
+  invalidatePostLists,
+  useFeedPostsQuery,
+  type FeedSort,
+} from "@/features/new-feed/queries/post-queries";
+import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { toast } from "sonner";
 import type { Group } from "@/features/group/types/group.type";
 import { useNavigate } from "react-router-dom";
@@ -20,23 +29,28 @@ import {
 } from "@/features/notification/utils/notification-message.tsx";
 import { eventApi } from "@/features/event/api/event.api";
 import type { UpcomingEventSummary } from "@/features/event/api/event.api";
+import { getDateLocale } from "@/utils/date-locale";
+import { getErrorMessage } from "@/utils/get-error-message";
+import i18n from "@/i18n";
 
-type SortType = "latest" | "trending";
-const LIMIT = 10;
 
 const formatEventDateParts = (iso: string) => {
   const date = new Date(iso);
+  const locale = getDateLocale();
   return {
-    monthLabel: `Th.${date.getMonth() + 1}`,
+    monthLabel:
+      locale === "vi-VN"
+        ? `Th.${date.getMonth() + 1}`
+        : date.toLocaleDateString(locale, { month: "short" }),
     day: date.getDate(),
   };
 };
 
-const formatEventMeta = (event: UpcomingEventSummary, locale: string) => {
-  const time = new Date(event.startAt).toLocaleTimeString(
-    locale === "vi" ? "vi-VN" : "en-US",
-    { hour: "2-digit", minute: "2-digit" },
-  );
+const formatEventMeta = (event: UpcomingEventSummary) => {
+  const time = new Date(event.startAt).toLocaleTimeString(getDateLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   return [event.location, time].filter(Boolean).join(" • ");
 };
 
@@ -65,14 +79,8 @@ const FeedSkeleton = () => (
 );
 
 const NewFeedPage = () => {
-  const { t, i18n } = useTranslation();
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [pinnedPosts, setPinnedPosts] = useState<Post[]>([]);
-  const [page, setPage] = useState(1);
-  const [sort] = useState<SortType>("latest");
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [initialLoading, setInitialLoading] = useState(true);
+  const { t } = useTranslation();
+  const [sort] = useState<FeedSort>("latest");
   const [myGroups, setMyGroups] = useState<Group[]>([]);
   const [recentNotifications, setRecentNotifications] = useState<
     AppNotification[]
@@ -84,139 +92,37 @@ const NewFeedPage = () => {
   const user = useAuthStore((state) => state.user);
   const canPinPost = user?.role === "ADMIN";
 
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
-
-  // lock thật sự để chặn gọi API trùng
-  const isFetchingRef = useRef(false);
-
-  // giữ state mới nhất cho observer
-  const hasMoreRef = useRef(hasMore);
-  const initialLoadingRef = useRef(initialLoading);
-  const pageRef = useRef(page);
-
-  useEffect(() => {
-    hasMoreRef.current = hasMore;
-  }, [hasMore]);
+  const queryClient = useQueryClient();
+  const feedQuery = useFeedPostsQuery(sort);
+  const posts = flattenPosts(feedQuery.data);
+  const pinnedPosts = firstPagePinned(feedQuery.data);
+  const initialLoading = feedQuery.isPending;
+  const hasMore = Boolean(feedQuery.hasNextPage);
+  const loadMoreRef = useInfiniteScroll({
+    hasNextPage: hasMore,
+    isFetchingNextPage: feedQuery.isFetchingNextPage,
+    fetchNextPage: feedQuery.fetchNextPage,
+  });
 
   useEffect(() => {
-    initialLoadingRef.current = initialLoading;
-  }, [initialLoading]);
-
-  useEffect(() => {
-    pageRef.current = page;
-  }, [page]);
-
-  const fetchPosts = useCallback(
-    async (currentPage: number) => {
-      if (isFetchingRef.current) return;
-      if (!hasMoreRef.current && currentPage > 1) return;
-
-      try {
-        isFetchingRef.current = true;
-        setLoading(true);
-
-        const response = await PostsApi.getPostInNewFeed(
-          currentPage,
-          LIMIT,
-          sort,
-        );
-
-        const responseData = response.data;
-
-        const mappedPinned = (responseData.pinnedPosts || []).map(
-          mapApiPostToPostCard,
-        );
-        const mappedPosts = (responseData.posts || []).map(
-          mapApiPostToPostCard,
-        );
-
-        if (currentPage === 1) {
-          setPinnedPosts(mappedPinned);
-          setPosts(mappedPosts);
-        } else {
-          setPosts((prev) => {
-            const existingIds = new Set(prev.map((item) => item.id));
-            const filtered = mappedPosts.filter(
-              (item) => !existingIds.has(item.id),
-            );
-            return [...prev, ...filtered];
-          });
-        }
-
-        setHasMore(Boolean(responseData.hasMore));
-      } catch (error: any) {
-        console.error("Failed to fetch posts:", error);
-        const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          t("common.genericError");
-        toast.error(message);
-      } finally {
-        isFetchingRef.current = false;
-        setLoading(false);
-        setInitialLoading(false);
-      }
-    },
-    [sort],
-  );
-
-  useEffect(() => {
-    fetchPosts(1);
-  }, [fetchPosts]);
-
-  useEffect(() => {
-    const observerTarget = loadMoreRef.current;
-    if (!observerTarget) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const firstEntry = entries[0];
-
-        if (
-          firstEntry?.isIntersecting &&
-          !isFetchingRef.current &&
-          hasMoreRef.current &&
-          !initialLoadingRef.current
-        ) {
-          setPage((prev) => {
-            const nextPage = prev + 1;
-            pageRef.current = nextPage;
-            return nextPage;
-          });
-        }
-      },
-      {
-        root: null,
-        rootMargin: "200px",
-        threshold: 0.1,
-      },
-    );
-
-    observer.observe(observerTarget);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (page === 1) return;
-    fetchPosts(page);
-  }, [page, fetchPosts]);
+    if (feedQuery.isError) {
+      toast.error(getErrorMessage(feedQuery.error, i18n.t("common.genericError")));
+    }
+  }, [feedQuery.isError, feedQuery.error]);
 
   useEffect(() => {
     const fetchMyGroups = async () => {
       try {
         const response = await PostsApi.getMyGroups();
         setMyGroups(response.data.groups);
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error("Error fetching my groups:", error);
-        toast.error(error.message || error.response.message);
+        toast.error(getErrorMessage(error, t("common.genericError")));
       }
     };
 
     fetchMyGroups();
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const fetchSidebarData = async () => {
@@ -248,9 +154,7 @@ const NewFeedPage = () => {
   ) => {
     try {
       await PostsApi.pinPost(postId, pinGroupId, willPin);
-      setPage(1);
-      pageRef.current = 1;
-      await fetchPosts(1);
+      await invalidatePostLists(queryClient);
       toast.success(
         willPin ? t("pages.posts.pinSuccess") : t("pages.posts.unpinSuccess"),
       );
@@ -271,29 +175,7 @@ const NewFeedPage = () => {
     <PostCard
       key={post.id}
       {...post}
-      onDeleted={(postId) => {
-        setPosts((prev) => prev.filter((item) => item.id !== postId));
-        setPinnedPosts((prev) => prev.filter((item) => item.id !== postId));
-      }}
-      onUpdated={(postId, newContent, newFormat) => {
-        const updater = (prev: Post[]) =>
-          prev.map((item) =>
-            item.id === postId
-              ? { ...item, content: newContent, contentFormat: newFormat }
-              : item,
-          );
-        setPosts(updater);
-        setPinnedPosts(updater);
-      }}
       onCopied={handleCopyPostLink}
-      onSavedChanged={(postId, isSaved) => {
-        const updater = (prev: Post[]) =>
-          prev.map((item) =>
-            item.id === postId ? { ...item, isSaved } : item,
-          );
-        setPosts(updater);
-        setPinnedPosts(updater);
-      }}
       canPinPost={canPinPost}
       pinGroupId={null}
       onPinned={handlePinPost}
@@ -301,10 +183,11 @@ const NewFeedPage = () => {
   );
 
   const displayName = user?.fullName?.trim();
-  const todayLabel = new Date().toLocaleDateString(
-    i18n.language.startsWith("vi") ? "vi-VN" : "en-US",
-    { weekday: "long", day: "numeric", month: "long" },
-  );
+  const todayLabel = new Date().toLocaleDateString(getDateLocale(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
   const visibleGroups = myGroups.slice(0, 5);
 
   return (
@@ -325,7 +208,7 @@ const NewFeedPage = () => {
             </p>
           </header>
 
-          <PostCreator fetchPosts={fetchPosts} groupVisibility="PUBLIC" />
+          <PostCreator groupVisibility="PUBLIC" />
 
           {initialLoading && (
             <>
@@ -361,7 +244,7 @@ const NewFeedPage = () => {
               </div>
             )}
 
-          {loading && !initialLoading && (
+          {feedQuery.isFetchingNextPage && (
             <div className="flex items-center justify-center gap-2 py-3 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" />
               {t("pages.newsFeed.loadingMore")}
@@ -501,7 +384,7 @@ const NewFeedPage = () => {
                           {event.title}
                         </h4>
                         <p className="truncate text-xs text-slate-500">
-                          {formatEventMeta(event, i18n.language)}
+                          {formatEventMeta(event)}
                         </p>
                       </div>
                     </button>

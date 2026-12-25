@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { adminApi } from "@/features/admin/api/admin.api";
@@ -59,8 +59,12 @@ export default function AdminPendingPostsPage() {
     }
   };
 
-  useEffect(() => {
+  const loadPosts = useEffectEvent(() => {
     fetchPosts();
+  });
+
+  useEffect(() => {
+    loadPosts();
   }, [page]);
 
   const handleSearch = (e: React.FormEvent) => {

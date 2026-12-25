@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { getDateLocale } from "@/utils/date-locale";
 import { Download, FileText, User } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -30,7 +31,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("vi-VN", {
+  return new Date(dateStr).toLocaleDateString(getDateLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -66,8 +67,12 @@ const GroupFilesPage = () => {
     }
   };
 
-  useEffect(() => {
+  const loadFiles = useEffectEvent(() => {
     fetchFiles();
+  });
+
+  useEffect(() => {
+    loadFiles();
   }, [groupId, currentPage, searchTerm]);
 
   useEffect(() => {

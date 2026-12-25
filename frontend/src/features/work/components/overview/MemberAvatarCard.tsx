@@ -21,10 +21,11 @@ type MemberAvatarCardProps = {
   name: string;
   avatarUrl?: string | null;
   email?: string | null;
-  departmentName: string;
+  departmentName?: string | null;
   position?: string;
   tone?: number;
   className?: string;
+  hoverCard?: boolean;
 };
 
 function initials(name: string) {
@@ -43,6 +44,7 @@ export default function MemberAvatarCard({
   position,
   tone = 0,
   className,
+  hoverCard = true,
 }: MemberAvatarCardProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -63,18 +65,22 @@ export default function MemberAvatarCard({
     }
   };
 
+  const avatar = (
+    <Avatar size="sm" className={cn(hoverCard && "cursor-pointer", className)}>
+      {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
+      <AvatarFallback
+        className={cn("text-[9px] font-semibold text-white", toneClass)}
+      >
+        {initials(name)}
+      </AvatarFallback>
+    </Avatar>
+  );
+
+  if (!hoverCard) return avatar;
+
   return (
     <HoverCard.Root openDelay={150} closeDelay={100}>
-      <HoverCard.Trigger asChild>
-        <Avatar size="sm" className={cn("cursor-pointer", className)}>
-          {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
-          <AvatarFallback
-            className={cn("text-[9px] font-semibold text-white", toneClass)}
-          >
-            {initials(name)}
-          </AvatarFallback>
-        </Avatar>
-      </HoverCard.Trigger>
+      <HoverCard.Trigger asChild>{avatar}</HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content
           side="bottom"
@@ -102,10 +108,12 @@ export default function MemberAvatarCard({
                 <Briefcase className="size-4 shrink-0 text-slate-400" />
                 {position ?? t("pages.orgDashboard.memberCard.position")}
               </p>
-              <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
-                <Building2 className="size-4 shrink-0 text-slate-400" />
-                {departmentName}
-              </p>
+              {departmentName && (
+                <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
+                  <Building2 className="size-4 shrink-0 text-slate-400" />
+                  {departmentName}
+                </p>
+              )}
               {email && (
                 <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
                   <Mail className="size-4 shrink-0 text-slate-400" />

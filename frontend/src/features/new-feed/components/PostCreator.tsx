@@ -25,13 +25,14 @@ import type { MentionUser } from "@/features/mention/utils/mention";
 import { uploadApi } from "@/features/uploads/api/upload.api";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { toast } from "sonner";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import type { PollInput } from "@/types/poll.type";
 import type { EventInput } from "@/types/event.type";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidatePostLists } from "@/features/new-feed/queries/post-queries";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type PostCreatorProps = {
-  fetchPosts: (currentPage: number) => Promise<void>;
   groupVisibility: "PUBLIC" | "GROUP";
   allowAnonymousPost?: boolean;
   mentionCandidates?: MentionUser[];
@@ -58,12 +59,12 @@ const getErrorMessage = (error: unknown) => {
 };
 
 const PostCreator = ({
-  fetchPosts,
   groupVisibility,
   allowAnonymousPost = false,
   mentionCandidates,
   excludeMentionUserId,
 }: PostCreatorProps) => {
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { groupId } = useParams();
   const user = useAuthStore((state) => state.user);
@@ -77,6 +78,14 @@ const PostCreator = ({
   const [loading, setLoading] = useState(false);
   const [poll, setPoll] = useState<PollInput | null>(null);
   const [event, setEvent] = useState<EventInput | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  const hasDraft =
+    content.trim() !== "" ||
+    attachments.length > 0 ||
+    poll !== null ||
+    event !== null;
+  const showEditor = editorOpen || hasDraft;
 
   const emptyPoll = (): PollInput => ({
     question: "",
@@ -264,12 +273,13 @@ const PostCreator = ({
       );
 
       // Reset Form
+      setEditorOpen(false);
       setContent("");
       setAttachments([]);
       setPostAsAnonymous(false);
       setPoll(null);
       setEvent(null);
-      await fetchPosts(1);
+      await invalidatePostLists(queryClient);
     } catch (error: unknown) {
       console.error("Create post failed:", error);
       const message = getErrorMessage(error) || t("common.genericError");
@@ -281,25 +291,41 @@ const PostCreator = ({
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex gap-4 items-start">
+      <div className="flex gap-3 sm:gap-4 items-start">
         {/* Avatar */}
-        <div className="w-11 h-11 rounded-full overflow-hidden shrink-0 border border-slate-100 dark:border-slate-700">
-          <img
-            src={user?.avatarUrl || getDefaultAvatarUrl(user?.fullName)}
-            alt="Avatar"
-            className="w-full h-full object-cover"
-          />
+        <div className="hidden sm:block w-11 h-11 rounded-full overflow-hidden shrink-0 border border-slate-100 dark:border-slate-700">
+          {user && (
+            <MemberAvatarCard
+              userId={user.id}
+              name={user.fullName}
+              avatarUrl={user.avatarUrl}
+              tone={user.id}
+              hoverCard={false}
+              className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-sm"
+            />
+          )}
         </div>
 
-        <div className="flex-1">
-          <RichTextEditor
-            value={content}
-            onChange={setContent}
-            mentionCandidates={mentionCandidates}
-            excludeMentionUserId={excludeMentionUserId}
-            placeholder={t("pages.posts.creatorPlaceholder")}
-            minRows={3}
-          />
+        <div className="flex-1 min-w-0">
+          {showEditor ? (
+            <RichTextEditor
+              autoFocus={editorOpen}
+              value={content}
+              onChange={setContent}
+              mentionCandidates={mentionCandidates}
+              excludeMentionUserId={excludeMentionUserId}
+              placeholder={t("pages.posts.creatorPlaceholder")}
+              minRows={3}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditorOpen(true)}
+              className="w-full rounded-full bg-slate-100 px-4 py-2.5 text-left text-sm text-slate-500 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+            >
+              {t("pages.posts.creatorPlaceholder")}
+            </button>
+          )}
 
           {/* Hidden Inputs */}
           <input

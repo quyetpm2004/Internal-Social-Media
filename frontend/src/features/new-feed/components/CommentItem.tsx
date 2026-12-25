@@ -1,65 +1,25 @@
 import { useState } from "react";
-import { Pencil, Pin, ThumbsUp, Trash2 } from "lucide-react";
+import { Pencil, Pin, Trash2 } from "lucide-react";
 import ConfirmModal from "@/components/common/ConfirmModal";
-import {
-  CommentApi,
-  type CommentReactionType,
-} from "@/features/new-feed/api/comment.api";
+import { CommentApi } from "@/features/new-feed/api/comment.api";
 import type { CommentItemType } from "@/features/new-feed/types/comment.type";
 import CommentInput from "@/features/new-feed/components/CommentInput";
 import MentionText from "@/features/mention/components/MentionText";
 import MentionTextarea from "@/features/mention/components/MentionTextarea";
-import { normalizeMentionRefs, textIncludesMentionAll, type MentionUser } from "@/features/mention/utils/mention";
+import {
+  normalizeMentionRefs,
+  textIncludesMentionAll,
+  type MentionUser,
+} from "@/features/mention/utils/mention";
 import { toast } from "sonner";
-import type { ReactionType } from "../api/reaction.api";
+import ReactionPicker from "@/features/new-feed/components/ReactionPicker";
+import { useOptimisticReaction } from "@/features/new-feed/hooks/use-optimistic-reaction";
 import { getDefaultAvatarUrl } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { ANONYMOUS_MEMBER_NAME } from "@/features/group/utils/group-member";
 import { formatTimeAgo } from "@/utils/formatTimeAgo";
 import { useTranslation } from "react-i18next";
-
-const reactionOptions: {
-  type: ReactionType;
-  label: string;
-  icon: string;
-  className: string;
-}[] = [
-  {
-    type: "LIKE",
-    label: "Thích",
-    icon: "/icons/like.png",
-    className: "",
-  },
-  {
-    type: "LOVE",
-    label: "Yêu thích",
-    icon: "/icons/love.png",
-    className: "",
-  },
-  {
-    type: "HAHA",
-    label: "Haha",
-    icon: "/icons/haha.png",
-    className: "",
-  },
-  {
-    type: "WOW",
-    label: "Wow",
-    icon: "/icons/wow.png",
-    className: "",
-  },
-  {
-    type: "SAD",
-    label: "Buồn",
-    icon: "/icons/sad.png",
-    className: "",
-  },
-  {
-    type: "ANGRY",
-    label: "Phẫn nộ",
-    icon: "/icons/angry.png",
-    className: "",
-  },
-];
+import { getErrorMessage } from "@/utils/get-error-message";
 
 type CommentItemProps = {
   comment: CommentItemType;
@@ -95,37 +55,20 @@ const CommentItem = ({
   );
   const [editMentionAll, setEditMentionAll] = useState(false);
 
-  const [currentReaction, setCurrentReaction] =
-    useState<CommentReactionType | null>(comment.currentReaction ?? null);
-
-  const [reactionCount, setReactionCount] = useState(
-    comment.reactionCount ?? 0,
-  );
+  const { currentReaction, reactionCount, react } = useOptimisticReaction({
+    initialReaction: comment.currentReaction ?? null,
+    initialCount: comment.reactionCount ?? 0,
+    request: async (reactionType) =>
+      (await CommentApi.reactComment(comment.id, reactionType)).data,
+    onError: (error) => {
+      console.error("React comment failed:", error);
+      toast.error(getErrorMessage(error, t("common.genericError")));
+    },
+  });
   const [isPinned, setIsPinned] = useState(Boolean(comment.isPinned));
   const [pinning, setPinning] = useState(false);
   const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  const selectedReaction = reactionOptions.find(
-    (item) => item.type === currentReaction,
-  );
-
-  const handleReact = async (reactionType: CommentReactionType) => {
-    try {
-      const res = await CommentApi.reactComment(comment.id, reactionType);
-      const data = res.data;
-
-      setCurrentReaction(data.currentReaction);
-      setReactionCount(data.reactionCount);
-    } catch (error: any) {
-      console.error("React comment failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
-    }
-  };
 
   const handleUpdate = async () => {
     if (!editContent.trim()) return;
@@ -141,13 +84,9 @@ const CommentItem = ({
       );
       onUpdated(comment.id, trimmed);
       setEditing(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Update comment failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
+      toast.error(getErrorMessage(error, t("common.genericError")));
     }
   };
 
@@ -157,13 +96,9 @@ const CommentItem = ({
       await CommentApi.deleteComment(comment.id);
       setOpenConfirmDelete(false);
       onDeleted(comment.id);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Delete comment failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
+      toast.error(getErrorMessage(error, t("common.genericError")));
     } finally {
       setDeleting(false);
     }
@@ -185,13 +120,9 @@ const CommentItem = ({
           ? t("pages.posts.pinCommentSuccess")
           : t("pages.posts.unpinCommentSuccess"),
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Pin comment failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
+      toast.error(getErrorMessage(error, t("common.genericError")));
     } finally {
       setPinning(false);
     }
@@ -215,13 +146,9 @@ const CommentItem = ({
 
       onReplyCreated?.(comment.id, newReply);
       setShowReplyInput(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Reply comment failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
+      toast.error(getErrorMessage(error, t("common.genericError")));
     }
   };
 
@@ -232,20 +159,30 @@ const CommentItem = ({
       ? ANONYMOUS_MEMBER_NAME
       : comment.user.fullName;
 
-  const avatarSrc =
-    comment.user.isAnonymous || comment.isAnonymous
-      ? getDefaultAvatarUrl(displayName)
-      : comment.user.profile?.avatarUrl || getDefaultAvatarUrl(displayName);
+  const isHiddenAuthor =
+    comment.user.isAnonymous || comment.isAnonymous || comment.user.id === 0;
 
   return (
     <div className={`flex gap-2 ${isReply ? "ml-10" : ""}`}>
-      <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-200 shrink-0">
-        <img
-          src={avatarSrc}
-          alt={displayName}
-          className="w-full h-full object-cover"
+      {isHiddenAuthor ? (
+        <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-200 shrink-0">
+          <img
+            src={getDefaultAvatarUrl(displayName)}
+            alt={displayName}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      ) : (
+        <MemberAvatarCard
+          userId={comment.user.id}
+          name={comment.user.fullName}
+          avatarUrl={comment.user.profile?.avatarUrl}
+          departmentName={comment.user.department?.name ?? ""}
+          position={comment.user.position?.name}
+          tone={comment.user.id}
+          className="size-8 shrink-0 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
         />
-      </div>
+      )}
 
       <div className="flex-1">
         {isPinned && !isReply && (
@@ -257,7 +194,9 @@ const CommentItem = ({
 
         <div
           className={`bg-slate-100 dark:bg-slate-800 rounded-2xl px-4 py-2 flex ${
-            isPinned && !isReply ? "ring-1 ring-blue-200 dark:ring-blue-900/50" : ""
+            isPinned && !isReply
+              ? "ring-1 ring-blue-200 dark:ring-blue-900/50"
+              : ""
           }`}
         >
           <div className="flex-1">
@@ -314,51 +253,12 @@ const CommentItem = ({
         </div>
 
         <div className="flex items-center gap-3 mt-1 px-2 text-xs text-slate-500">
-          <div className="relative group">
-            <div className="absolute bottom-full left-0 hidden group-hover:block h-2 w-40" />
-
-            <div className="absolute bottom-full left-0 mb-1 hidden w-max group-hover:flex gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full shadow-lg px-2 py-1 z-20">
-              {reactionOptions.map((reaction) => {
-                return (
-                  <button
-                    key={reaction.type}
-                    type="button"
-                    onClick={() => handleReact(reaction.type)}
-                    className={`p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-transform hover:scale-125 ${reaction.className}`}
-                    title={reaction.label}
-                  >
-                    <img
-                      src={reaction.icon}
-                      alt={reaction.label}
-                      className="w-6 h-6 shrink-0 object-contain"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleReact(currentReaction ?? "LIKE")}
-              className={`flex items-center gap-2 transition-colors disabled:opacity-60 ${
-                selectedReaction
-                  ? "text-slate-700 dark:text-slate-200"
-                  : "text-slate-500 hover:text-blue-700"
-              }`}
-            >
-              {selectedReaction ? (
-                <img
-                  src={selectedReaction.icon}
-                  alt={selectedReaction.label}
-                  className="w-6 h-6 object-contain shrink-0"
-                />
-              ) : (
-                <ThumbsUp size={18} />
-              )}
-
-              <span className="text-xs font-semibold">{reactionCount}</span>
-            </button>
-          </div>
+          <ReactionPicker
+            variant="comment"
+            currentReaction={currentReaction}
+            count={reactionCount}
+            onReact={react}
+          />
 
           {!isReply && (
             <button

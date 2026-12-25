@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Globe,
   UserPlus,
@@ -11,7 +11,7 @@ import {
   Eye,
   Users,
 } from "lucide-react";
-import { NavLink, useParams } from "react-router-dom";
+import { NavLink, useLocation, useParams } from "react-router-dom";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { toast } from "sonner";
 import type { GroupMembershipStatus } from "@/features/group/types/group.type";
@@ -68,7 +68,16 @@ const GroupHeader: React.FC<GroupHeaderProps> = ({
   const { groupId } = useParams();
   const [showLeaveJoinConfirm, setShowLeaveJoinConfirm] = useState(false);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(-1);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const activeTab = tabsRef.current?.querySelector<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    activeTab?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   const handleCoverSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -256,14 +265,17 @@ const GroupHeader: React.FC<GroupHeaderProps> = ({
               type="button"
               className="rounded-xl bg-slate-100 p-2.5 text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               onClick={handleCopyLink}
-              aria-label={t("pages.groups.copyLinkSuccess")}
+              aria-label={t("common.copyLink")}
             >
               <Share2 size={18} />
             </button>
           </div>
         </div>
 
-        <div className="scrollbar-hide mt-4 flex gap-6 overflow-x-auto border-t border-slate-100 pt-1 dark:border-slate-800">
+        <div
+          ref={tabsRef}
+          className="scrollbar-hide mt-4 flex gap-5 overflow-x-auto border-t border-slate-100 pt-1 pr-8 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:gap-6 sm:pr-0 sm:[mask-image:none] dark:border-slate-800"
+        >
           {tabs.map((item) => {
             const to = item.path
               ? `/groups/${groupId}/${item.path}`

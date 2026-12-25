@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { type Member } from "@/features/group/types/group.type";
 import { FilterSection } from "@/features/group/components/group-detail/member-list/FilterSection";
 import { MemberTable } from "@/features/group/components/group-detail/member-list/MemberTable";
@@ -68,8 +68,12 @@ export const GroupMembersPage = () => {
     }
   };
 
-  useEffect(() => {
+  const loadMembers = useEffectEvent(() => {
     fetchMembers();
+  });
+
+  useEffect(() => {
+    loadMembers();
   }, [groupId, currentPage, searchTerm, roleFilter]);
 
   useEffect(() => {

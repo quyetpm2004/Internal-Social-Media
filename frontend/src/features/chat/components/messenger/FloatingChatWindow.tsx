@@ -5,6 +5,7 @@ import type { ConversationDetail } from "@/features/chat/types/chat.type";
 import type { WindowChatState } from "@/features/chat/context/MessengerContext";
 import { getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import ChatUserAvatar from "@/features/chat/components/ChatUserAvatar";
 
 interface FloatingChatWindowProps {
   minimized: boolean;
@@ -52,28 +53,32 @@ const FloatingChatHeader = ({
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <div className="relative shrink-0">
-          <div className="w-8 h-8 rounded-full overflow-hidden bg-[#e4e6eb] flex items-center justify-center">
-            {type === "GROUP" ? (
-              avatarUrl ? (
+          {type !== "GROUP" && conversation.counterpart ? (
+            <ChatUserAvatar
+              user={conversation.counterpart}
+              className="size-8 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#e4e6eb] flex items-center justify-center">
+              {type === "GROUP" ? (
+                avatarUrl ? (
+                  <img
+                    alt={name}
+                    className="w-full h-full object-cover"
+                    src={avatarUrl}
+                  />
+                ) : (
+                  <Users size={14} className="text-[#65676b]" />
+                )
+              ) : (
                 <img
                   alt={name}
                   className="w-full h-full object-cover"
-                  src={avatarUrl}
+                  src={avatarUrlCounterPart || getDefaultAvatarUrl(name)}
                 />
-              ) : (
-                <Users size={14} className="text-[#65676b]" />
-              )
-            ) : (
-              <img
-                alt={name}
-                className="w-full h-full object-cover"
-                src={
-                  avatarUrlCounterPart ||
-                  getDefaultAvatarUrl(conversation.counterpart?.fullName)
-                }
-              />
-            )}
-          </div>
+              )}
+            </div>
+          )}
           {isOnline && (
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
           )}
@@ -202,6 +207,8 @@ const FloatingChatWindow = ({
 
           <div className="shrink-0 bg-white border-t border-[#e5e5e5]">
             <MessageInput
+              key={conversation.id}
+              autoFocus
               onSend={onSendMessage}
               disabled={sending}
               onTypingStart={onTypingStart}

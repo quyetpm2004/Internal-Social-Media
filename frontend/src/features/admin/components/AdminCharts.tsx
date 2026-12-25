@@ -96,21 +96,20 @@ type DonutChartProps = {
 
 export function AdminDonutChart({ items }: DonutChartProps) {
   const total = items.reduce((sum, item) => sum + item.value, 0) || 1;
-  let offset = 0;
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
 
-  const segments = items.map((item) => {
+  const segments = items.map((item, index) => {
     const fraction = item.value / total;
-    const dash = fraction * circumference;
-    const segment = {
+    const offset = items
+      .slice(0, index)
+      .reduce((sum, prev) => sum + (prev.value / total) * circumference, 0);
+    return {
       ...item,
-      dash,
+      dash: fraction * circumference,
       offset,
       fraction,
     };
-    offset += dash;
-    return segment;
   });
 
   return (

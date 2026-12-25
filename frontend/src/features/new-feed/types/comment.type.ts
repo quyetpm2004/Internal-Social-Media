@@ -3,11 +3,12 @@ import type { CommentReactionType } from "@/features/new-feed/api/comment.api";
 export type CommentUser = {
   id: number;
   fullName: string;
-  email: string;
   isAnonymous?: boolean;
   profile: {
     avatarUrl?: string | null;
   };
+  department?: { name: string } | null;
+  position?: { name: string } | null;
 };
 
 export type CommentItemType = {
@@ -30,14 +31,14 @@ export type CommentItemType = {
 
 export interface CommentApiResponse {
   comments: CommentItemType[];
-  page: number;
   limit: number;
   hasMore: boolean;
+  nextCursor: string | null;
 }
 
 export interface RepliesApiResponse {
   replies: CommentItemType[];
-  page: number;
   limit: number;
   hasMore: boolean;
+  nextCursor: string | null;
 }

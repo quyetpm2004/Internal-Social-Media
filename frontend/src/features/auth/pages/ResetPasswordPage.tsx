@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, CheckCircle2, XCircle, Lock, ArrowLeft } from "lucide-react";
+import { getApiErrorMessage } from "@/utils/get-error-message";
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
@@ -64,10 +65,10 @@ export default function ResetPasswordPage() {
         confirmNewPassword: confirmPassword,
       });
       setSuccess(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setError(
-        err?.response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.",
+        getApiErrorMessage(err, "Đã có lỗi xảy ra. Vui lòng thử lại."),
       );
     } finally {
       setSubmitting(false);

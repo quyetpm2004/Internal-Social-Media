@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import Modal from "@/components/shared/Modal";
@@ -61,8 +61,12 @@ export default function AdminPostsPage() {
     }
   };
 
-  useEffect(() => {
+  const loadPosts = useEffectEvent(() => {
     fetchPosts();
+  });
+
+  useEffect(() => {
+    loadPosts();
   }, [page]);
 
   const handleSearch = (e: React.FormEvent) => {

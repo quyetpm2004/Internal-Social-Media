@@ -68,7 +68,7 @@ const GroupDetailLayout = () => {
     } finally {
       setLoading(false);
     }
-  }, [groupId]);
+  }, [groupId, t]);
 
   useEffect(() => {
     fetchGroupDetail();

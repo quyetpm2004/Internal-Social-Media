@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import Checkbox from "@/components/shared/Checkbox";
 import Field from "@/components/shared/Field";
@@ -48,16 +48,22 @@ export default function StatusFormModal({
   const [isFinal, setIsFinal] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!open || !status) return;
-    setName(status.name);
-    setDescription(status.description ?? "");
-    setColor(status.color);
-    setCategory(status.category);
-    setIsInitial(status.isInitial);
-    setIsFinal(status.isFinal);
-    setError("");
-  }, [open, status]);
+  const [syncedOpen, setSyncedOpen] = useState(false);
+  const [syncedStatus, setSyncedStatus] = useState(status);
+
+  if (open !== syncedOpen || status !== syncedStatus) {
+    setSyncedOpen(open);
+    setSyncedStatus(status);
+    if (open && status) {
+      setName(status.name);
+      setDescription(status.description ?? "");
+      setColor(status.color);
+      setCategory(status.category);
+      setIsInitial(status.isInitial);
+      setIsFinal(status.isFinal);
+      setError("");
+    }
+  }
 
   const handleCategory = (next: WorkflowStatusCategory) => {
     const flags = flagsForCategory(next, { isInitial, isFinal });

@@ -48,6 +48,14 @@
     "changePasswordSuccess": "Password changed successfully. Please sign in again.",
     "loading": "Loading profile...",
     "basicInfo": "Basic information",
+    "posts": "Posts",
+    "intro": "Intro",
+    "noBio": "No bio yet.",
+    "addBio": "Add bio",
+    "editTitle": "Edit profile",
+    "organizationManagedHint": "Department, position and system role are managed by administrators or department managers.",
+    "emailLockedHint": "Your sign-in email cannot be changed here. Contact an administrator if it needs updating.",
+    "noPosts": "No posts to show yet.",
     "contactInfo": "Contact information",
     "bio": "Bio",
     "fullName": "Full name",
@@ -83,6 +91,9 @@
     "en": "English"
   },
   "common": {
+    "pickDate": "Pick a date",
+    "timeOfDay": "Time",
+    "yesterday": "Yesterday",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "logout": "Log out",
@@ -504,6 +515,12 @@
   },
   "pages": {
     "chat": {
+      "groupAvatar": "Group photo",
+      "editGroupAvatar": "Change group photo",
+      "chooseNewImage": "Choose new photo",
+      "deleteImage": "Remove photo",
+      "groupAvatarUpdated": "Group photo updated",
+      "groupAvatarDeleted": "Group photo removed",
       "emptyTitle": "Select a conversation",
       "emptyDescription": "Choose a conversation on the left to view messages, or start a new one.",
       "loadingConversation": "Loading conversation...",
@@ -607,9 +624,20 @@
       "unpinSuccess": "Post unpinned",
       "notFound": "Post not found.",
       "anonymousComment": "Anonymous comment",
+      "react": "Like",
+      "reactionTypes": {
+        "LIKE": "Like",
+        "LOVE": "Love",
+        "HAHA": "Haha",
+        "WOW": "Wow",
+        "SAD": "Sad",
+        "ANGRY": "Angry"
+      },
+      "comment": "Comment",
       "writeComment": "Write a comment...",
       "viewReplies": "View {{count}} replies",
       "viewMoreReplies": "View more replies",
+      "viewMoreComments": "View more comments",
       "loadingComments": "Loading comments...",
       "noComments": "No comments yet",
       "pendingReview": "Post submitted for review. Please wait for approval.",
@@ -700,7 +728,9 @@
       "voteFailed": "Unable to vote. Please try again.",
       "voters": "Voters",
       "noVoters": "No voters yet",
-      "totalVotes": "{{count}} votes",
+      "totalVotes_one": "{{count}} vote",
+      "totalVotes_other": "{{count}} votes",
+      "resultsAfterVote": "Vote to see results",
       "multipleChoice": "Multiple choice",
       "changeVote": "Change vote",
       "updateVote": "Update vote",
@@ -846,6 +876,7 @@
       "sendWish": "Send wishes"
     },
     "groups": {
+      "copyLinkSuccess": "Group link copied",
       "title": "Groups",
       "description": "Connect teams, discover innovation hubs, and engage with departmental communities.",
       "createGroup": "Create a new group",
@@ -2095,6 +2126,8 @@
         "score": "Score"
       },
       "attentionTitle": "Tasks needing attention",
+      "attentionSeeAll": "View all ({{total}})",
+      "attentionShowLess": "Show less",
       "attention": {
         "overdue": "{{count}} days late",
         "reopened": "Reopened {{count}}x",

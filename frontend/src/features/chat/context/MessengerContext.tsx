@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -32,6 +30,7 @@ import type {
 } from "@/features/chat/types/chat-events.type";
 import type { SendMessagePayload } from "@/features/chat/components/chat-window/MessageInput";
 import type { PollSummary } from "@/types/poll.type";
+import { MessengerContext } from "@/features/chat/context/use-messenger";
 
 const MAX_OPEN_WINDOWS = 3;
 const TYPING_TIMEOUT_MS = 4000;
@@ -71,7 +70,7 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return err?.response?.data?.message || err?.message || fallback;
 };
 
-interface MessengerContextValue {
+export interface MessengerContextValue {
   conversations: Conversation[];
   loadingConversations: boolean;
   onlineUserIds: number[];
@@ -97,16 +96,6 @@ interface MessengerContextValue {
   onTypingStop: (conversationId: number) => void;
   showDock: boolean;
 }
-
-const MessengerContext = createContext<MessengerContextValue | null>(null);
-
-export const useMessenger = () => {
-  const ctx = useContext(MessengerContext);
-  if (!ctx) {
-    throw new Error("useMessenger must be used within MessengerProvider");
-  }
-  return ctx;
-};
 
 export const MessengerProvider = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();

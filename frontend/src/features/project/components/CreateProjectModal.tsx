@@ -27,6 +27,7 @@ import type {
 } from "@/features/project/types/project.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
 import { cn } from "@/lib/utils";
+import DateInput from "@/components/shared/DateInput";
 
 const FORM_ID = "create-project";
 
@@ -277,15 +278,14 @@ export default function CreateProjectModal({
             required
             error={errors.startDate}
           >
-            <Input
+            <DateInput
               id="project-start"
-              type="date"
               value={form.startDate}
               aria-invalid={Boolean(errors.startDate)}
-              onChange={(event) =>
+              onChange={(nextDate) =>
                 setForm((current) => ({
                   ...current,
-                  startDate: event.target.value,
+                  startDate: nextDate,
                 }))
               }
             />
@@ -297,15 +297,14 @@ export default function CreateProjectModal({
             required
             error={errors.endDate}
           >
-            <Input
+            <DateInput
               id="project-end"
-              type="date"
               value={form.endDate}
               aria-invalid={Boolean(errors.endDate)}
-              onChange={(event) =>
+              onChange={(nextDate) =>
                 setForm((current) => ({
                   ...current,
-                  endDate: event.target.value,
+                  endDate: nextDate,
                 }))
               }
             />

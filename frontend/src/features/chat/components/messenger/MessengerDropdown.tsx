@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Maximize2, Search } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { useMessenger } from "@/features/chat/context/MessengerContext";
+import { useMessenger } from "@/features/chat/context/use-messenger";
 import type { ConversationFilter } from "@/features/chat/types/chat.type";
 import MessengerConversationItem from "./MessengerConversationItem";
 import { useTranslation } from "react-i18next";

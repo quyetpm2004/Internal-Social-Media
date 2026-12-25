@@ -45,7 +45,6 @@ import { toastApiError } from "@/features/project-template/utils/api-error";
 import RichTextContent from "@/features/new-feed/components/RichTextContent";
 import { isRichTextEmpty } from "@/features/new-feed/utils/rich-text";
 import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 
 type DetailTab =
   | "comments"
@@ -86,7 +85,7 @@ function PersonLine({ person, hint }: { person: TaskPerson; hint?: string }) {
         name={person.fullName}
         avatarUrl={person.avatarUrl}
         email={person.email}
-        departmentName={person.departmentName ?? "—"}
+        departmentName={person.departmentName}
         position={person.positionName ?? undefined}
         tone={person.userId}
         className="size-6 shrink-0"
@@ -634,13 +633,15 @@ export default function TaskDetailView({
                 <ul className="space-y-4">
                   {comments.map((comment) => (
                     <li key={comment.id} className="flex gap-3">
-                      <img
-                        src={
-                          comment.author.avatarUrl ||
-                          getDefaultAvatarUrl(comment.author.fullName)
-                        }
-                        alt=""
-                        className="size-8 shrink-0 rounded-full object-cover"
+                      <MemberAvatarCard
+                        userId={comment.author.userId}
+                        name={comment.author.fullName}
+                        avatarUrl={comment.author.avatarUrl}
+                        email={comment.author.email}
+                        departmentName={comment.author.departmentName}
+                        position={comment.author.positionName ?? undefined}
+                        tone={comment.author.userId}
+                        className="size-8 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-2">

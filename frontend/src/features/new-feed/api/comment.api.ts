@@ -2,16 +2,12 @@ import { axiosClient } from "@/lib/axios";
 import type { ApiResponse } from "@/types/api.type";
 import type {
   CommentApiResponse,
+  CommentItemType,
   RepliesApiResponse,
 } from "../types/comment.type";
 
 export type CommentReactionType =
-  | "LIKE"
-  | "LOVE"
-  | "HAHA"
-  | "WOW"
-  | "SAD"
-  | "ANGRY";
+  "LIKE" | "LOVE" | "HAHA" | "WOW" | "SAD" | "ANGRY";
 
 const buildMentionBody = (
   mentionedUserIds?: number[],
@@ -22,11 +18,11 @@ const buildMentionBody = (
 });
 
 export const CommentApi = {
-  getComments(postId: number, page = 1, limit = 10) {
+  getComments(postId: number, cursor?: string, limit = 10) {
     return axiosClient.get<ApiResponse<CommentApiResponse>>(
       `/posts/${postId}/comments`,
       {
-        params: { page, limit },
+        params: { cursor, limit },
       },
     );
   },
@@ -38,18 +34,21 @@ export const CommentApi = {
     mentionedUserIds?: number[],
     mentionAll?: boolean,
   ) {
-    return axiosClient.post(`/posts/${postId}/comments`, {
-      content,
-      ...(isAnonymous ? { isAnonymous: true } : {}),
-      ...buildMentionBody(mentionedUserIds, mentionAll),
-    });
+    return axiosClient.post<ApiResponse<CommentItemType>>(
+      `/posts/${postId}/comments`,
+      {
+        content,
+        ...(isAnonymous ? { isAnonymous: true } : {}),
+        ...buildMentionBody(mentionedUserIds, mentionAll),
+      },
+    );
   },
 
-  getReplies(commentId: number, page = 1, limit = 10) {
+  getReplies(commentId: number, cursor?: string, limit = 10) {
     return axiosClient.get<ApiResponse<RepliesApiResponse>>(
       `/comments/${commentId}/replies`,
       {
-        params: { page, limit },
+        params: { cursor, limit },
       },
     );
   },
@@ -61,11 +60,14 @@ export const CommentApi = {
     mentionedUserIds?: number[],
     mentionAll?: boolean,
   ) {
-    return axiosClient.post(`/comments/${commentId}/replies`, {
-      content,
-      ...(isAnonymous ? { isAnonymous: true } : {}),
-      ...buildMentionBody(mentionedUserIds, mentionAll),
-    });
+    return axiosClient.post<ApiResponse<CommentItemType>>(
+      `/comments/${commentId}/replies`,
+      {
+        content,
+        ...(isAnonymous ? { isAnonymous: true } : {}),
+        ...buildMentionBody(mentionedUserIds, mentionAll),
+      },
+    );
   },
 
   updateComment(
@@ -85,12 +87,19 @@ export const CommentApi = {
   },
 
   reactComment(commentId: number, reactionType: CommentReactionType) {
-    return axiosClient.post(`/comments/${commentId}/reactions`, {
+    return axiosClient.post<
+      ApiResponse<{
+        currentReaction: CommentReactionType | null;
+        reactionCount: number;
+      }>
+    >(`/comments/${commentId}/reactions`, {
       reactionType,
     });
   },
 
   pinComment(commentId: number, isPinned: boolean) {
-    return axiosClient.patch(`/comments/${commentId}/pin`, { isPinned });
+    return axiosClient.patch<
+      ApiResponse<Pick<CommentItemType, "id" | "isPinned">>
+    >(`/comments/${commentId}/pin`, { isPinned });
   },
 };

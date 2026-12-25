@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react";
-import { BarChart3, Check, Loader2, X } from "lucide-react";
+import { BarChart3, Check, Loader2 } from "lucide-react";
 import { pollApi } from "@/features/poll/api/poll.api";
 import type { PollSummary } from "@/types/poll.type";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-
-const getInitials = (fullName: string) => {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] ?? "";
-  const second = parts.length > 1 ? parts[parts.length - 1]?.[0] : "";
-  return (first + second).toUpperCase();
-};
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 interface PollCardProps {
   poll: PollSummary;
@@ -98,6 +92,10 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
           const isSelected = selected.includes(option.id);
           const isChecked = editingVote ? isSelected : isMyVote;
           const isExpanded = expandedOptionId === option.id;
+          const percent =
+            totalVotes > 0
+              ? Math.round((option.voteCount / totalVotes) * 100)
+              : 0;
 
           return (
             <div
@@ -108,7 +106,18 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
                   : ""
               }`}
             >
-              <div className="flex items-center justify-between gap-3 px-3 py-2">
+              <div className="relative flex items-center justify-between gap-3 px-3 py-2">
+                {showResults && (
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-500 ${
+                      isMyVote
+                        ? "bg-blue-100 dark:bg-blue-950/50"
+                        : "bg-slate-200/70 dark:bg-slate-700/50"
+                    }`}
+                    style={{ width: `${percent}%` }}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -123,7 +132,7 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
                       );
                     }
                   }}
-                  className="flex-1 flex items-center gap-2 min-w-0 text-left"
+                  className="relative flex-1 flex items-center gap-2 min-w-0 text-left"
                   disabled={isClosed || (editingVote ? voting : false)}
                 >
                   <div
@@ -146,16 +155,19 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
                   </span>
                 </button>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="relative flex items-center gap-2 shrink-0">
                   {showResults && (
                     <div className="flex items-center -space-x-1">
                       {option.voters.slice(0, compact ? 2 : 3).map((v) => (
-                        <span
-                          key={v.id}
-                          className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-[10px] font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center ring-2 ring-slate-50/90 dark:ring-slate-800/90"
-                          title={v.fullName}
-                        >
-                          {getInitials(v.fullName)}
+                        <span key={v.id} title={v.fullName}>
+                          <MemberAvatarCard
+                            userId={v.id}
+                            name={v.fullName}
+                            avatarUrl={v.avatarUrl}
+                            tone={v.id}
+                            hoverCard={false}
+                            className="size-5 ring-2 ring-slate-50/90 data-[size=sm]:size-5 dark:ring-slate-800/90"
+                          />
                         </span>
                       ))}
                       {option.voters.length > (compact ? 2 : 3) && (
@@ -166,9 +178,14 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
                     </div>
                   )}
 
-                  <span className="text-sm font-bold text-slate-700 dark:text-slate-100">
-                    +{option.voteCount}
-                  </span>
+                  {showResults && (
+                    <span className="text-sm font-bold text-slate-700 dark:text-slate-100">
+                      {percent}%
+                      <span className="ml-1 text-xs font-medium text-slate-500">
+                        ({option.voteCount})
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -186,9 +203,13 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
                           key={v.id}
                           className="flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700"
                         >
-                          <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-600 text-[10px] font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center">
-                            {getInitials(v.fullName)}
-                          </span>
+                          <MemberAvatarCard
+                            userId={v.id}
+                            name={v.fullName}
+                            avatarUrl={v.avatarUrl}
+                            tone={v.id}
+                            className="size-5 data-[size=sm]:size-5"
+                          />
                           <span className="text-xs text-slate-800 dark:text-slate-100">
                             {v.fullName}
                           </span>
@@ -207,6 +228,7 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
         <span className="text-xs text-slate-500">
           {t("pages.poll.totalVotes", { count: totalVotes })}
           {localPoll.allowMultiple ? ` · ${t("pages.poll.multipleChoice")}` : ""}
+          {!showResults ? ` · ${t("pages.poll.resultsAfterVote")}` : ""}
         </span>
 
         {!isClosed && (
@@ -238,7 +260,7 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
               </button>
             ) : null}
 
-            {editingVote ? (
+            {editingVote && hasVoted ? (
               <button
                 type="button"
                 onClick={() => {
@@ -247,11 +269,9 @@ const PollCard = ({ poll, onVote, compact = false }: PollCardProps) => {
                   setEditingVote(false);
                 }}
                 disabled={voting}
-                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors disabled:opacity-50"
-                aria-label={t("common.cancel")}
-                title={t("common.cancel")}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition-colors disabled:opacity-50"
               >
-                <X size={14} />
+                {t("common.cancel")}
               </button>
             ) : null}
           </div>

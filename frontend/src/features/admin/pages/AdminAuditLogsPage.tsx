@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import {
@@ -30,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/shared/Table";
+import DateInput from "@/components/shared/DateInput";
 
 const PAGE_SIZE = 12;
 function getErrorMessage(error: unknown): string {
@@ -180,6 +182,13 @@ function StatCard({
   );
 }
 
+const EMPTY_PAGINATION: Pagination = {
+  page: 1,
+  limit: PAGE_SIZE,
+  total: 0,
+  totalPages: 1,
+};
+
 export default function AdminAuditLogsPage() {
   const { t, i18n } = useTranslation();
   const [page, setPage] = useState(1);
@@ -190,15 +199,36 @@ export default function AdminAuditLogsPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [logs, setLogs] = useState<AdminAuditLog[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({
-    page: 1,
-    limit: PAGE_SIZE,
-    total: 0,
-    totalPages: 1,
+  const summaryQuery = useQuery({
+    queryKey: ["admin", "audit-logs", "summary"],
+    queryFn: async () => (await adminApi.getAuditLogSummary()).data,
   });
-  const [summary, setSummary] = useState<AdminAuditSummary>(EMPTY_SUMMARY);
-  const [loading, setLoading] = useState(true);
+  const logsQuery = useQuery({
+    queryKey: [
+      "admin",
+      "audit-logs",
+      "list",
+      { page, debouncedSearch, action, entityType, from, to },
+    ],
+    queryFn: async () =>
+      (
+        await adminApi.getAuditLogs({
+          page,
+          limit: PAGE_SIZE,
+          search: debouncedSearch || undefined,
+          action: action || undefined,
+          entityType: entityType || undefined,
+          from: from || undefined,
+          to: to || undefined,
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  });
+  const summary: AdminAuditSummary = summaryQuery.data ?? EMPTY_SUMMARY;
+  const logs: AdminAuditLog[] = logsQuery.data?.logs ?? [];
+  const pagination: Pagination = logsQuery.data?.pagination ?? EMPTY_PAGINATION;
+  const loading = logsQuery.isFetching;
+  const queryError = summaryQuery.error ?? logsQuery.error;
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -206,46 +236,8 @@ export default function AdminAuditLogsPage() {
   }, [search]);
 
   useEffect(() => {
-    let cancelled = false;
-    adminApi
-      .getAuditLogSummary()
-      .then((res) => {
-        if (!cancelled) setSummary(res.data);
-      })
-      .catch((error) => toast.error(getErrorMessage(error)));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    adminApi
-      .getAuditLogs({
-        page,
-        limit: PAGE_SIZE,
-        search: debouncedSearch || undefined,
-        action: action || undefined,
-        entityType: entityType || undefined,
-        from: from || undefined,
-        to: to || undefined,
-      })
-      .then((res) => {
-        if (cancelled) return;
-        setLogs(res.data.logs);
-        setPagination(res.data.pagination);
-      })
-      .catch((error) => {
-        if (!cancelled) toast.error(getErrorMessage(error));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [page, debouncedSearch, action, entityType, from, to]);
+    if (queryError) toast.error(getErrorMessage(queryError));
+  }, [queryError]);
 
   const change = (apply: () => void) => {
     apply();
@@ -359,17 +351,17 @@ export default function AdminAuditLogsPage() {
             </option>
           ))}
         </AdminFilterSelect>
-        <input
-          type="date"
+        <DateInput
           value={from}
-          onChange={(event) => change(() => setFrom(event.target.value))}
+          onChange={(nextDate) => change(() => setFrom(nextDate))}
           className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"
+          wrapperClassName="w-40"
         />
-        <input
-          type="date"
+        <DateInput
           value={to}
-          onChange={(event) => change(() => setTo(event.target.value))}
+          onChange={(nextDate) => change(() => setTo(nextDate))}
           className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"
+          wrapperClassName="w-40"
         />
       </div>
 

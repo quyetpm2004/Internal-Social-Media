@@ -1,12 +1,15 @@
+import i18n from "@/i18n";
+import { getDateLocale } from "@/utils/date-locale";
+
 export const formatMessageTime = (iso: string): string => {
   const date = new Date(iso);
 
   if (Number.isNaN(date.getTime())) return "";
 
-  return date.toLocaleTimeString("vi-VN", {
+  return date.toLocaleTimeString(getDateLocale(), {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
+    hourCycle: "h23",
   });
 };
 
@@ -18,27 +21,27 @@ export const formatConversationListTime = (iso: string): string => {
 
   const isSameDay = date.toDateString() === now.toDateString();
   if (isSameDay) {
-    return date.toLocaleTimeString("vi-VN", {
+    return date.toLocaleTimeString(getDateLocale(), {
       hour: "2-digit",
       minute: "2-digit",
-      hour12: true,
+      hourCycle: "h23",
     });
   }
 
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) {
-    return "Hôm qua";
+    return i18n.t("common.yesterday");
   }
 
   const diffDays = Math.floor(
     (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24),
   );
   if (diffDays < 7) {
-    return date.toLocaleDateString("vi-VN", { weekday: "long" });
+    return date.toLocaleDateString(getDateLocale(), { weekday: "long" });
   }
 
-  return date.toLocaleDateString("vi-VN", {
+  return date.toLocaleDateString(getDateLocale(), {
     day: "2-digit",
     month: "2-digit",
   });
@@ -48,7 +51,7 @@ export const formatMessageDateLabel = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
 
-  return date.toLocaleDateString("vi-VN", {
+  return date.toLocaleDateString(getDateLocale(), {
     year: "numeric",
     month: "long",
     day: "numeric",

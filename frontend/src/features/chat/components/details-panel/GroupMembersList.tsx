@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, LogOut, UserPlus, UserMinus } from "lucide-react";
 import { toast } from "sonner";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { chatApi } from "@/features/chat/apis/chat.api";
 import type { ConversationMember } from "@/features/chat/types/chat.type";
 import AddGroupMembersModal from "@/features/chat/components/details-panel/AddGroupMembersModal";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { useTranslation } from "react-i18next";
+import ChatUserAvatar from "@/features/chat/components/ChatUserAvatar";
 
 interface GroupMembersListProps {
   conversationId: number;
@@ -116,16 +116,10 @@ const GroupMembersList = ({
                   key={member.id}
                   className="flex items-center gap-3 py-2 rounded-lg"
                 >
-                  <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 bg-secondary-container">
-                    <img
-                      src={
-                        member.user.avatarUrl ||
-                        getDefaultAvatarUrl(member.user.fullName)
-                      }
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <ChatUserAvatar
+                    user={member.user}
+                    className="shrink-0 size-10 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-on-surface truncate">
                       {member.user.fullName}

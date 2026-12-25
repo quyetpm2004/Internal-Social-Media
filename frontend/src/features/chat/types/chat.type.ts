@@ -16,6 +16,9 @@ export interface ChatUser {
   id: number;
   fullName: string;
   avatarUrl: string | null;
+  email?: string | null;
+  departmentName?: string | null;
+  positionName?: string | null;
 }
 
 export interface MessageAttachment {

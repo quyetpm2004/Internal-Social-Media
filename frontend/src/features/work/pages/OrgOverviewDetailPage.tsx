@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  CalendarDays,
   Info,
   Loader2,
   Search,
@@ -43,6 +42,7 @@ import {
   toProjectHealthList,
   toShortDayMonth,
 } from "@/features/work/utils/org-overview.mapper";
+import DateInput from "@/components/shared/DateInput";
 
 const MAX_DEPARTMENT_MEMBERS = 5;
 const ACTIVITY_RETENTION_DAYS = 90;
@@ -500,28 +500,27 @@ function ActivitySection({ data }: { data: OrgDetail }) {
       title={t("pages.orgDashboard.activity.title")}
       extra={
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-400">
-            <CalendarDays className="size-3.5" />
-            <input
-              type="date"
+          <div className="flex items-center gap-1">
+            <DateInput
               value={day}
               min={minDay}
               max={maxDay}
-              onChange={(event) => setDay(event.target.value)}
+              onChange={setDay}
               aria-label={t("pages.workOverview.activityDate")}
-              className="bg-transparent text-slate-700 outline-none"
+              className="h-9 rounded-xl text-slate-700"
+              wrapperClassName="w-40"
             />
             {day && (
               <button
                 type="button"
                 onClick={() => setDay("")}
                 aria-label={t("pages.workOverview.clearDate")}
-                className="cursor-pointer text-slate-400 hover:text-slate-700"
+                className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="size-3.5" />
               </button>
             )}
-          </label>
+          </div>
           <SearchBox
             value={query}
             onChange={setQuery}

@@ -13,8 +13,8 @@ import type {
 } from "@/features/chat/types/chat.type";
 import { formatMessageTime } from "@/features/chat/utils/format-message-time";
 import { formatFileSize } from "@/features/chat/utils/format-file-size";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import PollCard from "@/components/poll/PollCard";
+import ChatUserAvatar from "@/features/chat/components/ChatUserAvatar";
 import MentionText from "@/features/mention/components/MentionText";
 import type { PollSummary } from "@/types/poll.type";
 import { useTranslation } from "react-i18next";
@@ -106,36 +106,16 @@ const renderAttachment = (attachment: MessageAttachment, isOwn: boolean) => {
 
 interface ReaderAvatarProps {
   user: ChatUser;
-  size?: number;
 }
 
-const ReaderAvatar = ({
-  user,
-  size = 14,
-  title,
-}: ReaderAvatarProps & { title: string }) => {
-  const style = { width: size, height: size };
-  if (user.avatarUrl) {
-    return (
-      <img
-        src={user.avatarUrl}
-        alt={user.fullName}
-        title={title}
-        style={style}
-        className="rounded-full object-cover ring-1 ring-surface-container-lowest"
-      />
-    );
-  }
-  return (
-    <img
-      src={getDefaultAvatarUrl(user.fullName)}
-      alt={user.fullName}
-      title={title}
-      style={style}
-      className="rounded-full object-cover ring-1 ring-surface-container-lowest"
+const ReaderAvatar = ({ user, title }: ReaderAvatarProps & { title: string }) => (
+  <span title={title} className="inline-flex">
+    <ChatUserAvatar
+      user={user}
+      className="size-3.5 ring-1 ring-surface-container-lowest data-[size=sm]:size-3.5 **:data-[slot=avatar-fallback]:text-[6px]"
     />
-  );
-};
+  </span>
+);
 
 interface ReadReceiptProps {
   readers?: ChatUser[];
@@ -161,7 +141,6 @@ const ReadReceiptIndicator = ({
         <span className="flex items-center gap-1 text-primary font-bold mt-1">
           <ReaderAvatar
             user={reader}
-            size={14}
             title={t("pages.chat.seenBy", { name: reader.fullName })}
           />
         </span>
@@ -177,7 +156,6 @@ const ReadReceiptIndicator = ({
             <ReaderAvatar
               key={user.id}
               user={user}
-              size={14}
               title={t("pages.chat.seenBy", { name: user.fullName })}
             />
           ))}
@@ -374,6 +352,7 @@ const InlineEditor = ({
 const MessageBubble = ({
   message,
   isOwn,
+  showAvatar,
   showSenderName,
   readers,
   isLatestOwn,
@@ -539,17 +518,15 @@ const MessageBubble = ({
           </span>
         )}
       </div>
-      <div
-        className={`flex gap-3 max-w-[80%] ${showSenderName ? "items-end" : "items-center"} relative group`}
-      >
-        <img
-          alt={message.sender.fullName}
-          className="w-8 h-8 rounded-full shrink-0 mt-1 object-cover"
-          src={
-            message.sender.avatarUrl ||
-            getDefaultAvatarUrl(message.sender.fullName)
-          }
-        />
+      <div className="flex gap-3 max-w-[80%] items-end relative group">
+        {showAvatar ? (
+          <ChatUserAvatar
+            user={message.sender}
+            className="size-8 shrink-0 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
+          />
+        ) : (
+          <div className="w-8 shrink-0" aria-hidden />
+        )}
 
         <div className="space-y-2">
           {showSenderName && (

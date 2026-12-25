@@ -27,17 +27,18 @@ export const formatTimeAgo = (dateString: string) => {
   return i18n.t("common.time.daysAgo", { count: days });
 };
 
-const mapRoleToLabel = (role: GroupMemberRole) => {
-  switch (role) {
-    case "MEMBER":
-      return i18n.t("common.roles.member");
-    case "MODERATOR":
-      return i18n.t("common.roles.moderator");
-    case "ADMIN":
-      return i18n.t("common.roles.admin");
-    default:
-      return i18n.t("common.roles.member");
-  }
+const getAuthorSubtitle = (
+  post: ApiPost,
+  role: GroupMemberRole | undefined,
+) => {
+  if (!post.user || post.user.id === 0) return "";
+
+  if (role === "ADMIN") return i18n.t("common.roles.admin");
+  if (role === "MODERATOR") return i18n.t("common.roles.moderator");
+
+  return [post.user.position?.name, post.user.department?.name]
+    .filter(Boolean)
+    .join(" · ");
 };
 
 export const mapApiPostToPostCard = (post: ApiPost): Post => {
@@ -57,13 +58,17 @@ export const mapApiPostToPostCard = (post: ApiPost): Post => {
     author: {
       id: post.user?.id ?? 0,
       name: isViewAnonymous ? `${anonymousName} (${fullName})` : fullName,
+      fullName,
+      avatarUrl: post.user?.profile?.avatarUrl ?? null,
+      departmentName: post.user?.department?.name ?? "",
+      positionName: post.user?.position?.name,
       avatar: isViewAnonymous
         ? getAvatarUrl(post.user?.profile?.avatarUrl || "", fullName)
         : post.isAnonymous
           ? getAvatarUrl(null, anonymousUserName)
           : getAvatarUrl(post.user?.profile?.avatarUrl || "", fullName),
     },
-    role: mapRoleToLabel(post.role || "MEMBER"),
+    role: getAuthorSubtitle(post, post.role),
     time: formatTimeAgo(post.createdAt),
     content: post.content,
     contentFormat: post.contentFormat,

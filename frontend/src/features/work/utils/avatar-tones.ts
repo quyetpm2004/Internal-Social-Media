@@ -7,4 +7,12 @@ export const avatarTones = [
   "bg-cyan-600",
   "bg-indigo-500",
   "bg-teal-600",
+  "bg-orange-500",
+  "bg-fuchsia-600",
+  "bg-lime-600",
+  "bg-blue-600",
+  "bg-pink-500",
+  "bg-purple-600",
+  "bg-red-600",
+  "bg-green-600",
 ];

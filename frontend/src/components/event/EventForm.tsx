@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import type { EventInput } from "@/types/event.type";
 import { useTranslation } from "react-i18next";
+import DateTimeInput from "@/components/shared/DateTimeInput";
 
 interface EventFormProps {
   value: EventInput;
@@ -49,24 +50,20 @@ const EventForm = ({ value, onChange, onRemove }: EventFormProps) => {
           <label className="block text-xs font-medium text-slate-500 mb-1">
             {t("pages.event.start")}
           </label>
-          <input
-            type="datetime-local"
+          <DateTimeInput
             value={value.startAt}
-            onChange={(e) => onChange({ ...value, startAt: e.target.value })}
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            onChange={(startAt) => onChange({ ...value, startAt })}
+            className="dark:border-slate-700 dark:bg-slate-900 focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-500 mb-1">
             {t("pages.event.end")}
           </label>
-          <input
-            type="datetime-local"
+          <DateTimeInput
             value={value.endAt ?? ""}
-            onChange={(e) =>
-              onChange({ ...value, endAt: e.target.value || undefined })
-            }
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            onChange={(endAt) => onChange({ ...value, endAt: endAt || undefined })}
+            className="dark:border-slate-700 dark:bg-slate-900 focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30"
           />
         </div>
       </div>

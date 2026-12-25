@@ -30,13 +30,13 @@ export default function NoticeList({ items }: NoticeListProps) {
       {items.map((item) => (
         <li
           key={item.id ?? `${item.title}-${item.meta}`}
-          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+          className="relative flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
         >
           {item.onClick ? (
             <button
               type="button"
               onClick={item.onClick}
-              className="group min-w-0 flex-1 cursor-pointer text-left"
+              className="group min-w-0 flex-1 cursor-pointer text-left after:absolute after:inset-0"
             >
               <p className="truncate text-sm font-medium text-slate-800 group-hover:text-primary">
                 {item.title}
@@ -49,7 +49,9 @@ export default function NoticeList({ items }: NoticeListProps) {
               <p className="text-xs text-slate-400">{item.meta}</p>
             </div>
           )}
-          {item.aside}
+          {item.aside ? (
+            <div className="relative z-10 shrink-0">{item.aside}</div>
+          ) : null}
           {item.badge ? (
             <span
               className={cn(

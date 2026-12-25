@@ -29,6 +29,7 @@ import {
   isRichTextEmpty,
   sanitizePostHtml,
 } from "@/features/new-feed/utils/rich-text";
+import DateInput from "@/components/shared/DateInput";
 
 const PRIORITIES: ProjectPriority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 const FORM_ID = "task-proposal-form";
@@ -252,11 +253,10 @@ export default function ProposalFormModal({
             />
           </Field>
           <Field label={t("taskProposal.startDate")} htmlFor="proposal-start">
-            <Input
+            <DateInput
               id="proposal-start"
-              type="date"
               value={draft.startDate}
-              onChange={(event) => patch({ startDate: event.target.value })}
+              onChange={(nextDate) => patch({ startDate: nextDate })}
             />
           </Field>
           <Field
@@ -264,12 +264,11 @@ export default function ProposalFormModal({
             htmlFor="proposal-due"
             error={errors.dates}
           >
-            <Input
+            <DateInput
               id="proposal-due"
-              type="date"
               value={draft.dueDate}
               aria-invalid={Boolean(errors.dates)}
-              onChange={(event) => patch({ dueDate: event.target.value })}
+              onChange={(nextDate) => patch({ dueDate: nextDate })}
             />
           </Field>
           <Field label={t("taskProposal.taskType")} htmlFor="proposal-type">

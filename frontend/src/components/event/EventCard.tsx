@@ -9,10 +9,25 @@ import type {
 import { eventApi } from "@/features/event/api/event.api";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { getDateLocale } from "@/utils/date-locale";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
+
+const AttendeeRow = ({ attendee }: { attendee: EventAttendee }) => (
+  <div className="flex items-center gap-3 text-sm">
+    <MemberAvatarCard
+      userId={attendee.id}
+      name={attendee.fullName}
+      avatarUrl={attendee.avatarUrl}
+      tone={attendee.id}
+      className="size-8 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
+    />
+    <span className="truncate">{attendee.fullName}</span>
+  </div>
+);
 
 const formatDateTime = (iso: string) => {
   const date = new Date(iso);
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat(getDateLocale(), {
     hour: "2-digit",
     minute: "2-digit",
     day: "2-digit",
@@ -196,9 +211,7 @@ const EventCard = ({ event, onUpdated }: EventCardProps) => {
               </p>
               <div className="space-y-2">
                 {attendeesByStatus.GOING.map((item) => (
-                  <div key={`going-${item.id}`} className="text-sm">
-                    {item.fullName}
-                  </div>
+                  <AttendeeRow key={`going-${item.id}`} attendee={item} />
                 ))}
               </div>
             </div>
@@ -208,9 +221,7 @@ const EventCard = ({ event, onUpdated }: EventCardProps) => {
               </p>
               <div className="space-y-2">
                 {attendeesByStatus.MAYBE.map((item) => (
-                  <div key={`maybe-${item.id}`} className="text-sm">
-                    {item.fullName}
-                  </div>
+                  <AttendeeRow key={`maybe-${item.id}`} attendee={item} />
                 ))}
               </div>
             </div>
@@ -220,9 +231,7 @@ const EventCard = ({ event, onUpdated }: EventCardProps) => {
               </p>
               <div className="space-y-2">
                 {attendeesByStatus.DECLINED.map((item) => (
-                  <div key={`declined-${item.id}`} className="text-sm">
-                    {item.fullName}
-                  </div>
+                  <AttendeeRow key={`declined-${item.id}`} attendee={item} />
                 ))}
               </div>
             </div>

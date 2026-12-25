@@ -16,6 +16,7 @@ import DepartmentPageHeader from "@/features/department/components/DepartmentPag
 import { toastApiError } from "@/features/project-template/utils/api-error";
 import { holidayApi } from "@/features/holiday/api/holiday.api";
 import type { Holiday } from "@/features/holiday/types/holiday.type";
+import DateInput from "@/components/shared/DateInput";
 
 type Loaded = { key: string; items: Holiday[]; failed: boolean } | null;
 
@@ -248,20 +249,18 @@ export default function HolidaysPage() {
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
               {t("pages.holidays.from")}
-              <input
-                type="date"
+              <DateInput
                 value={from}
-                onChange={(event) => setFrom(event.target.value)}
+                onChange={(nextDate) => setFrom(nextDate)}
                 className={inputClass}
               />
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
               {t("pages.holidays.to")}
-              <input
-                type="date"
+              <DateInput
                 value={to}
                 min={from || undefined}
-                onChange={(event) => setTo(event.target.value)}
+                onChange={(nextDate) => setTo(nextDate)}
                 className={inputClass}
               />
             </label>

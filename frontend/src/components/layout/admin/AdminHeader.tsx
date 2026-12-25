@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { getDefaultAvatarUrl } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 export default function AdminHeader() {
   const user = useAuthStore((state) => state.user);
@@ -33,11 +33,17 @@ export default function AdminHeader() {
               className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 outline-none hover:bg-slate-100"
             >
               <span className="relative">
-                <img
-                  className="size-8 rounded-full object-cover"
-                  src={user?.avatarUrl || getDefaultAvatarUrl(user?.fullName)}
-                  alt={user?.fullName}
-                />
+                {user && (
+                  <MemberAvatarCard
+                    userId={user.id}
+                    name={user.fullName}
+                    avatarUrl={user.avatarUrl}
+                    email={user.email}
+                    tone={user.id}
+                    hoverCard={false}
+                    className="size-8 data-[size=sm]:size-8 **:data-[slot=avatar-fallback]:text-xs"
+                  />
+                )}
                 <span className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-white bg-emerald-500" />
               </span>
               <span className="max-w-40 truncate text-sm font-medium text-slate-800">

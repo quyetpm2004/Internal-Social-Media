@@ -1,41 +1,19 @@
 import { useNavigate, useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { PostsApi } from "@/features/new-feed/api/post.api";
 import PostCard from "@/features/new-feed/components/PostCard";
-import { toast } from "sonner";
-import type { Post } from "../types/post.type";
-import { mapApiPostToPostCard } from "@/utils/formatTimeAgo";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { usePostDetailQuery } from "@/features/new-feed/queries/post-queries";
 
 const PostDetailPage = () => {
   const { t } = useTranslation();
   const { postId } = useParams<{ postId: string }>();
-  const [post, setPost] = useState<Post>();
-  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!postId) return;
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const res = await PostsApi.getPostById(postId);
-        const mappedPost = mapApiPostToPostCard(res.data);
-        setPost(mappedPost);
-      } catch (error: any) {
-        console.error("Failed to fetch post:", error);
-        const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          t("common.genericError");
-        toast.error(message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [postId]);
+  const numericPostId = Number(postId);
+  const { data: post, isLoading: loading } = usePostDetailQuery(
+    Number.isFinite(numericPostId) && numericPostId > 0
+      ? numericPostId
+      : undefined,
+  );
 
   const handleGoBack = () => {
     navigate(-1);
@@ -58,7 +36,7 @@ const PostDetailPage = () => {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-8">
+    <div className="mx-auto max-w-3xl px-3 py-6 sm:px-5 md:py-8">
       <div className="md:hidden">
         <button
           onClick={handleGoBack}
@@ -71,13 +49,7 @@ const PostDetailPage = () => {
       <PostCard
         {...post}
         showComment={true}
-        onUpdated={(postId, newContent, newFormat) => {
-          setPost((prev) =>
-            prev && prev.id === postId
-              ? { ...prev, content: newContent, contentFormat: newFormat }
-              : prev,
-          );
-        }}
+        onDeleted={() => navigate(-1)}
       />
     </div>
   );

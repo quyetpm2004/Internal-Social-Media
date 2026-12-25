@@ -1,92 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import PostCard from "@/features/new-feed/components/PostCard";
-import { PostsApi } from "@/features/new-feed/api/post.api";
-import type { Post } from "@/features/new-feed/types/post.type";
-import { mapApiPostToPostCard } from "@/utils/formatTimeAgo";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Bookmark, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
-const LIMIT = 10;
+import { getErrorMessage } from "@/utils/get-error-message";
+import {
+  flattenPosts,
+  useSavedPostsQuery,
+} from "@/features/new-feed/queries/post-queries";
+import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 
 const SavedPostsPage = () => {
   const { t } = useTranslation();
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const isFetchingRef = useRef(false);
   const navigate = useNavigate();
-  const fetchSavedPosts = useCallback(
-    async (currentPage: number) => {
-      if (isFetchingRef.current) return;
-      if (!hasMore && currentPage > 1) return;
-
-      try {
-        isFetchingRef.current = true;
-        setLoading(true);
-        const res = await PostsApi.getSavedPosts(currentPage, LIMIT);
-        const mapped = (res.data.posts || []).map(mapApiPostToPostCard);
-
-        if (currentPage === 1) {
-          setPosts(mapped);
-        } else {
-          setPosts((prev) => {
-            const existingIds = new Set(prev.map((item) => item.id));
-            return [
-              ...prev,
-              ...mapped.filter((item) => !existingIds.has(item.id)),
-            ];
-          });
-        }
-        setHasMore(Boolean(res.data.hasMore));
-      } catch (error: any) {
-        const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          t("pages.savedPosts.loadFailed");
-        toast.error(message);
-      } finally {
-        isFetchingRef.current = false;
-        setLoading(false);
-        setInitialLoading(false);
-      }
-    },
-    [hasMore],
-  );
+  const savedQuery = useSavedPostsQuery();
+  const posts = flattenPosts(savedQuery.data);
+  const initialLoading = savedQuery.isPending;
+  const hasMore = Boolean(savedQuery.hasNextPage);
+  const loadMoreRef = useInfiniteScroll({
+    hasNextPage: hasMore,
+    isFetchingNextPage: savedQuery.isFetchingNextPage,
+    fetchNextPage: savedQuery.fetchNextPage,
+  });
 
   useEffect(() => {
-    fetchSavedPosts(1);
-  }, [fetchSavedPosts]);
-
-  useEffect(() => {
-    if (page === 1) return;
-    fetchSavedPosts(page);
-  }, [page, fetchSavedPosts]);
-
-  useEffect(() => {
-    const target = loadMoreRef.current;
-    if (!target) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0]?.isIntersecting &&
-          !isFetchingRef.current &&
-          hasMore &&
-          !initialLoading
-        ) {
-          setPage((prev) => prev + 1);
-        }
-      },
-      { root: null, rootMargin: "200px", threshold: 0.1 },
-    );
-
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMore, initialLoading]);
+    if (savedQuery.isError) {
+      toast.error(
+        getErrorMessage(savedQuery.error, t("pages.savedPosts.loadFailed")),
+      );
+    }
+  }, [savedQuery.isError, savedQuery.error, t]);
 
   const handleCopyPostLink = (postId: number) => {
     const postLink = `${import.meta.env.VITE_BASE_URL_FRONTEND}/news-feed/${postId}`;
@@ -153,35 +97,12 @@ const SavedPostsPage = () => {
           <PostCard
             key={post.id}
             {...post}
-            onDeleted={(postId) =>
-              setPosts((prev) => prev.filter((item) => item.id !== postId))
-            }
-            onUpdated={(postId, newContent, newFormat) =>
-              setPosts((prev) =>
-                prev.map((item) =>
-                  item.id === postId
-                    ? { ...item, content: newContent, contentFormat: newFormat }
-                    : item,
-                ),
-              )
-            }
-            onSavedChanged={(postId, isSaved) => {
-              if (!isSaved) {
-                setPosts((prev) => prev.filter((item) => item.id !== postId));
-              } else {
-                setPosts((prev) =>
-                  prev.map((item) =>
-                    item.id === postId ? { ...item, isSaved: true } : item,
-                  ),
-                );
-              }
-            }}
             onCopied={handleCopyPostLink}
           />
         ))}
         </div>
 
-        {loading && !initialLoading && (
+        {savedQuery.isFetchingNextPage && (
           <div className="flex items-center justify-center gap-2 py-3 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" />
             {t("pages.savedPosts.loadingMore")}

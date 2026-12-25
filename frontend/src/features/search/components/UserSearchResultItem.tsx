@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { SearchUser } from "@/features/search/types/search.type";
-import { getDefaultAvatarUrl } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type UserSearchResultItemProps = {
   user: SearchUser;
@@ -22,10 +22,13 @@ export default function UserSearchResultItem({
       className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
     >
       <div className="w-11 h-11 rounded-full overflow-hidden shrink-0 border border-slate-100 dark:border-slate-700">
-        <img
-          src={user?.avatarUrl || getDefaultAvatarUrl(user.fullName)}
-          alt="Avatar"
-          className="w-full h-full object-cover"
+        <MemberAvatarCard
+          userId={user.id}
+          name={user.fullName}
+          avatarUrl={user.avatarUrl}
+          tone={user.id}
+          hoverCard={false}
+          className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-sm"
         />
       </div>
 

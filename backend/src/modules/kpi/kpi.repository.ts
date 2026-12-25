@@ -34,14 +34,24 @@ export function findAssignedTasks(userId: number, from: Date, to: Date) {
   });
 }
 
-export function countOverdueAssignedTasks(userId: number, today: Date) {
-  return prisma.task.count({
+export function findOverdueAssignedTasks(userId: number, today: Date) {
+  return prisma.task.findMany({
     where: {
       ...overdueWhere(today),
       members: {
         some: { userId, taskRole: TemplateTaskRole.ASSIGNEE },
       },
     },
+    select: {
+      id: true,
+      code: true,
+      title: true,
+      dueDate: true,
+      projectId: true,
+      departmentId: true,
+      project: { select: { name: true } },
+    },
+    orderBy: [{ dueDate: "asc" }, { id: "asc" }],
   });
 }
 

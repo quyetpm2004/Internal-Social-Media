@@ -1,6 +1,6 @@
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type ItemSearchProps = {
   user: {
@@ -34,10 +34,13 @@ export default function ItemSearch({
       className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
     >
       <div className="w-11 h-11 rounded-full overflow-hidden shrink-0 border border-slate-100 dark:border-slate-700">
-        <img
-          src={user?.avatarUrl || getDefaultAvatarUrl(user.fullName)}
-          alt={t("common.avatar")}
-          className="w-full h-full object-cover"
+        <MemberAvatarCard
+          userId={user.id}
+          name={user.fullName}
+          avatarUrl={user.avatarUrl}
+          tone={user.id}
+          hoverCard={false}
+          className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-sm"
         />
       </div>
 

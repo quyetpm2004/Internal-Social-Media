@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { ImageIcon, Play, User } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import Lightbox from "yet-another-react-lightbox";
@@ -62,8 +62,12 @@ const GroupMediaPage = () => {
     }
   };
 
-  useEffect(() => {
+  const loadMedia = useEffectEvent(() => {
     fetchMedia();
+  });
+
+  useEffect(() => {
+    loadMedia();
   }, [groupId, currentPage, searchTerm]);
 
   useEffect(() => {

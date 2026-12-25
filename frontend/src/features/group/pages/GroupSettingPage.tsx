@@ -119,7 +119,7 @@ const GroupSettingPage: React.FC = () => {
     };
 
     fetchSettings();
-  }, [groupId, currentMemberRole, isMember, applySettingsToForm]);
+  }, [groupId, currentMemberRole, isMember, applySettingsToForm, t]);
 
   const handleSave = async (id: string, newValue: string, newDesc?: string) => {
     if (!groupId) {

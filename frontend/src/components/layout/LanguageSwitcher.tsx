@@ -69,10 +69,10 @@ export default function LanguageSwitcher() {
         <button
           type="button"
           aria-label={t("nav.languageToggle")}
-          className="flex items-center gap-1.5 rounded-full px-2 py-2 outline-none hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="flex items-center gap-1.5 rounded-full px-1.5 py-2 outline-none hover:bg-slate-100 sm:px-2 dark:hover:bg-slate-800"
         >
           <CurrentFlag className="h-5 w-7 overflow-hidden rounded-sm ring-1 ring-slate-200" />
-          <ChevronDown className="size-4 text-slate-500" />
+          <ChevronDown className="hidden size-4 text-slate-500 sm:block" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">

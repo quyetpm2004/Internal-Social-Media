@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import type { Conversation } from "@/features/chat/types/chat.type";
 import { getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import ChatUserAvatar from "@/features/chat/components/ChatUserAvatar";
 
 interface ChatHeaderProps {
   conversation: Conversation;
@@ -40,28 +41,32 @@ const ChatHeader = ({
         </button>
 
         <div className="relative shrink-0">
-          <div className="w-10 h-10 rounded-full overflow-hidden bg-secondary-container flex items-center justify-center">
-            {type === "GROUP" ? (
-              avatarUrl ? (
+          {type !== "GROUP" && conversation.counterpart ? (
+            <ChatUserAvatar
+              user={conversation.counterpart}
+              className="size-10 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-full overflow-hidden bg-secondary-container flex items-center justify-center">
+              {type === "GROUP" ? (
+                avatarUrl ? (
+                  <img
+                    alt={name}
+                    className="w-full h-full object-cover"
+                    src={avatarUrl}
+                  />
+                ) : (
+                  <Users size={18} className="text-on-secondary-container" />
+                )
+              ) : (
                 <img
                   alt={name}
                   className="w-full h-full object-cover"
-                  src={avatarUrl}
+                  src={avatarUrlCounterPart || getDefaultAvatarUrl(name)}
                 />
-              ) : (
-                <Users size={18} className="text-on-secondary-container" />
-              )
-            ) : (
-              <img
-                alt={name}
-                className="w-full h-full object-cover"
-                src={
-                  avatarUrlCounterPart ||
-                  getDefaultAvatarUrl(conversation.counterpart?.fullName)
-                }
-              />
-            )}
-          </div>
+              )}
+            </div>
+          )}
           {isOnline && (
             <span
               className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-surface-container-lowest"

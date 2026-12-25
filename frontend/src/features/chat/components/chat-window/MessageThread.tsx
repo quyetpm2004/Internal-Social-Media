@@ -144,7 +144,7 @@ const MessageThread = ({
       n2: names[1],
       count: names.length - 2,
     });
-  }, [typingUserIds, conversation.members]);
+  }, [typingUserIds, t, conversation.members]);
 
   return (
     <div
@@ -198,6 +198,12 @@ const MessageThread = ({
               !prev ||
               prev.senderId !== message.senderId ||
               prev.contentType === "SYSTEM";
+            const next = group.messages[index + 1];
+            const isLastFromSender =
+              !next ||
+              next.senderId !== message.senderId ||
+              next.contentType === "SYSTEM" ||
+              next.id === unreadDividerBeforeId;
 
             const readers = isOwn
               ? readersByMessage.get(message.id)
@@ -221,7 +227,7 @@ const MessageThread = ({
                 <MessageBubble
                   message={message}
                   isOwn={isOwn}
-                  showAvatar={!isOwn && isFirstFromSender}
+                  showAvatar={!isOwn && isLastFromSender}
                   showSenderName={!isOwn && isGroup && isFirstFromSender}
                   readers={readers}
                   isLatestOwn={isLatestOwn}

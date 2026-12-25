@@ -5,6 +5,7 @@ export interface PollOption {
   voters: {
     id: number;
     fullName: string;
+    avatarUrl?: string | null;
   }[];
 }
 

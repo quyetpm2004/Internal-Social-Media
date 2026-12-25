@@ -65,6 +65,7 @@ import {
 } from "@/features/project/utils/project-date";
 import { toastApiError } from "@/features/project-template/utils/api-error";
 import { cn } from "@/lib/utils";
+import DateInput from "@/components/shared/DateInput";
 
 const TABS: ProjectTab[] = [
   "overview",
@@ -546,12 +547,11 @@ export default function ProjectDetailPage() {
                     htmlFor="edit-start"
                     required
                   >
-                    <Input
+                    <DateInput
                       id="edit-start"
-                      type="date"
                       value={form.startDate}
-                      onChange={(event) =>
-                        setForm({ ...form, startDate: event.target.value })
+                      onChange={(nextDate) =>
+                        setForm({ ...form, startDate: nextDate })
                       }
                     />
                   </Field>
@@ -560,12 +560,11 @@ export default function ProjectDetailPage() {
                     htmlFor="edit-end"
                     required
                   >
-                    <Input
+                    <DateInput
                       id="edit-end"
-                      type="date"
                       value={form.endDate}
-                      onChange={(event) =>
-                        setForm({ ...form, endDate: event.target.value })
+                      onChange={(nextDate) =>
+                        setForm({ ...form, endDate: nextDate })
                       }
                     />
                   </Field>

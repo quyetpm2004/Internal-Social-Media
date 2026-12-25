@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { getDateLocale } from "@/utils/date-locale";
 import { Check, X } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import type { JoinRequest } from "@/features/group/types/group.type";
 import ConfirmModal from "@/components/common/ConfirmModal";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import {
   Table,
@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/shared/Table";
 import Pagination from "@/components/shared/Pagination";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 interface JoinRequestTableProps {
   requests: JoinRequest[];
@@ -70,13 +71,13 @@ export const JoinRequestTable = ({
                 <TableRow key={request.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <img
-                        alt={request.fullName}
-                        className="h-10 w-10 rounded-lg object-cover"
-                        src={
-                          request.avatarUrl ||
-                          getDefaultAvatarUrl(request.fullName)
-                        }
+                      <MemberAvatarCard
+                        userId={Number(request.id)}
+                        name={request.fullName}
+                        avatarUrl={request.avatarUrl}
+                        email={request.email}
+                        tone={Number(request.id)}
+                        className="size-10 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
                       />
                       <NavLink to={`/profile/${request.id}`}>
                         <span className="text-sm font-semibold text-slate-800 hover:text-primary">
@@ -89,7 +90,7 @@ export const JoinRequestTable = ({
                     {request.email}
                   </TableCell>
                   <TableCell className="text-slate-500">
-                    {new Date(request.requestedAt).toLocaleDateString("vi-VN", {
+                    {new Date(request.requestedAt).toLocaleDateString(getDateLocale(), {
                       day: "2-digit",
                       month: "2-digit",
                       year: "numeric",

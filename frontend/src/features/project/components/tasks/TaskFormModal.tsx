@@ -56,6 +56,7 @@ import {
   sanitizePostHtml,
 } from "@/features/new-feed/utils/rich-text";
 import { cn } from "@/lib/utils";
+import DateInput from "@/components/shared/DateInput";
 
 const FORM_ID = "project-task-form";
 const PRIORITIES: ProjectPriority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -1095,12 +1096,11 @@ export default function TaskFormModal({
                 required
                 error={errors.startDate ?? errors.dates}
               >
-                <Input
+                <DateInput
                   id="task-start"
-                  type="date"
                   value={draft.startDate}
                   disabled={readOnly}
-                  onChange={(event) => patch({ startDate: event.target.value })}
+                  onChange={(nextDate) => patch({ startDate: nextDate })}
                 />
               </Field>
               <Field
@@ -1109,13 +1109,12 @@ export default function TaskFormModal({
                 required
                 error={errors.dueDate}
               >
-                <Input
+                <DateInput
                   id="task-due"
-                  type="date"
                   value={draft.dueDate}
                   disabled={readOnly}
                   aria-invalid={Boolean(errors.dates)}
-                  onChange={(event) => patch({ dueDate: event.target.value })}
+                  onChange={(nextDate) => patch({ dueDate: nextDate })}
                 />
               </Field>
               <Field

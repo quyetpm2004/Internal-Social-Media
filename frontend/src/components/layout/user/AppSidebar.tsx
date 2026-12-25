@@ -6,7 +6,7 @@ import {
   MessageCircleCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { cn, getDefaultAvatarUrl } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import {
   Sidebar,
@@ -17,8 +17,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-  useSidebar,
 } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/use-sidebar";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 const menuButtonClass = (isActive: boolean, isCollapsed: boolean) =>
   cn(
@@ -38,7 +39,7 @@ export default function AppSidebar() {
   const navItems = [
     { to: "/news-feed", label: t("nav.home"), icon: LayoutGrid },
     { to: "/groups", label: t("nav.groups"), icon: Group },
-    { to: "/stats", label: t("nav.saved"), icon: Bookmark },
+    { to: "/saved", label: t("nav.saved"), icon: Bookmark },
     { to: "/messages", label: t("nav.messages"), icon: MessageCircleCheck },
   ];
 
@@ -64,14 +65,17 @@ export default function AppSidebar() {
                     >
                       <div className="flex items-center gap-3">
                         <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full bg-slate-200">
-                          <img
-                            alt="User profile"
-                            className="h-full w-full object-cover"
-                            src={
-                              user?.avatarUrl ||
-                              getDefaultAvatarUrl(user?.fullName)
-                            }
-                          />
+                          {user && (
+                            <MemberAvatarCard
+                              userId={user.id}
+                              name={user.fullName}
+                              avatarUrl={user.avatarUrl}
+                              email={user.email}
+                              tone={user.id}
+                              hoverCard={false}
+                              className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-[9px]"
+                            />
+                          )}
                         </div>
                         <span
                           className={cn("truncate", isCollapsed && "hidden")}

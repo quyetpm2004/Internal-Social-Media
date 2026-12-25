@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -74,6 +81,7 @@ type RichTextEditorProps = {
   /** Upload a picked or pasted image and return the URL stored in the description. */
   uploadImage?: (file: File) => Promise<UploadedEditorImage>;
   onUploadingChange?: (uploading: boolean) => void;
+  autoFocus?: boolean;
 };
 
 const DescriptionImage = Image.extend({
@@ -82,7 +90,8 @@ const DescriptionImage = Image.extend({
       ...this.parent?.(),
       fileKey: {
         default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-file-key"),
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-file-key"),
         renderHTML: (attributes: { fileKey?: string | null }) => {
           if (!attributes.fileKey) return {};
           return { "data-file-key": attributes.fileKey };
@@ -163,9 +172,11 @@ const RichTextEditor = ({
   extended = false,
   uploadImage,
   onUploadingChange,
+  autoFocus = false,
 }: RichTextEditorProps) => {
   const { t } = useTranslation();
-  const effectivePlaceholder = placeholder ?? t("pages.posts.creatorPlaceholder");
+  const effectivePlaceholder =
+    placeholder ?? t("pages.posts.creatorPlaceholder");
   const [openMenu, setOpenMenu] = useState<ToolbarMenu | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionActiveIndex, setMentionActiveIndex] = useState(0);
@@ -174,7 +185,9 @@ const RichTextEditor = ({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const uploadImageRef = useRef(uploadImage);
   const onUploadingChangeRef = useRef(onUploadingChange);
-  const insertImagesRef = useRef<(files: File[]) => Promise<void>>(async () => {});
+  const insertImagesRef = useRef<(files: File[]) => Promise<void>>(
+    async () => {},
+  );
   const [imageUploading, setImageUploading] = useState(false);
   uploadImageRef.current = uploadImage;
   onUploadingChangeRef.current = onUploadingChange;
@@ -189,6 +202,7 @@ const RichTextEditor = ({
   );
 
   const editor = useEditor({
+    autofocus: autoFocus ? "end" : false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
@@ -252,7 +266,10 @@ const RichTextEditor = ({
         "\n",
         "\0",
       );
-      const mentionInfo = getMentionQueryAtCursor(textBefore, textBefore.length);
+      const mentionInfo = getMentionQueryAtCursor(
+        textBefore,
+        textBefore.length,
+      );
       setMentionQuery(mentionInfo ? mentionInfo.query : null);
     },
   });
@@ -295,7 +312,7 @@ const RichTextEditor = ({
     };
   }, [editor, t]);
 
-  const insertMentionAll = () => {
+  const insertMentionAll = useCallback(() => {
     if (!editor) return;
 
     const { from } = editor.state.selection;
@@ -306,7 +323,9 @@ const RichTextEditor = ({
       "\0",
     );
     const mentionInfo = getMentionQueryAtCursor(textBefore, textBefore.length);
-    const deleteFrom = mentionInfo ? from - (mentionInfo.query.length + 1) : from;
+    const deleteFrom = mentionInfo
+      ? from - (mentionInfo.query.length + 1)
+      : from;
 
     editor
       .chain()
@@ -328,47 +347,55 @@ const RichTextEditor = ({
       .run();
 
     setMentionQuery(null);
-  };
+  }, [editor]);
 
-  const insertMention = (user: SearchUser) => {
-    if (isMentionAllSearchUser(user)) {
-      insertMentionAll();
-      return;
-    }
+  const insertMention = useCallback(
+    (user: SearchUser) => {
+      if (isMentionAllSearchUser(user)) {
+        insertMentionAll();
+        return;
+      }
 
-    if (!editor) return;
+      if (!editor) return;
 
-    const { from } = editor.state.selection;
-    const textBefore = editor.state.doc.textBetween(
-      Math.max(0, from - 50),
-      from,
-      "\n",
-      "\0",
-    );
-    const mentionInfo = getMentionQueryAtCursor(textBefore, textBefore.length);
-    const deleteFrom = mentionInfo ? from - (mentionInfo.query.length + 1) : from;
+      const { from } = editor.state.selection;
+      const textBefore = editor.state.doc.textBetween(
+        Math.max(0, from - 50),
+        from,
+        "\n",
+        "\0",
+      );
+      const mentionInfo = getMentionQueryAtCursor(
+        textBefore,
+        textBefore.length,
+      );
+      const deleteFrom = mentionInfo
+        ? from - (mentionInfo.query.length + 1)
+        : from;
 
-    editor
-      .chain()
-      .focus()
-      .deleteRange({ from: deleteFrom, to: from })
-      .insertContent([
-        {
-          type: "text",
-          text: `@${user.fullName}`,
-          marks: [
-            {
-              type: "mention",
-              attrs: { userId: String(user.id) },
-            },
-          ],
-        },
-        { type: "text", text: " " },
-      ])
-      .run();
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from: deleteFrom, to: from })
+        .insertContent([
+          {
+            type: "text",
+            text: `@${user.fullName}`,
+            marks: [
+              {
+                type: "mention",
+                attrs: { userId: String(user.id) },
+              },
+            ],
+          },
+          { type: "text", text: " " },
+        ])
+        .run();
 
-    setMentionQuery(null);
-  };
+      setMentionQuery(null);
+    },
+    [editor, insertMentionAll],
+  );
 
   useEffect(() => {
     if (!editor) return;
@@ -398,7 +425,7 @@ const RichTextEditor = ({
     const dom = editor.view.dom;
     dom.addEventListener("keydown", handleKeyDown);
     return () => dom.removeEventListener("keydown", handleKeyDown);
-  }, [editor, mentionActiveIndex, mentionQuery, mentionUsers]);
+  }, [editor, insertMention, mentionActiveIndex, mentionQuery, mentionUsers]);
 
   useEffect(() => {
     if (!editor) return;
@@ -433,7 +460,10 @@ const RichTextEditor = ({
 
   const setLink = () => {
     const previousUrl = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt(t("pages.editor.enterUrl"), previousUrl || "https://");
+    const url = window.prompt(
+      t("pages.editor.enterUrl"),
+      previousUrl || "https://",
+    );
 
     if (url === null) return;
 
@@ -608,7 +638,10 @@ const RichTextEditor = ({
         <div className="relative">
           <ToolbarButton
             title={t("pages.editor.textColor")}
-            active={openMenu === "color" || Boolean(editor.getAttributes("textStyle").color)}
+            active={
+              openMenu === "color" ||
+              Boolean(editor.getAttributes("textStyle").color)
+            }
             onClick={() => toggleMenu("color")}
           >
             <Palette size={16} />

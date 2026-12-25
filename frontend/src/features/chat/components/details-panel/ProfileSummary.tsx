@@ -2,6 +2,7 @@ import { Users, UserPlus } from "lucide-react";
 import type { ConversationDetail } from "@/features/chat/types/chat.type";
 import GroupAvatarMenu from "@/features/chat/components/details-panel/GroupAvatarMenu";
 import { useTranslation } from "react-i18next";
+import ChatUserAvatar from "@/features/chat/components/ChatUserAvatar";
 
 interface ProfileSummaryProps {
   conversation: ConversationDetail;
@@ -35,17 +36,24 @@ const ProfileSummary = ({
         />
       ) : (
         <div className="relative">
-          <div className="w-32 h-32 rounded-2xl overflow-hidden shadow-xl border-4 border-surface-container-lowest transform rotate-2 bg-secondary-container flex items-center justify-center">
-            {avatarUrl ? (
-              <img
-                alt={name}
-                className="w-full h-full object-cover"
-                src={avatarUrl}
-              />
-            ) : (
-              <Users size={48} className="text-on-secondary-container" />
-            )}
-          </div>
+          {counterpart ? (
+            <ChatUserAvatar
+              user={counterpart}
+              className="size-32 shadow-xl data-[size=sm]:size-32 **:data-[slot=avatar-fallback]:text-4xl"
+            />
+          ) : (
+            <div className="w-32 h-32 rounded-full overflow-hidden shadow-xl bg-secondary-container flex items-center justify-center">
+              {avatarUrl ? (
+                <img
+                  alt={name}
+                  className="w-full h-full object-cover"
+                  src={avatarUrl}
+                />
+              ) : (
+                <Users size={48} className="text-on-secondary-container" />
+              )}
+            </div>
+          )}
         </div>
       )}
 

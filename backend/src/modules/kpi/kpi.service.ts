@@ -26,7 +26,6 @@ export const PRIORITY_ORDER: ProjectPriority[] = [
   ProjectPriority.MEDIUM,
   ProjectPriority.LOW,
 ];
-const ATTENTION_LIMIT = 5;
 
 export type DateRange = { from: string; to: string };
 
@@ -269,13 +268,13 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
   const previousRange = rangeOf(period, addDays(range.from, -1));
 
   // Một truy vấn cho cả kỳ hiện tại và kỳ trước.
-  const [rows, overdueCount] = await Promise.all([
+  const [rows, overdueRows] = await Promise.all([
     kpiRepository.findAssignedTasks(
       userId,
       utcDate(previousRange.from),
       utcDate(range.to),
     ),
-    kpiRepository.countOverdueAssignedTasks(userId, utcDate(todayIso)),
+    kpiRepository.findOverdueAssignedTasks(userId, utcDate(todayIso)),
   ]);
   const all = rows.map((row) => toFacts(row, todayIso));
   const current = all.filter((item) => item.dueIso >= range.from);
@@ -349,18 +348,16 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
 
   const reopenByType = buildReopenByType(now.active, reopenedIds);
 
-  const attention = now.active
-    .filter((item) => !item.done && item.lateDays > 0)
-    .sort((a, b) => b.lateDays - a.lateDays)
-    .slice(0, ATTENTION_LIMIT)
-    .map((item) => ({
-      id: item.row.id,
-      code: item.row.code,
-      title: item.row.title,
-      project: item.row.project?.name ?? null,
-      kind: "overdue" as const,
-      amount: item.lateDays,
-    }));
+  const attention = overdueRows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    project: row.project?.name ?? null,
+    projectId: row.projectId,
+    departmentId: row.departmentId,
+    kind: "overdue" as const,
+    amount: diffDays(todayIso, row.dueDate!.toISOString().slice(0, 10)),
+  }));
 
   return {
     period,
@@ -377,7 +374,7 @@ export async function getMyKpi(userId: number, period: KpiPeriod) {
       done: now.done.length,
       onTime: now.onTime.length,
       late: now.late.length,
-      overdue: overdueCount,
+      overdue: overdueRows.length,
       reopened: countReopened(now.active, reopenedIds),
     },
     metrics: {

@@ -3,8 +3,8 @@ import { LogOut, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type WorkUserMenuProps = {
   placement?: "down" | "up";
@@ -45,11 +45,17 @@ export default function WorkUserMenu({ placement = "down" }: WorkUserMenuProps) 
         className="size-8 cursor-pointer overflow-hidden rounded-full border border-slate-200 bg-slate-200"
         aria-label={t("nav.account")}
       >
-        <img
-          alt={user?.fullName || t("nav.account")}
-          className="size-full object-cover"
-          src={user?.avatarUrl || getDefaultAvatarUrl(user?.fullName)}
-        />
+        {user && (
+          <MemberAvatarCard
+            userId={user.id}
+            name={user.fullName}
+            avatarUrl={user.avatarUrl}
+            email={user.email}
+            tone={user.id}
+            hoverCard={false}
+            className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-xs"
+          />
+        )}
       </button>
       {open && (
         <div

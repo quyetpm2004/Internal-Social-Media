@@ -48,6 +48,14 @@
     "changePasswordSuccess": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại.",
     "loading": "Đang tải hồ sơ...",
     "basicInfo": "Thông tin cơ bản",
+    "posts": "Bài viết",
+    "intro": "Giới thiệu",
+    "noBio": "Chưa có lời giới thiệu.",
+    "addBio": "Thêm lời giới thiệu",
+    "editTitle": "Chỉnh sửa hồ sơ",
+    "organizationManagedHint": "Phòng ban, chức vụ và quyền hệ thống do quản trị viên hoặc trưởng phòng quản lý.",
+    "emailLockedHint": "Email đăng nhập không thể tự thay đổi. Liên hệ quản trị viên nếu cần đổi.",
+    "noPosts": "Chưa có bài viết nào để hiển thị.",
     "contactInfo": "Thông tin liên hệ",
     "bio": "Bio",
     "fullName": "Họ và tên",
@@ -83,6 +91,9 @@
     "en": "English"
   },
   "common": {
+    "pickDate": "Chọn ngày",
+    "timeOfDay": "Giờ",
+    "yesterday": "Hôm qua",
     "cancel": "Hủy",
     "confirm": "Xác nhận",
     "logout": "Đăng xuất",
@@ -501,6 +512,12 @@
   },
   "pages": {
     "chat": {
+      "groupAvatar": "Ảnh nhóm",
+      "editGroupAvatar": "Đổi ảnh nhóm",
+      "chooseNewImage": "Chọn ảnh mới",
+      "deleteImage": "Xóa ảnh",
+      "groupAvatarUpdated": "Đã cập nhật ảnh nhóm",
+      "groupAvatarDeleted": "Đã xóa ảnh nhóm",
       "emptyTitle": "Chọn một cuộc trò chuyện",
       "emptyDescription": "Hãy chọn một cuộc trò chuyện ở cột bên trái để xem tin nhắn, hoặc bắt đầu một cuộc trò chuyện mới.",
       "loadingConversation": "Đang tải cuộc trò chuyện...",
@@ -604,9 +621,20 @@
       "unpinSuccess": "Đã gỡ ghim bài viết",
       "notFound": "Không tìm thấy bài viết.",
       "anonymousComment": "Bình luận ẩn danh",
+      "react": "Thích",
+      "reactionTypes": {
+        "LIKE": "Thích",
+        "LOVE": "Yêu thích",
+        "HAHA": "Haha",
+        "WOW": "Wow",
+        "SAD": "Buồn",
+        "ANGRY": "Phẫn nộ"
+      },
+      "comment": "Bình luận",
       "writeComment": "Viết bình luận...",
       "viewReplies": "Xem {{count}} phản hồi",
       "viewMoreReplies": "Xem thêm phản hồi",
+      "viewMoreComments": "Xem thêm bình luận",
       "loadingComments": "Đang tải bình luận...",
       "noComments": "Chưa có bình luận nào",
       "pendingReview": "Đã gửi bài viết để duyệt. Vui lòng chờ phê duyệt.",
@@ -698,6 +726,7 @@
       "voters": "Người đã bình chọn",
       "noVoters": "Chưa có ai",
       "totalVotes": "{{count}} lượt bình chọn",
+      "resultsAfterVote": "Bình chọn để xem kết quả",
       "multipleChoice": "Chọn nhiều",
       "changeVote": "Thay đổi bình chọn",
       "updateVote": "Cập nhật bình chọn",
@@ -841,6 +870,7 @@
       "sendWish": "Gửi lời chúc"
     },
     "groups": {
+      "copyLinkSuccess": "Đã sao chép liên kết nhóm",
       "title": "Nhóm",
       "description": "Kết nối các nhóm, khám phá các trung tâm đổi mới và tham gia cộng động của các phòng ban.",
       "createGroup": "Tạo nhóm mới",
@@ -2089,6 +2119,8 @@
         "score": "Điểm"
       },
       "attentionTitle": "Nhiệm vụ cần chú ý",
+      "attentionSeeAll": "Xem tất cả ({{total}})",
+      "attentionShowLess": "Thu gọn",
       "attention": {
         "overdue": "Trễ {{count}} ngày",
         "reopened": "Mở lại {{count}} lần",

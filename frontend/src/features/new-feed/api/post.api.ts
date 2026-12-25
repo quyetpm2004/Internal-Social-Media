@@ -2,6 +2,7 @@ import { axiosClient } from "@/lib/axios";
 import type {
   ApiPost,
   GetPostsResponse,
+  PostCursorPage,
 } from "@/features/new-feed/types/post.type";
 import type { PostContentFormat } from "@/features/new-feed/utils/rich-text";
 import type { ApiResponse } from "@/types/api.type";
@@ -10,27 +11,27 @@ import type { PollInput, PollUpdateInput } from "@/types/poll.type";
 import type { EventInput } from "@/types/event.type";
 
 export const PostsApi = {
-  getPostInNewFeed(page: number, limit: number, sort: "latest" | "trending") {
+  getPostInNewFeed(
+    cursor: string | undefined,
+    limit: number,
+    sort: "latest" | "trending",
+  ) {
     return axiosClient.get<ApiResponse<GetPostsResponse>>("/posts/new-feed", {
-      params: {
-        page,
-        limit,
-        sort,
-      },
+      params: { cursor, limit, sort },
     });
   },
 
-  getSavedPosts(page: number, limit: number) {
-    return axiosClient.get<
-      ApiResponse<{
-        page: number;
-        limit: number;
-        hasMore: boolean;
-        posts: ApiPost[];
-      }>
-    >("/posts/saved", {
-      params: { page, limit },
+  getSavedPosts(cursor: string | undefined, limit: number) {
+    return axiosClient.get<ApiResponse<PostCursorPage>>("/posts/saved", {
+      params: { cursor, limit },
     });
+  },
+
+  getUserPosts(userId: number, cursor: string | undefined, limit: number) {
+    return axiosClient.get<ApiResponse<PostCursorPage>>(
+      `/posts/user/${userId}`,
+      { params: { cursor, limit } },
+    );
   },
 
   createPost(data: {

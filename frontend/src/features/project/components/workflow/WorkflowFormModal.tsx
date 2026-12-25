@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import Checkbox from "@/components/shared/Checkbox";
 import Field from "@/components/shared/Field";
@@ -34,14 +34,20 @@ export default function WorkflowFormModal({
   const [isActive, setIsActive] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!open) return;
-    setName(workflow?.name ?? "");
-    setDescription(workflow?.description ?? "");
-    setIsDefault(workflow?.isDefault ?? false);
-    setIsActive(workflow ? workflow.isActive : true);
-    setError("");
-  }, [open, workflow]);
+  const [syncedOpen, setSyncedOpen] = useState(false);
+  const [syncedWorkflow, setSyncedWorkflow] = useState(workflow);
+
+  if (open !== syncedOpen || workflow !== syncedWorkflow) {
+    setSyncedOpen(open);
+    setSyncedWorkflow(workflow);
+    if (open) {
+      setName(workflow?.name ?? "");
+      setDescription(workflow?.description ?? "");
+      setIsDefault(workflow?.isDefault ?? false);
+      setIsActive(workflow ? workflow.isActive : true);
+      setError("");
+    }
+  }
 
   const lockActive = isDefault;
   const lockDefault = Boolean(workflow?.isDefault);

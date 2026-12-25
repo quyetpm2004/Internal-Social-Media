@@ -1,8 +1,8 @@
 import ConfirmModal from "@/components/common/ConfirmModal";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { Camera, KeyRound, MessageCircle, Trash2 } from "lucide-react";
 import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 interface HeaderProps {
   userId: string;
@@ -11,12 +11,8 @@ interface HeaderProps {
   role: string | undefined;
   department: string | undefined;
   avatarUrl: string | null;
-  isEditing: boolean;
-  updating: boolean;
   avatarUploading?: boolean;
   onEdit: () => void;
-  onCancel: () => void;
-  onSubmit: () => void;
   onAvatarChange: (file: File) => void;
   onAvatarDelete: () => void;
   onOpenChangePasswordModal: () => void;
@@ -30,12 +26,8 @@ const ProfileHeader: React.FC<HeaderProps> = ({
   role,
   avatarUrl,
   department,
-  isEditing,
-  updating,
   avatarUploading,
   onEdit,
-  onCancel,
-  onSubmit,
   onAvatarChange,
   onAvatarDelete,
   onOpenChangePasswordModal,
@@ -64,12 +56,15 @@ const ProfileHeader: React.FC<HeaderProps> = ({
         />
       </div>
 
-      <div className="px-8 pb-8 flex flex-col md:flex-row items-end -mt-16 gap-6 relative">
-        <div className="h-40 w-40 rounded-xl border-4 border-white dark:border-slate-900 bg-slate-200 shadow-xl overflow-hidden relative">
-          <img
-            alt="Avatar"
-            className="h-full w-full object-cover"
-            src={avatarUrl || getDefaultAvatarUrl(name)}
+      <div className="relative -mt-16 flex flex-col items-center gap-4 px-4 pb-6 sm:px-8 sm:pb-8 md:flex-row md:items-end md:gap-6">
+        <div className="h-32 w-32 shrink-0 md:h-40 md:w-40 rounded-xl border-4 border-white dark:border-slate-900 bg-slate-200 shadow-xl overflow-hidden relative">
+          <MemberAvatarCard
+            userId={Number(userId)}
+            name={name}
+            avatarUrl={avatarUrl}
+            tone={Number(userId)}
+            hoverCard={false}
+            className="size-full rounded-xl after:rounded-xl data-[size=sm]:size-full **:data-[slot=avatar-fallback]:rounded-xl **:data-[slot=avatar-fallback]:text-4xl **:data-[slot=avatar-image]:rounded-xl"
           />
 
           {isOwner && (
@@ -103,11 +98,11 @@ const ProfileHeader: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        <div className="flex-1 pb-2">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight md:text-left text-right">
+        <div className="min-w-0 flex-1 pb-2 text-center md:text-left">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             {name}
           </h1>
-          <p className="text-blue-700 dark:text-blue-400 font-semibold flex items-center gap-2  md:text-left text-right">
+          <p className="text-blue-700 dark:text-blue-400 font-semibold flex flex-wrap items-center justify-center gap-x-2 md:justify-start">
             {role}
             <span className="h-1.5 w-1.5 bg-blue-700 rounded-full"></span>
             {department}
@@ -115,7 +110,7 @@ const ProfileHeader: React.FC<HeaderProps> = ({
         </div>
 
         {isOwner ? (
-          <div className="flex items-center gap-3 pb-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pb-2">
             {isOwner && (
               <button
                 type="button"
@@ -125,31 +120,13 @@ const ProfileHeader: React.FC<HeaderProps> = ({
                 <KeyRound size={16} /> {t("profile.changePassword")}
               </button>
             )}
-            {!isEditing ? (
-              <button
-                onClick={onEdit}
-                className="cursor-pointer px-6 py-2.5 rounded-xl bg-blue-700 text-white font-semibold text-sm shadow-lg hover:bg-blue-800 transition-all"
-              >
-                {t("profile.edit")}
-              </button>
-            ) : (
-              <>
-                <button
-                  onClick={onCancel}
-                  disabled={updating}
-                  className="cursor-pointer px-6 py-2.5 rounded-xl text-slate-600 bg-slate-100 font-semibold text-sm hover:bg-slate-200"
-                >
-                  {t("profile.cancel")}
-                </button>
-                <button
-                  onClick={onSubmit}
-                  disabled={updating}
-                  className="cursor-pointer px-6 py-2.5 rounded-xl bg-blue-700 text-white font-semibold text-sm shadow-lg hover:bg-blue-800 transition-all"
-                >
-                  {updating ? t("profile.updating") : t("profile.save")}
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={onEdit}
+              className="cursor-pointer px-6 py-2.5 rounded-xl bg-blue-700 text-white font-semibold text-sm shadow-lg hover:bg-blue-800 transition-all"
+            >
+              {t("profile.edit")}
+            </button>
           </div>
         ) : (
           <div>

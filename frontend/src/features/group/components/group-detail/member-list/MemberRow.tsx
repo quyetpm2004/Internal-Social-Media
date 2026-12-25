@@ -1,4 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
+import { getDateLocale } from "@/utils/date-locale";
 import { TableCell, TableRow } from "@/components/shared/Table";
 import { type Member } from "@/features/group/types/group.type";
 import {
@@ -8,8 +9,8 @@ import {
   type GroupMemberRole,
 } from "@/features/group/utils/group-member";
 import { NavLink } from "react-router-dom";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 interface MemberRowProps {
   member: Member;
@@ -49,10 +50,13 @@ export const MemberRow = ({
     <TableRow>
       <TableCell>
         <div className="flex items-center gap-3">
-          <img
-            alt={member.fullName}
-            className="w-10 h-10 rounded-lg object-cover"
-            src={member.avatarUrl || getDefaultAvatarUrl(member.fullName)}
+          <MemberAvatarCard
+            userId={Number(member.id)}
+            name={member.fullName}
+            avatarUrl={member.avatarUrl}
+            email={member.email}
+            tone={Number(member.id)}
+            className="size-10 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
           />
           <NavLink to={`/profile/${member.id}`}>
             <div className="font-semibold text-sm text-on-surface">
@@ -71,7 +75,7 @@ export const MemberRow = ({
       </TableCell>
 
       <TableCell className="text-sm text-slate-500">
-        {new Date(member.joinedAt).toLocaleDateString("vi-VN", {
+        {new Date(member.joinedAt).toLocaleDateString(getDateLocale(), {
           day: "2-digit",
           month: "2-digit",
           year: "numeric",

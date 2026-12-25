@@ -41,6 +41,8 @@ export type KpiAttentionItem = {
   code: string;
   title: string;
   project: string | null;
+  projectId: number | null;
+  departmentId: number | null;
   kind: "overdue" | "reopened" | "overEffort";
   amount: number;
 };

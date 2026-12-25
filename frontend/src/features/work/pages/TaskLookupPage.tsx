@@ -44,6 +44,7 @@ import {
   SNAPSHOT_METRICS,
   isTaskLookupMetric,
 } from "@/features/work/utils/task-lookup";
+import DateInput from "@/components/shared/DateInput";
 
 const PAGE_SIZE = 20;
 const PERIODS: TaskLookupPeriod[] = ["week", "month", "quarter"];
@@ -345,28 +346,28 @@ export default function TaskLookupPage() {
         />
         <label className="flex items-center gap-2 text-sm text-slate-500">
           {t("pages.taskLookup.dueFrom")}
-          <input
-            type="date"
+          <DateInput
             value={from}
             max={to || undefined}
-            onChange={(event) => {
-              setFrom(event.target.value);
+            onChange={(nextDate) => {
+              setFrom(nextDate);
               setPage(1);
             }}
             className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-primary"
+            wrapperClassName="w-36"
           />
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-500">
           {t("pages.taskLookup.dueTo")}
-          <input
-            type="date"
+          <DateInput
             value={to}
             min={from || undefined}
-            onChange={(event) => {
-              setTo(event.target.value);
+            onChange={(nextDate) => {
+              setTo(nextDate);
               setPage(1);
             }}
             className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-primary"
+            wrapperClassName="w-36"
           />
         </label>
         {hasFilters && (

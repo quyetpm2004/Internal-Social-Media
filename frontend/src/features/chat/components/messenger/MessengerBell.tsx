@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
-import { useMessenger } from "@/features/chat/context/MessengerContext";
+import { useMessenger } from "@/features/chat/context/use-messenger";
 import MessengerDropdown from "./MessengerDropdown";
 import { useTranslation } from "react-i18next";
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Gauge,
   Hourglass,
@@ -7,7 +7,7 @@ import {
   TrendingUp,
   Trophy,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import DashboardCard from "@/components/shared/dashboard/DashboardCard";
@@ -80,6 +80,7 @@ const attentionTones: Record<KpiAttentionItem["kind"], NoticeTone> = {
 };
 
 const EMPTY = "—";
+const ATTENTION_PREVIEW = 5;
 
 function formatMetric(id: KpiMetricId, value: number) {
   switch (id) {
@@ -116,6 +117,19 @@ function PendingHint({ message }: { message: string }) {
   );
 }
 
+function attentionPath(item: KpiAttentionItem, role: string | undefined) {
+  if (item.projectId !== null) {
+    return `/projects/${item.projectId}?tab=tasks&task=${item.id}`;
+  }
+  if (role === "DIRECTOR") {
+    return `/work/departments/${item.departmentId}/tasks?task=${item.id}`;
+  }
+  if (role === "MANAGER") {
+    return `/work/department/tasks?task=${item.id}`;
+  }
+  return `/work/my-department/tasks?task=${item.id}`;
+}
+
 function isMemberKpi(
   data: KpiResponse | MemberKpiResponse,
 ): data is MemberKpiResponse {
@@ -124,6 +138,7 @@ function isMemberKpi(
 
 export default function KpiPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const role = useAuthStore((state) => state.user?.role);
   const memberParam = searchParams.get("member");
@@ -133,6 +148,8 @@ export default function KpiPage() {
     ((role !== "MANAGER" && role !== "DIRECTOR") ||
       !Number.isInteger(memberId));
   const [period, setPeriod] = useState<KpiPeriod>("month");
+  const [showAllAttention, setShowAllAttention] = useState(false);
+  const attentionRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<{
     period: KpiPeriod;
     data: KpiResponse | MemberKpiResponse | null;
@@ -288,7 +305,14 @@ export default function KpiPage() {
     meta: item.project ?? "",
     badge: t(`pages.kpi.attention.${item.kind}`, { count: item.amount }),
     tone: attentionTones[item.kind],
+    onClick: () => navigate(attentionPath(item, role)),
   }));
+
+  const visibleAttention = showAllAttention
+    ? attentionItems
+    : attentionItems.slice(0, ATTENTION_PREVIEW);
+  const scrollToAttention = () =>
+    attentionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const hasReopenTrend = data.trend.some((point) => point.reopenRate !== null);
   const trendSeries = [
@@ -356,6 +380,8 @@ export default function KpiPage() {
                 label: t("pages.kpi.counts.overdue"),
                 value: data.counts.overdue,
                 color: COLORS.rose,
+                onClick:
+                  data.counts.overdue > 0 ? scrollToAttention : undefined,
               },
               {
                 label: t("pages.kpi.counts.reopened"),
@@ -543,15 +569,36 @@ export default function KpiPage() {
           </Table>
         </DashboardCard>
 
-        <DashboardCard title={t("pages.kpi.attentionTitle")}>
-          {attentionItems.length > 0 ? (
-            <NoticeList items={attentionItems} />
-          ) : (
-            <p className="py-6 text-center text-sm text-slate-400">
-              {t("pages.kpi.noAttention")}
-            </p>
-          )}
-        </DashboardCard>
+        <div ref={attentionRef} className="scroll-mt-20">
+          <DashboardCard
+            title={t("pages.kpi.attentionTitle")}
+            className="h-full"
+            extra={
+              attentionItems.length > ATTENTION_PREVIEW ? (
+                <button
+                  type="button"
+                  aria-expanded={showAllAttention}
+                  onClick={() => setShowAllAttention((current) => !current)}
+                  className="shrink-0 cursor-pointer text-xs font-semibold text-primary hover:underline"
+                >
+                  {showAllAttention
+                    ? t("pages.kpi.attentionShowLess")
+                    : t("pages.kpi.attentionSeeAll", {
+                        total: attentionItems.length,
+                      })}
+                </button>
+              ) : null
+            }
+          >
+            {attentionItems.length > 0 ? (
+              <NoticeList items={visibleAttention} />
+            ) : (
+              <p className="py-6 text-center text-sm text-slate-400">
+                {t("pages.kpi.noAttention")}
+              </p>
+            )}
+          </DashboardCard>
+        </div>
       </section>
     </main>
   );

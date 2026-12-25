@@ -20,6 +20,7 @@ import type { TaskView } from "@/features/project/types/task.type";
 import { taskTypeMatchesWorkflow } from "@/features/project/utils/task-type-workflow";
 import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { cn } from "@/lib/utils";
+import DateInput from "@/components/shared/DateInput";
 
 type TaskFiltersProps = {
   keyword: string;
@@ -237,10 +238,9 @@ export default function TaskFilters({
           <span className="text-xs font-medium text-slate-500">
             {t("pages.projects.tasks.date")}
           </span>
-          <Input
-            type="date"
+          <DateInput
             value={date}
-            onChange={(event) => onDateChange(event.target.value)}
+            onChange={(nextDate) => onDateChange(nextDate)}
           />
         </label>
 

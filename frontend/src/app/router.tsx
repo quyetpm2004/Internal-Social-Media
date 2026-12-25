@@ -108,8 +108,12 @@ export const router = createBrowserRouter([
                 element: <PostDetailPage />,
               },
               {
-                path: "/stats",
+                path: "/saved",
                 element: <SavedPostsPage />,
+              },
+              {
+                path: "/stats",
+                element: <Navigate to="/saved" replace />,
               },
               {
                 path: "/search",

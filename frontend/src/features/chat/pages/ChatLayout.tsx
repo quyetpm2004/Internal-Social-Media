@@ -117,7 +117,7 @@ const ChatLayout = () => {
     } finally {
       setLoadingConversations(false);
     }
-  }, []);
+  }, [t]);
 
   const upsertConversationOnNewMessage = useCallback(
     (incoming: ChatMessage, isViewing: boolean) => {
@@ -360,7 +360,7 @@ const ChatLayout = () => {
 
       await refreshConversations();
     },
-    [currentUserId, navigate, refreshConversations],
+    [currentUserId, navigate, refreshConversations, t],
   );
 
   const handlePollVoteUpdate = useCallback(
@@ -496,7 +496,7 @@ const ChatLayout = () => {
     return () => {
       cancelled = true;
     };
-  }, [conversationId, navigate, currentUserId]);
+  }, [conversationId, navigate, currentUserId, t]);
 
   // ----- UI handlers -----
 
@@ -516,7 +516,7 @@ const ChatLayout = () => {
         throw error;
       }
     },
-    [navigate, refreshConversations],
+    [navigate, refreshConversations, t],
   );
 
   const handleConversationUpdated = useCallback(
@@ -576,7 +576,7 @@ const ChatLayout = () => {
     } finally {
       setLoadingMessages(false);
     }
-  }, [conversationId, hasMoreMessages, nextCursor, loadingMessages]);
+  }, [conversationId, hasMoreMessages, nextCursor, loadingMessages, t]);
 
   const handleSendMessage = useCallback(
     async (payload: SendMessagePayload) => {
@@ -613,7 +613,7 @@ const ChatLayout = () => {
         setSending(false);
       }
     },
-    [conversationId, upsertConversationOnNewMessage],
+    [conversationId, t, upsertConversationOnNewMessage],
   );
 
   const handleEditMessage = useCallback(
@@ -640,7 +640,7 @@ const ChatLayout = () => {
         throw error;
       }
     },
-    [],
+    [t],
   );
 
   const handleDeleteMessage = useCallback(async (messageId: number) => {
@@ -669,7 +669,7 @@ const ChatLayout = () => {
       toast.error(getErrorMessage(error, t("common.genericError")));
       throw error;
     }
-  }, []);
+  }, [t]);
 
   const handleMuteChanged = useCallback(
     (isMuted: boolean) => {

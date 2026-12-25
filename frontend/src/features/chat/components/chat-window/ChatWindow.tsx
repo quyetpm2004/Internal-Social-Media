@@ -83,6 +83,8 @@ const ChatWindow = ({
       />
 
       <MessageInput
+        key={conversation.id}
+        autoFocus
         onSend={onSendMessage}
         disabled={sending}
         onTypingStart={onTypingStart}

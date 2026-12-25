@@ -16,7 +16,11 @@ type PostStatus = "ACTIVE" | "PENDING_REVIEW" | "HIDDEN" | "DELETED";
 interface Author {
   id: number;
   name: string;
+  fullName: string;
   avatar: string;
+  avatarUrl: string | null;
+  departmentName: string;
+  positionName?: string;
 }
 
 interface Stats {
@@ -53,11 +57,6 @@ interface SidebarItemProps {
 
 interface PostCardProps extends Post {
   onDeleted?: (postId: number) => void;
-  onUpdated?: (
-    postId: number,
-    content: string,
-    contentFormat?: PostContentFormat,
-  ) => void;
   onCopied?: (postId: number) => void;
   canPinPost?: boolean;
   /** groupId gửi lên API pin (null = bảng tin công khai / admin) */
@@ -67,7 +66,6 @@ interface PostCardProps extends Post {
     groupId: number | null,
     isPinned: boolean,
   ) => void | Promise<void>;
-  onSavedChanged?: (postId: number, isSaved: boolean) => void;
   allowAnonymousComment?: boolean;
   showComment?: boolean;
   mentionCandidates?: MentionUser[];
@@ -99,11 +97,12 @@ type ApiPost = {
   user?: {
     id: number;
     fullName: string;
-    email: string;
     isAnonymous?: boolean;
     profile: {
-      avatarUrl: string;
-    };
+      avatarUrl: string | null;
+    } | null;
+    department?: { name: string } | null;
+    position?: { name: string } | null;
   };
   attachments?: Array<{
     id: number;
@@ -125,13 +124,16 @@ type ApiPost = {
   event?: EventSummary | null;
 };
 
-type GetPostsResponse = {
-  page: number;
+type PostCursorPage = {
   limit: number;
-  sort: SortType;
   hasMore: boolean;
-  pinnedPosts: ApiPost[];
+  nextCursor: string | null;
   posts: ApiPost[];
+};
+
+type GetPostsResponse = PostCursorPage & {
+  sort: SortType;
+  pinnedPosts: ApiPost[];
 };
 
 export type {
@@ -140,6 +142,7 @@ export type {
   Post,
   ApiPost,
   GetPostsResponse,
+  PostCursorPage,
   SidebarItemProps,
   PostCardProps,
   RightSidebarWidgetProps,

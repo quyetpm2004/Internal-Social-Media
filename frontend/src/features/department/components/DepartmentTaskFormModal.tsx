@@ -35,6 +35,7 @@ import {
   getApiErrorMessages,
   toastApiError,
 } from "@/features/project-template/utils/api-error";
+import DateInput from "@/components/shared/DateInput";
 
 const FORM_ID = "department-task-form";
 const PRIORITIES: TaskPriority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -423,11 +424,10 @@ function TaskForm({
             htmlFor="department-task-start"
             error={errors.dates}
           >
-            <Input
+            <DateInput
               id="department-task-start"
-              type="date"
               value={draft.startDate}
-              onChange={(event) => patch({ startDate: event.target.value })}
+              onChange={(nextDate) => patch({ startDate: nextDate })}
             />
           </Field>
           <Field
@@ -436,13 +436,12 @@ function TaskForm({
             required
             error={errors.dueDate}
           >
-            <Input
+            <DateInput
               id="department-task-due"
-              type="date"
               value={draft.dueDate}
               min={draft.startDate || undefined}
               aria-invalid={Boolean(errors.dates)}
-              onChange={(event) => patch({ dueDate: event.target.value })}
+              onChange={(nextDate) => patch({ dueDate: nextDate })}
             />
           </Field>
           <Field

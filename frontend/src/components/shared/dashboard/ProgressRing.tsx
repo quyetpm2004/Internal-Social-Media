@@ -5,6 +5,7 @@ export type RingLegendItem = {
   value: number | string;
   color: string;
   href?: string;
+  onClick?: () => void;
 };
 
 type ProgressRingProps = {
@@ -73,6 +74,14 @@ export default function ProgressRing({ percent, items }: ProgressRingProps) {
                 >
                   {content}
                 </Link>
+              ) : item.onClick ? (
+                <button
+                  type="button"
+                  onClick={item.onClick}
+                  className="-mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-left transition hover:bg-slate-100"
+                >
+                  {content}
+                </button>
               ) : (
                 <div className="flex items-center justify-between gap-2">
                   {content}

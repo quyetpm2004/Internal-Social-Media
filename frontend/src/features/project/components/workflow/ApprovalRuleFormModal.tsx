@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import Field from "@/components/shared/Field";
 import Modal from "@/components/shared/Modal";
@@ -34,11 +34,17 @@ export default function ApprovalRuleFormModal({
 
   const rejectOptions = statuses.filter((status) => status.id !== toStatusId);
 
-  useEffect(() => {
-    if (!open || !rule) return;
-    setRejectStatusId(String(rule.onRejectStatusId));
-    setError("");
-  }, [open, rule]);
+  const [syncedOpen, setSyncedOpen] = useState(false);
+  const [syncedRule, setSyncedRule] = useState(rule);
+
+  if (open !== syncedOpen || rule !== syncedRule) {
+    setSyncedOpen(open);
+    setSyncedRule(rule);
+    if (open && rule) {
+      setRejectStatusId(String(rule.onRejectStatusId));
+      setError("");
+    }
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

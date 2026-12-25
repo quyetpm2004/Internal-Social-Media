@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FolderKanban, FolderOpenDot, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -59,8 +59,12 @@ export default function ProjectListPage() {
     }
   };
 
-  useEffect(() => {
+  const loadProjects = useEffectEvent(() => {
     fetchProjects(page, keyword, membership);
+  });
+
+  useEffect(() => {
+    loadProjects();
   }, [page, keyword, membership]);
 
   const membershipOptions = [

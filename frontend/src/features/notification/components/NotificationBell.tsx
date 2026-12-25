@@ -13,6 +13,7 @@ import {
 } from "@/features/notification/utils/notification-message.tsx";
 import { formatTimeAgo } from "@/utils/formatTimeAgo";
 import { cn, getDefaultAvatarUrl } from "@/lib/utils";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 
@@ -193,9 +194,6 @@ export default function NotificationBell({
                 const actorName =
                   notification.actor?.fullName ??
                   t("pages.notifications.system");
-                const avatarUrl =
-                  notification.actor?.avatarUrl ??
-                  getDefaultAvatarUrl(actorName);
 
                 return (
                   <button
@@ -206,11 +204,22 @@ export default function NotificationBell({
                       isUnread ? "bg-blue-50/50 dark:bg-blue-500/5" : ""
                     }`}
                   >
-                    <img
-                      src={avatarUrl}
-                      alt={actorName}
-                      className="h-10 w-10 rounded-full object-cover shrink-0 bg-slate-200"
-                    />
+                    {notification.actor ? (
+                      <MemberAvatarCard
+                        userId={notification.actor.id}
+                        name={notification.actor.fullName}
+                        avatarUrl={notification.actor.avatarUrl}
+                        tone={notification.actor.id}
+                        hoverCard={false}
+                        className="size-10 shrink-0 data-[size=sm]:size-10 **:data-[slot=avatar-fallback]:text-sm"
+                      />
+                    ) : (
+                      <img
+                        src={getDefaultAvatarUrl(actorName)}
+                        alt={actorName}
+                        className="h-10 w-10 rounded-full object-cover shrink-0 bg-slate-200"
+                      />
+                    )}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm text-slate-900 dark:text-white leading-snug">
                         {getNotificationMessage(notification, t)}

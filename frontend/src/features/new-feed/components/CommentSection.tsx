@@ -1,11 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import { CommentApi } from "@/features/new-feed/api/comment.api";
-import type { CommentItemType } from "@/features/new-feed/types/comment.type";
+import type {
+  CommentApiResponse,
+  CommentItemType,
+  RepliesApiResponse,
+} from "@/features/new-feed/types/comment.type";
 import CommentInput from "@/features/new-feed/components/CommentInput";
 import CommentItem from "@/features/new-feed/components/CommentItem";
 import type { MentionUser } from "@/features/mention/utils/mention";
+import { updatePostInCache } from "@/features/new-feed/queries/post-queries";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { getErrorMessage } from "@/utils/get-error-message";
 
 type CommentSectionProps = {
   postId: number;
@@ -14,6 +25,23 @@ type CommentSectionProps = {
   mentionCandidates?: MentionUser[];
   excludeMentionUserId?: number;
 };
+
+type CommentPage = { items: CommentItemType[]; nextCursor: string | null };
+
+const PAGE_SIZE = 10;
+
+const commentKeys = {
+  root: (postId: number) => ["comments", "post", postId] as const,
+  replies: (commentId: number) => ["comments", "replies", commentId] as const,
+};
+
+const toCommentPage = (
+  data: CommentApiResponse | RepliesApiResponse,
+  items: CommentItemType[],
+): CommentPage => ({
+  items,
+  nextCursor: data.hasMore ? data.nextCursor : null,
+});
 
 const sortComments = (items: CommentItemType[]) =>
   [...items].sort((a, b) => {
@@ -24,6 +52,114 @@ const sortComments = (items: CommentItemType[]) =>
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
+const mapPages = (
+  data: InfiniteData<CommentPage> | undefined,
+  map: (items: CommentItemType[], pageIndex: number) => CommentItemType[],
+) =>
+  data && {
+    ...data,
+    pages: data.pages.map((page, index) => ({
+      ...page,
+      items: map(page.items, index),
+    })),
+  };
+
+const flattenComments = (data?: InfiniteData<CommentPage>) => {
+  const seen = new Set<number>();
+  return (data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+};
+
+type CommentRepliesProps = {
+  comment: CommentItemType;
+  allowAnonymousComment: boolean;
+  mentionCandidates?: MentionUser[];
+  excludeMentionUserId?: number;
+  expanded: boolean;
+  onExpand: () => void;
+  onDeleted: (commentId: number) => void;
+  onUpdated: (commentId: number, content: string) => void;
+};
+
+const CommentReplies = ({
+  comment,
+  allowAnonymousComment,
+  mentionCandidates,
+  excludeMentionUserId,
+  expanded,
+  onExpand,
+  onDeleted,
+  onUpdated,
+}: CommentRepliesProps) => {
+  const { t } = useTranslation();
+  const repliesQuery = useInfiniteQuery({
+    queryKey: commentKeys.replies(comment.id),
+    queryFn: async ({ pageParam }) => {
+      const data = (
+        await CommentApi.getReplies(comment.id, pageParam, PAGE_SIZE)
+      ).data;
+      return toCommentPage(data, data.replies ?? []);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: expanded,
+  });
+
+  useEffect(() => {
+    if (repliesQuery.isError) {
+      toast.error(getErrorMessage(repliesQuery.error, t("common.genericError")));
+    }
+  }, [repliesQuery.isError, repliesQuery.error, t]);
+
+  const replies = flattenComments(repliesQuery.data);
+  const replyCount = comment.replyCount ?? 0;
+
+  if (!expanded) {
+    return replyCount > 0 ? (
+      <button
+        type="button"
+        onClick={onExpand}
+        className="ml-10 text-xs font-semibold text-slate-500 hover:text-blue-700"
+      >
+        {t("pages.posts.viewReplies", { count: replyCount })}
+      </button>
+    ) : null;
+  }
+
+  return (
+    <>
+      {replies.map((reply) => (
+        <CommentItem
+          key={reply.id}
+          comment={reply}
+          isReply
+          allowAnonymousComment={allowAnonymousComment}
+          mentionCandidates={mentionCandidates}
+          excludeMentionUserId={excludeMentionUserId}
+          onDeleted={onDeleted}
+          onUpdated={onUpdated}
+        />
+      ))}
+
+      {repliesQuery.hasNextPage && (
+        <button
+          type="button"
+          disabled={repliesQuery.isFetchingNextPage}
+          onClick={() => repliesQuery.fetchNextPage()}
+          className="ml-10 text-xs font-semibold text-slate-500 hover:text-blue-700 disabled:opacity-60"
+        >
+          {t("pages.posts.viewMoreReplies")}
+        </button>
+      )}
+    </>
+  );
+};
+
 const CommentSection = ({
   postId,
   canPinComment = false,
@@ -32,52 +168,57 @@ const CommentSection = ({
   excludeMentionUserId,
 }: CommentSectionProps) => {
   const { t } = useTranslation();
-  const [comments, setComments] = useState<CommentItemType[]>([]);
-  const [repliesMap, setRepliesMap] = useState<
-    Record<number, CommentItemType[]>
-  >({});
-  const [replyPageMap, setReplyPageMap] = useState<Record<number, number>>({});
-  const [replyHasMoreMap, setReplyHasMoreMap] = useState<
-    Record<number, boolean>
-  >({});
-
-  // const [page, setPage] = useState(1);
-  // const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [expandedReplies, setExpandedReplies] = useState<Set<number>>(
+    () => new Set(),
+  );
 
-  const observerRef = useRef<HTMLDivElement | null>(null);
+  const commentsQuery = useInfiniteQuery({
+    queryKey: commentKeys.root(postId),
+    queryFn: async ({ pageParam }) => {
+      const data = (await CommentApi.getComments(postId, pageParam, PAGE_SIZE))
+        .data;
+      return toCommentPage(data, data.comments ?? []);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
 
-  const loadComments = async (nextPage = 1) => {
-    if (loading) return;
-
-    try {
-      setLoading(true);
-
-      const res = await CommentApi.getComments(postId, nextPage, 10);
-      const payload = res.data;
-
-      const data = payload.comments ?? [];
-      // const hasMoreValue = payload.hasMore ?? false;
-
-      setComments((prev) => {
-        if (nextPage === 1) return sortComments(data);
-        return sortComments([...prev, ...data]);
-      });
-
-      // setPage(payload.page ?? nextPage);
-      // setHasMore(hasMoreValue);
-    } catch (error: any) {
-      console.error("Load comments failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (commentsQuery.isError) {
+      toast.error(
+        getErrorMessage(commentsQuery.error, t("common.genericError")),
+      );
     }
-  };
+  }, [commentsQuery.isError, commentsQuery.error, t]);
+
+  const comments = sortComments(flattenComments(commentsQuery.data));
+
+  const setRootComments = (
+    map: (items: CommentItemType[], pageIndex: number) => CommentItemType[],
+  ) =>
+    queryClient.setQueryData<InfiniteData<CommentPage>>(
+      commentKeys.root(postId),
+      (data) => mapPages(data, map),
+    );
+
+  const setAllReplies = (
+    map: (items: CommentItemType[]) => CommentItemType[],
+  ) =>
+    queryClient.setQueriesData<InfiniteData<CommentPage>>(
+      { queryKey: ["comments", "replies"] },
+      (data) => mapPages(data, map),
+    );
+
+  const adjustPostCommentCount = (delta: number) =>
+    updatePostInCache(queryClient, postId, (post) => ({
+      ...post,
+      stats: {
+        ...post.stats,
+        comments: Math.max(0, post.stats.comments + delta),
+      },
+    }));
 
   const handleCreateComment = async (
     content: string,
@@ -95,134 +236,72 @@ const CommentSection = ({
         mentionedUserIds,
         mentionAll,
       );
-      const newComment = res.data;
+      const newComment: CommentItemType = res.data;
 
-      setComments((prev) => [newComment, ...prev]);
-    } catch (error: any) {
+      setRootComments((items, pageIndex) =>
+        pageIndex === 0 ? [newComment, ...items] : items,
+      );
+      adjustPostCommentCount(1);
+    } catch (error: unknown) {
       console.error("Create comment failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
+      toast.error(getErrorMessage(error, t("common.genericError")));
     } finally {
       setCreating(false);
     }
   };
 
-  const loadReplies = async (commentId: number, nextPage = 1) => {
-    try {
-      const res = await CommentApi.getReplies(commentId, nextPage, 10);
-      const payload = res.data;
-
-      const data = payload.replies ?? [];
-      const hasMoreValue = payload.hasMore ?? false;
-
-      setRepliesMap((prev) => ({
-        ...prev,
-        [commentId]:
-          nextPage === 1 ? data : [...(prev[commentId] ?? []), ...data],
-      }));
-
-      setReplyPageMap((prev) => ({
-        ...prev,
-        [commentId]: payload.page ?? nextPage,
-      }));
-
-      setReplyHasMoreMap((prev) => ({
-        ...prev,
-        [commentId]: hasMoreValue,
-      }));
-    } catch (error: any) {
-      console.error("Load replies failed:", error);
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        t("common.genericError");
-      toast.error(message);
-    }
-  };
-
   const handleDeleted = (commentId: number) => {
-    setComments((prev) => prev.filter((item) => item.id !== commentId));
-
-    setRepliesMap((prev) => {
-      const next = { ...prev };
-
-      Object.keys(next).forEach((parentId) => {
-        next[Number(parentId)] = next[Number(parentId)].filter(
-          (reply) => reply.id !== commentId,
-        );
-      });
-
-      return next;
-    });
+    const rootComment = flattenComments(
+      queryClient.getQueryData<InfiniteData<CommentPage>>(
+        commentKeys.root(postId),
+      ),
+    ).find((item) => item.id === commentId);
+    setRootComments((items) => items.filter((item) => item.id !== commentId));
+    setAllReplies((items) => items.filter((item) => item.id !== commentId));
+    queryClient.removeQueries({ queryKey: commentKeys.replies(commentId) });
+    adjustPostCommentCount(-1 - (rootComment?.replyCount ?? 0));
   };
 
   const handleUpdated = (commentId: number, content: string) => {
-    setComments((prev) =>
-      prev.map((item) => (item.id === commentId ? { ...item, content } : item)),
-    );
-
-    setRepliesMap((prev) => {
-      const next = { ...prev };
-
-      Object.keys(next).forEach((parentId) => {
-        next[Number(parentId)] = next[Number(parentId)].map((reply) =>
-          reply.id === commentId ? { ...reply, content } : reply,
-        );
-      });
-
-      return next;
-    });
+    const update = (items: CommentItemType[]) =>
+      items.map((item) => (item.id === commentId ? { ...item, content } : item));
+    setRootComments(update);
+    setAllReplies(update);
   };
 
   const handlePinned = (commentId: number, isPinned: boolean) => {
-    setComments((prev) =>
-      sortComments(
-        prev.map((item) => {
-          if (item.id === commentId) {
-            return { ...item, isPinned };
-          }
-
-          if (isPinned) {
-            return { ...item, isPinned: false };
-          }
-
-          return item;
-        }),
-      ),
+    setRootComments((items) =>
+      items.map((item) => {
+        if (item.id === commentId) return { ...item, isPinned };
+        return isPinned ? { ...item, isPinned: false } : item;
+      }),
     );
   };
 
   const handleReplyCreated = (parentId: number, reply: CommentItemType) => {
-    setRepliesMap((prev) => ({
-      ...prev,
-      [parentId]: [reply, ...(prev[parentId] ?? [])],
-    }));
-
-    setComments((prev) =>
-      prev.map((item) =>
+    setRootComments((items) =>
+      items.map((item) =>
         item.id === parentId
-          ? {
-              ...item,
-              replyCount: item.replyCount + 1,
-            }
+          ? { ...item, replyCount: item.replyCount + 1 }
           : item,
       ),
     );
+    adjustPostCommentCount(1);
+
+    if (expandedReplies.has(parentId)) {
+      queryClient.setQueryData<InfiniteData<CommentPage>>(
+        commentKeys.replies(parentId),
+        (data) =>
+          mapPages(data, (items, pageIndex) =>
+            pageIndex === data!.pages.length - 1 ? [...items, reply] : items,
+          ),
+      );
+    } else {
+      setExpandedReplies((prev) => new Set(prev).add(parentId));
+    }
   };
 
-  useEffect(() => {
-    setComments([]);
-    setRepliesMap({});
-    setReplyPageMap({});
-    setReplyHasMoreMap({});
-    // setPage(1);
-    // setHasMore(true);
-
-    loadComments(1);
-  }, [postId]);
+  const loading = commentsQuery.isPending || commentsQuery.isFetchingNextPage;
 
   return (
     <div className="space-y-4">
@@ -236,61 +315,34 @@ const CommentSection = ({
       />
 
       <div className="space-y-4">
-        {comments.map((comment) => {
-          const replies = repliesMap[comment.id] ?? [];
-          const replyCount = comment.replyCount ?? 0;
-          const replyPage = replyPageMap[comment.id] ?? 0;
-          const replyHasMore = replyHasMoreMap[comment.id] ?? false;
+        {comments.map((comment) => (
+          <div key={comment.id} className="space-y-2">
+            <CommentItem
+              comment={comment}
+              allowAnonymousComment={allowAnonymousComment}
+              canPinComment={canPinComment}
+              mentionCandidates={mentionCandidates}
+              excludeMentionUserId={excludeMentionUserId}
+              onDeleted={handleDeleted}
+              onUpdated={handleUpdated}
+              onPinned={handlePinned}
+              onReplyCreated={handleReplyCreated}
+            />
 
-          return (
-            <div key={comment.id} className="space-y-2">
-              <CommentItem
-                comment={comment}
-                allowAnonymousComment={allowAnonymousComment}
-                canPinComment={canPinComment}
-                mentionCandidates={mentionCandidates}
-                excludeMentionUserId={excludeMentionUserId}
-                onDeleted={handleDeleted}
-                onUpdated={handleUpdated}
-                onPinned={handlePinned}
-                onReplyCreated={handleReplyCreated}
-              />
-
-              {replyCount > 0 && replies.length === 0 && (
-                <button
-                  type="button"
-                  onClick={() => loadReplies(comment.id, 1)}
-                  className="ml-10 text-xs font-semibold text-slate-500 hover:text-blue-700"
-                >
-                  {t("pages.posts.viewReplies", { count: replyCount })}
-                </button>
-              )}
-
-              {replies.map((reply) => (
-                <CommentItem
-                  key={reply.id}
-                  comment={reply}
-                  isReply
-                  allowAnonymousComment={allowAnonymousComment}
-                  mentionCandidates={mentionCandidates}
-                  excludeMentionUserId={excludeMentionUserId}
-                  onDeleted={handleDeleted}
-                  onUpdated={handleUpdated}
-                />
-              ))}
-
-              {replies.length > 0 && replyHasMore && (
-                <button
-                  type="button"
-                  onClick={() => loadReplies(comment.id, replyPage + 1)}
-                  className="ml-10 text-xs font-semibold text-slate-500 hover:text-blue-700"
-                >
-                  {t("pages.posts.viewMoreReplies")}
-                </button>
-              )}
-            </div>
-          );
-        })}
+            <CommentReplies
+              comment={comment}
+              allowAnonymousComment={allowAnonymousComment}
+              mentionCandidates={mentionCandidates}
+              excludeMentionUserId={excludeMentionUserId}
+              expanded={expandedReplies.has(comment.id)}
+              onExpand={() =>
+                setExpandedReplies((prev) => new Set(prev).add(comment.id))
+              }
+              onDeleted={handleDeleted}
+              onUpdated={handleUpdated}
+            />
+          </div>
+        ))}
       </div>
 
       {loading && (
@@ -299,7 +351,15 @@ const CommentSection = ({
         </div>
       )}
 
-      <div ref={observerRef} />
+      {commentsQuery.hasNextPage && !commentsQuery.isFetchingNextPage && (
+        <button
+          type="button"
+          onClick={() => commentsQuery.fetchNextPage()}
+          className="text-xs font-semibold text-slate-500 hover:text-blue-700"
+        >
+          {t("pages.posts.viewMoreComments")}
+        </button>
+      )}
 
       {!loading && comments.length === 0 && (
         <div className="text-center text-sm text-slate-500">

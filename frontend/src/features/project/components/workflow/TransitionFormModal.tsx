@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import Checkbox from "@/components/shared/Checkbox";
 import Field from "@/components/shared/Field";
@@ -32,12 +32,18 @@ export default function TransitionFormModal({
   const [isActive, setIsActive] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!open || !transition) return;
-    setName(transition.name);
-    setIsActive(transition.isActive);
-    setError("");
-  }, [open, transition]);
+  const [syncedOpen, setSyncedOpen] = useState(false);
+  const [syncedTransition, setSyncedTransition] = useState(transition);
+
+  if (open !== syncedOpen || transition !== syncedTransition) {
+    setSyncedOpen(open);
+    setSyncedTransition(transition);
+    if (open && transition) {
+      setName(transition.name);
+      setIsActive(transition.isActive);
+      setError("");
+    }
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

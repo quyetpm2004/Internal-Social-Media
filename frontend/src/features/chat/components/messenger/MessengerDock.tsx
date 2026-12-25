@@ -1,5 +1,5 @@
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { useMessenger } from "@/features/chat/context/MessengerContext";
+import { useMessenger } from "@/features/chat/context/use-messenger";
 import FloatingChatWindow from "./FloatingChatWindow";
 
 const MessengerDock = () => {

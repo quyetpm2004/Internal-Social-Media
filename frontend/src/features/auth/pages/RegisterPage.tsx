@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import DateInput from "@/components/shared/DateInput";
 
 function getErrorMessage(error: unknown): string {
   if (error && typeof error === "object") {
@@ -41,6 +42,7 @@ export default function RegisterPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<RegisterFormValues>({
@@ -247,11 +249,21 @@ export default function RegisterPage() {
                     >
                       {t("profile.birthdate")}
                     </Label>
-                    <Input
-                      id="birthdate"
-                      type="date"
-                      className="h-12 rounded-xl border-none bg-slate-100 px-4 shadow-none focus-visible:ring-2 focus-visible:ring-blue-700/20"
-                      {...register("birthdate")}
+                    <Controller
+                      control={control}
+                      name="birthdate"
+                      render={({ field }) => (
+                        <DateInput
+                          id="birthdate"
+                          name={field.name}
+                          value={field.value ?? ""}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          max={new Date().toLocaleDateString("en-CA")}
+                          aria-invalid={Boolean(errors.birthdate)}
+                          className="h-12 rounded-xl border-none bg-slate-100 px-4 shadow-none focus-visible:ring-2 focus-visible:ring-blue-700/20"
+                        />
+                      )}
                     />
                     {errors.birthdate && (
                       <p className="text-sm text-red-500">

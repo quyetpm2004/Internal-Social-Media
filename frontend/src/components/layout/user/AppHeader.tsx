@@ -20,7 +20,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { getDefaultAvatarUrl } from "@/lib/utils";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import WorkspaceSwitcher from "@/components/layout/work/WorkspaceSwitcher";
 import NotificationBell from "@/features/notification/components/NotificationBell";
@@ -29,6 +28,7 @@ import MessengerBell, {
 } from "@/features/chat/components/messenger/MessengerBell";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useTranslation } from "react-i18next";
+import MemberAvatarCard from "@/features/work/components/overview/MemberAvatarCard";
 
 type UserMenuPanelProps = {
   onClose: () => void;
@@ -67,7 +67,7 @@ function UserMenuPanel({
       <button
         type="button"
         onClick={() => {
-          navigate("/stats");
+          navigate("/saved");
           onClose();
         }}
         className={menuItemClass}
@@ -176,7 +176,7 @@ export default function AppHeader() {
   return (
     <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md fixed top-0 w-full z-50 border-b border-gray-200 dark:border-slate-800 shadow-sm">
       <div className="flex items-center justify-between h-16 w-full max-w-full">
-        <div className="flex items-center gap-2 w-80">
+        <div className="flex min-w-0 items-center gap-2 md:w-80">
           <span className="text-xl font-extrabold text-blue-700 dark:text-white tracking-tight pl-2 hidden md:block">
             <img src="/favicon.png" alt="Logo" className="w-10 h-10" />
           </span>
@@ -191,7 +191,7 @@ export default function AppHeader() {
               <TextAlignJustify size={24} />
             </button>
             <span
-              className="text-primary text-2xl font-bold "
+              className="text-primary text-xl font-bold sm:text-2xl"
               onClick={() => navigate("/news-feed")}
             >
               {APP_CONFIG.appName}
@@ -204,7 +204,7 @@ export default function AppHeader() {
           <SidebarTrigger />
         </div>
 
-        <div className="flex items-center gap-2 pr-3 sm:gap-3 sm:pr-4">
+        <div className="flex shrink-0 items-center gap-0.5 pr-2 sm:gap-3 sm:pr-4">
           <WorkspaceSwitcher compact className="md:hidden" />
           <WorkspaceSwitcher className="hidden md:inline-flex" />
           <button
@@ -232,11 +232,17 @@ export default function AppHeader() {
               }
               className="h-8 w-8 rounded-full overflow-hidden bg-slate-200 ml-2 border border-slate-200 dark:border-slate-700"
             >
-              <img
-                alt="User profile"
-                className="h-full w-full object-cover"
-                src={user?.avatarUrl || getDefaultAvatarUrl(user?.fullName)}
-              />
+              {user && (
+                <MemberAvatarCard
+                  userId={user.id}
+                  name={user.fullName}
+                  avatarUrl={user.avatarUrl}
+                  email={user.email}
+                  tone={user.id}
+                  hoverCard={false}
+                  className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-xs"
+                />
+              )}
             </button>
 
             {openDropdown && (
@@ -299,11 +305,17 @@ export default function AppHeader() {
           <SheetHeader className="px-4 py-4 border-b border-slate-200 dark:border-slate-700 text-left">
             <div className="flex items-center gap-3 pr-8">
               <div className="h-10 w-10 shrink-0 rounded-full overflow-hidden bg-slate-200 border border-slate-200 dark:border-slate-700">
-                <img
-                  alt="User profile"
-                  className="h-full w-full object-cover"
-                  src={user?.avatarUrl || getDefaultAvatarUrl(user?.fullName)}
-                />
+                {user && (
+                  <MemberAvatarCard
+                    userId={user.id}
+                    name={user.fullName}
+                    avatarUrl={user.avatarUrl}
+                    email={user.email}
+                    tone={user.id}
+                    hoverCard={false}
+                    className="size-full data-[size=sm]:size-full **:data-[slot=avatar-fallback]:text-xs"
+                  />
+                )}
               </div>
               <div className="min-w-0">
                 <SheetTitle className="text-sm font-semibold truncate">

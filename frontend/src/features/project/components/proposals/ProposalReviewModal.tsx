@@ -32,6 +32,7 @@ import { workloadApi } from "@/features/workload/api/workload.api";
 import WorkloadBar from "@/features/workload/components/WorkloadBar";
 import type { ProjectMemberWorkload } from "@/features/workload/types/workload.type";
 import { startOfWeekIso } from "@/features/workload/utils/workload-level";
+import DateInput from "@/components/shared/DateInput";
 
 const PRIORITIES: ProjectPriority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -453,11 +454,10 @@ export default function ProposalReviewModal({
               required
               error={errors.startDate}
             >
-              <Input
+              <DateInput
                 id="review-start"
-                type="date"
                 value={draft.startDate}
-                onChange={(event) => patch({ startDate: event.target.value })}
+                onChange={(nextDate) => patch({ startDate: nextDate })}
               />
             </Field>
             <Field
@@ -466,11 +466,10 @@ export default function ProposalReviewModal({
               required
               error={errors.dueDate ?? errors.dates}
             >
-              <Input
+              <DateInput
                 id="review-due"
-                type="date"
                 value={draft.dueDate}
-                onChange={(event) => patch({ dueDate: event.target.value })}
+                onChange={(nextDate) => patch({ dueDate: nextDate })}
               />
             </Field>
           </div>

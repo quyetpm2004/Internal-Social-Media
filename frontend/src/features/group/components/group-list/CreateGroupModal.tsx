@@ -8,6 +8,7 @@ import Field from "@/components/shared/Field";
 import Input from "@/components/shared/Input";
 import Select from "@/components/shared/Select";
 import Textarea from "@/components/shared/Textarea";
+import { getErrorMessage } from "@/utils/get-error-message";
 
 type CreateGroupModalProps = {
   open: boolean;
@@ -43,18 +44,16 @@ const CreateGroupModal = ({
       try {
         const response = await profileApi.getDepartments();
         setDepartments(response.data);
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error("Failed to fetch departments:", error);
         const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          t("common.genericError");
+          getErrorMessage(error, t("common.genericError"));
         toast.error(message);
       }
     };
 
     fetchDepartments();
-  }, []);
+  }, [t]);
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,

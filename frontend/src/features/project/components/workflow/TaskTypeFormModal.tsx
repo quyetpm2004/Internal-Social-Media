@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import Checkbox from "@/components/shared/Checkbox";
 import Field from "@/components/shared/Field";
@@ -42,16 +42,22 @@ export default function TaskTypeFormModal({
   const [workflowId, setWorkflowId] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!open) return;
-    setKey(taskType?.key ?? "");
-    setName(taskType?.name ?? "");
-    setDescription(taskType?.description ?? "");
-    setSortOrder(String(taskType?.sortOrder ?? 0));
-    setIsActive(taskType ? taskType.isActive : true);
-    setWorkflowId(taskType?.workflowId ? String(taskType.workflowId) : "");
-    setError("");
-  }, [open, taskType]);
+  const [syncedOpen, setSyncedOpen] = useState(false);
+  const [syncedTaskType, setSyncedTaskType] = useState(taskType);
+
+  if (open !== syncedOpen || taskType !== syncedTaskType) {
+    setSyncedOpen(open);
+    setSyncedTaskType(taskType);
+    if (open) {
+      setKey(taskType?.key ?? "");
+      setName(taskType?.name ?? "");
+      setDescription(taskType?.description ?? "");
+      setSortOrder(String(taskType?.sortOrder ?? 0));
+      setIsActive(taskType ? taskType.isActive : true);
+      setWorkflowId(taskType?.workflowId ? String(taskType.workflowId) : "");
+      setError("");
+    }
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

@@ -1,33 +1,15 @@
-import type {
-  ReactionSummary,
-  ReactionType,
-} from "@/features/new-feed/api/reaction.api";
+import type { ReactionSummary } from "@/features/new-feed/api/reaction.api";
+import {
+  REACTION_ICONS,
+  REACTION_TYPES,
+} from "@/features/new-feed/constants/reactions";
 
 type ReactionSummaryIconsProps = {
   summary: ReactionSummary;
 };
 
-const reactionOrder: ReactionType[] = [
-  "LIKE",
-  "LOVE",
-  "HAHA",
-  "WOW",
-  "SAD",
-  "ANGRY",
-];
-
-const reactionIcons: Record<ReactionType, string> = {
-  LIKE: "/icons/like.png",
-  LOVE: "/icons/love.png",
-  HAHA: "/icons/haha.png",
-  WOW: "/icons/wow.png",
-  SAD: "/icons/sad.png",
-  ANGRY: "/icons/angry.png",
-};
-
 const ReactionSummaryIcons = ({ summary }: ReactionSummaryIconsProps) => {
-  const topReactions = reactionOrder
-    .filter((type) => summary[type] > 0)
+  const topReactions = REACTION_TYPES.filter((type) => summary[type] > 0)
     .sort((a, b) => summary[b] - summary[a])
     .slice(0, 3);
 
@@ -45,7 +27,7 @@ const ReactionSummaryIcons = ({ summary }: ReactionSummaryIconsProps) => {
           }}
         >
           <img
-            src={reactionIcons[type]}
+            src={REACTION_ICONS[type]}
             alt={type}
             className="h-[18px] w-[18px] object-contain"
           />

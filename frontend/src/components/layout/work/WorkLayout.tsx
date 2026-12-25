@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import WorkHeader from "@/components/layout/work/WorkHeader";
 import WorkSidebar from "@/components/layout/work/WorkSidebar";
@@ -6,10 +6,12 @@ import WorkSidebar from "@/components/layout/work/WorkSidebar";
 export default function WorkLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const [menuPathname, setMenuPathname] = useState(location.pathname);
 
-  useEffect(() => {
+  if (menuPathname !== location.pathname) {
+    setMenuPathname(location.pathname);
     setMenuOpen(false);
-  }, [location.pathname]);
+  }
 
   return (
     <div className="min-h-svh bg-[#f4f6fb]">

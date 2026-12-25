@@ -1,4 +1,5 @@
 import type { ChangeEvent } from "react";
+import DateInput from "@/components/shared/DateInput";
 import Input from "@/components/shared/Input";
 import Select from "@/components/shared/Select";
 
@@ -10,6 +11,8 @@ interface InfoFieldProps {
   onChange?: (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => void;
+  onDateChange?: (isoDate: string) => void;
+  maxDate?: string;
   options?: { id: string; name: string }[];
   placeholder?: string;
   disabled?: boolean;
@@ -22,6 +25,8 @@ const InfoField = ({
   date,
   name,
   onChange,
+  onDateChange,
+  maxDate,
   options,
   placeholder,
   disabled,
@@ -36,7 +41,15 @@ const InfoField = ({
       <label className="block text-xs font-semibold tracking-wider text-slate-500 uppercase">
         {label}
       </label>
-      {options ? (
+      {date ? (
+        <DateInput
+          name={name}
+          value={String(displayValue)}
+          onChange={(isoDate) => onDateChange?.(isoDate)}
+          max={maxDate}
+          disabled={locked}
+        />
+      ) : options ? (
         <Select
           name={name}
           value={value ?? ""}
@@ -53,7 +66,7 @@ const InfoField = ({
       ) : (
         <Input
           name={name}
-          type={date ? "date" : "text"}
+          type="text"
           value={displayValue}
           onChange={onChange}
           placeholder={placeholder}

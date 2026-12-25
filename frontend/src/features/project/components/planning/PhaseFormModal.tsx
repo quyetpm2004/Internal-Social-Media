@@ -12,6 +12,7 @@ import type {
   SavePhasePayload,
 } from "@/features/project/types/planning.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import DateInput from "@/components/shared/DateInput";
 
 type PhaseFormModalProps = {
   open: boolean;
@@ -127,19 +128,17 @@ export default function PhaseFormModal({
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t("pages.projects.phases.startDate")} htmlFor="phase-start">
-            <Input
+            <DateInput
               id="phase-start"
-              type="date"
               value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
+              onChange={(nextDate) => setStartDate(nextDate)}
             />
           </Field>
           <Field label={t("pages.projects.phases.endDate")} htmlFor="phase-end">
-            <Input
+            <DateInput
               id="phase-end"
-              type="date"
               value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
+              onChange={(nextDate) => setEndDate(nextDate)}
             />
           </Field>
         </div>

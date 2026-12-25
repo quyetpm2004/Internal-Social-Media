@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import Field from "@/components/shared/Field";
@@ -79,8 +79,12 @@ export default function AdminUsersPage() {
     }
   };
 
-  useEffect(() => {
+  const loadUsers = useEffectEvent(() => {
     fetchUsers();
+  });
+
+  useEffect(() => {
+    loadUsers();
   }, [page, roleFilter, statusFilter]);
 
   const handleSearch = (e: React.FormEvent) => {

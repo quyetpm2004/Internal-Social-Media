@@ -13,6 +13,7 @@ import type {
   SaveMilestonePayload,
 } from "@/features/project/types/planning.type";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import DateInput from "@/components/shared/DateInput";
 
 type PhaseOption = { id: number; name: string };
 
@@ -141,11 +142,10 @@ export default function MilestoneFormModal({
             htmlFor="milestone-due"
             required
           >
-            <Input
+            <DateInput
               id="milestone-due"
-              type="date"
               value={dueDate}
-              onChange={(event) => setDueDate(event.target.value)}
+              onChange={(nextDate) => setDueDate(nextDate)}
             />
           </Field>
           <Field

@@ -39,6 +39,7 @@ import {
   todayIso,
 } from "@/features/department/utils/department-task";
 import { toastApiError } from "@/features/project-template/utils/api-error";
+import DateInput from "@/components/shared/DateInput";
 
 type SortKey = "score" | "late";
 
@@ -108,28 +109,28 @@ export default function DepartmentKpiPage() {
         <>
           {range === "custom" && (
             <div className="flex items-center gap-1.5 text-sm text-slate-500">
-              <input
-                type="date"
+              <DateInput
                 value={from}
                 max={to}
                 aria-label={t("department.kpi.from")}
-                onChange={(event) => {
-                  setFrom(event.target.value);
+                onChange={(nextDate) => {
+                  setFrom(nextDate);
                   setPage(1);
                 }}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-primary"
+                wrapperClassName="w-36"
               />
               <span>–</span>
-              <input
-                type="date"
+              <DateInput
                 value={to}
                 min={from}
                 aria-label={t("department.kpi.to")}
-                onChange={(event) => {
-                  setTo(event.target.value);
+                onChange={(nextDate) => {
+                  setTo(nextDate);
                   setPage(1);
                 }}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-primary"
+                wrapperClassName="w-36"
               />
             </div>
           )}
