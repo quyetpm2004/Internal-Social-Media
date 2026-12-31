@@ -248,6 +248,8 @@ model User {
   proposedTasks         TaskProposal[] @relation("TaskProposalProposer")
   assignedTaskProposals TaskProposal[] @relation("TaskProposalAssignee")
   reviewedTaskProposals TaskProposal[] @relation("TaskProposalReviewer")
+  proposedReviewerTaskProposals TaskProposal[] @relation("TaskProposalProposedReviewer")
+  taskExtractions       TaskExtraction[]
   createdProjectPhases ProjectPhase[]     @relation("ProjectPhaseCreator")
   createdProjectMilestones ProjectMilestone[] @relation("ProjectMilestoneCreator")
   taskMembers  TaskMember[]
@@ -975,6 +977,7 @@ model Project {
   members    ProjectMember[]
   tasks      Task[]
   taskProposals TaskProposal[]
+  taskExtractions TaskExtraction[]
   phases     ProjectPhase[]
   milestones ProjectMilestone[]
 
@@ -1214,6 +1217,7 @@ model TaskProposal {
   taskTypeId         Int?               @map("task_type_id")
   phaseId            Int?               @map("phase_id")
   proposedAssigneeId Int?               @map("proposed_assignee_id")
+  proposedReviewerId Int?               @map("proposed_reviewer_id")
   status             TaskProposalStatus @default(PENDING)
   reviewedById       Int?               @map("reviewed_by_id")
   reviewedAt         DateTime?          @map("reviewed_at")
@@ -1223,6 +1227,7 @@ model TaskProposal {
   project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   proposer         User             @relation("TaskProposalProposer", fields: [proposerId], references: [id], onDelete: Restrict)
   proposedAssignee User?            @relation("TaskProposalAssignee", fields: [proposedAssigneeId], references: [id], onDelete: SetNull)
+  proposedReviewer User?            @relation("TaskProposalProposedReviewer", fields: [proposedReviewerId], references: [id], onDelete: SetNull)
   reviewedBy       User?            @relation("TaskProposalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   taskType         ProjectTaskType? @relation(fields: [taskTypeId], references: [id], onDelete: SetNull)
   phase            ProjectPhase?    @relation(fields: [phaseId], references: [id], onDelete: SetNull)
@@ -1234,10 +1239,42 @@ model TaskProposal {
   @@index([projectId, status])
   @@index([proposerId])
   @@index([proposedAssigneeId])
+  @@index([proposedReviewerId])
   @@index([reviewedById])
   @@index([taskTypeId])
   @@index([phaseId])
   @@map("task_proposals")
+}
+
+enum TaskExtractionStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  SUBMITTED
+  DISCARDED
+}
+
+model TaskExtraction {
+  id           Int                  @id @default(autoincrement())
+  projectId    Int                  @map("project_id")
+  createdById  Int                  @map("created_by_id")
+  sourceText   String               @map("source_text") @db.MediumText
+  meetingDate  DateTime             @map("meeting_date") @db.Date
+  status       TaskExtractionStatus @default(PENDING)
+  drafts       Json?
+  errorMessage String?              @map("error_message") @db.VarChar(500)
+  finishedAt   DateTime?            @map("finished_at")
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([projectId, createdById, status])
+  @@index([createdById])
+  @@index([status, id])
+  @@map("task_extractions")
 }
 
 enum TaskDependencyType {

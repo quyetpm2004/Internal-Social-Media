@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import Modal from "@/components/shared/Modal";
 import { taskProposalApi } from "@/features/project/api/task-proposal.api";
 import ProposalFormModal from "@/features/project/components/proposals/ProposalFormModal";
 import ProposalReviewModal from "@/features/project/components/proposals/ProposalReviewModal";
+import ExtractionPanel from "@/features/project/components/proposals/extraction/ExtractionPanel";
 import { useProjectTaskContext } from "@/features/project/hooks/useProjectTaskContext";
 import type {
   TaskProposal,
@@ -47,9 +48,11 @@ export default function ProposalsPanel({
   const [reviewing, setReviewing] = useState<TaskProposal | null>(null);
   const [withdrawing, setWithdrawing] = useState<TaskProposal | null>(null);
   const [handledSignal, setHandledSignal] = useState(0);
+  const [extracting, setExtracting] = useState(false);
 
   if (createSignal !== handledSignal) {
     setHandledSignal(createSignal);
+    setExtracting(false);
     setEditor("create");
   }
 
@@ -88,6 +91,21 @@ export default function ProposalsPanel({
     }
   };
 
+  if (extracting && context) {
+    return (
+      <ExtractionPanel
+        projectId={projectId}
+        members={context.members}
+        taskTypes={context.taskTypes}
+        onClose={() => setExtracting(false)}
+        onSubmitted={() => {
+          setExtracting(false);
+          reload();
+        }}
+      />
+    );
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -111,14 +129,26 @@ export default function ProposalsPanel({
           ))}
         </div>
         {context?.isMember && (
-          <button
-            type="button"
-            onClick={() => setEditor("create")}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
-          >
-            <Plus className="size-4" />
-            {t("taskProposal.create")}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {context.taskExtractionEnabled && (
+              <button
+                type="button"
+                onClick={() => setExtracting(true)}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Sparkles className="size-4" />
+                {t("taskExtraction.open")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setEditor("create")}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
+            >
+              <Plus className="size-4" />
+              {t("taskProposal.create")}
+            </button>
+          </div>
         )}
       </div>
 
@@ -153,6 +183,9 @@ export default function ProposalsPanel({
                     {formatProjectDate(proposal.createdAt, i18n.language)}
                     {proposal.proposedAssignee
                       ? ` · ${t("taskProposal.proposedAssignee")}: ${proposal.proposedAssignee.fullName}`
+                      : ""}
+                    {proposal.proposedReviewer
+                      ? ` · ${t("taskProposal.proposedReviewer")}: ${proposal.proposedReviewer.fullName}`
                       : ""}
                   </p>
                 </div>

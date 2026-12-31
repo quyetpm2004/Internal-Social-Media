@@ -113,7 +113,11 @@ function initialDraft(
       proposed && roleId
         ? [{ projectRoleId: roleId, userId: String(proposed.userId) }]
         : [],
-    reviewerId: "",
+    reviewerId: members.some(
+      (member) => member.userId === proposal.proposedReviewer?.id,
+    )
+      ? String(proposal.proposedReviewer?.id)
+      : "",
   };
 }
 
@@ -187,6 +191,12 @@ export default function ProposalReviewModal({
       (role) =>
         !draft.assignees.some((row) => row.projectRoleId === role.id),
     );
+
+  const reviewerId = draft.assignees.some(
+    (row) => row.userId === draft.reviewerId,
+  )
+    ? ""
+    : draft.reviewerId;
 
   const patch = (partial: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...partial }));
@@ -263,7 +273,7 @@ export default function ProposalReviewModal({
         projectRoleId: row.projectRoleId,
         userId: Number(row.userId),
       })),
-      reviewerId: draft.reviewerId ? Number(draft.reviewerId) : null,
+      reviewerId: reviewerId ? Number(reviewerId) : null,
       phaseId: proposal.phase?.id ?? null,
     };
   };
@@ -370,6 +380,9 @@ export default function ProposalReviewModal({
               {t("taskProposal.proposer")}: {proposal.proposer?.fullName ?? "—"}
               {proposal.proposedAssignee
                 ? ` · ${t("taskProposal.proposedAssignee")}: ${proposal.proposedAssignee.fullName}`
+                : ""}
+              {proposal.proposedReviewer
+                ? ` · ${t("taskProposal.proposedReviewer")}: ${proposal.proposedReviewer.fullName}`
                 : ""}
             </p>
           </div>
@@ -561,7 +574,7 @@ export default function ProposalReviewModal({
           >
             <Select
               id="review-reviewer"
-              value={draft.reviewerId}
+              value={reviewerId}
               onChange={(event) => patch({ reviewerId: event.target.value })}
             >
               <option value="">

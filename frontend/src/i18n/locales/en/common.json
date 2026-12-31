@@ -2425,6 +2425,33 @@
       "due": "Due"
     }
   },
+  "taskExtraction": {
+    "open": "Extract from minutes",
+    "back": "Back to proposals",
+    "meetingDate": "Meeting date",
+    "chooseFile": "Choose .txt or .docx file",
+    "source": "Meeting minutes",
+    "sourcePlaceholder": "Paste the meeting minutes or choose a file",
+    "extract": "Extract",
+    "running": "Extracting tasks, this may take a few minutes. You can leave and come back later.",
+    "discard": "Discard",
+    "loadFailed": "Could not load the extraction",
+    "incomplete": "Incomplete result: part of the minutes could not be processed. Check against the minutes and add any missing tasks.",
+    "reviewHint": "Check each task, deselect the ones you do not need, then submit them as proposals.",
+    "empty": "No tasks were found in the minutes. You can add them yourself.",
+    "select": "Select this task",
+    "addDraft": "Add task",
+    "submit": "Submit {{total}} proposals",
+    "submitted": "{{total}} proposals submitted",
+    "fixErrors": "Fix the highlighted items first",
+    "warning": {
+      "ASSIGNEE_UNKNOWN": "\"{{name}}\" does not match any project member",
+      "ASSIGNEE_AMBIGUOUS": "Several members are named \"{{name}}\", please choose one",
+      "REVIEWER_CHECK": "Reviewers in the minutes: {{reviewers}}. Please check the reviewer field",
+      "TASK_TYPE_UNKNOWN": "This task type does not exist in the project",
+      "EVIDENCE_NOT_FOUND": "This sentence was not found in the minutes, please check it"
+    }
+  },
   "taskProposal": {
     "create": "Propose task",
     "createTitle": "Propose a new task",
@@ -2443,6 +2470,9 @@
     "noTaskType": "Not selected",
     "proposedAssignee": "Proposed assignee",
     "noAssignee": "No one proposed",
+    "proposedReviewer": "Proposed reviewer",
+    "noReviewer": "No one proposed",
+    "reviewerIsAssignee": "The reviewer cannot be the assignee",
     "submit": "Submit proposal",
     "save": "Save",
     "cancel": "Cancel",

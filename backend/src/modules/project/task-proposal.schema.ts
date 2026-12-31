@@ -18,6 +18,7 @@ export const saveTaskProposalSchema = z.object({
   taskTypeId: z.number().int().positive().nullable().optional(),
   phaseId: z.number().int().positive().nullable().optional(),
   proposedAssigneeId: z.number().int().positive().nullable().optional(),
+  proposedReviewerId: z.number().int().positive().nullable().optional(),
 });
 
 export const taskProposalParamsSchema = z.object({

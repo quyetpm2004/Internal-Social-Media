@@ -9,8 +9,7 @@
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio",
-    "test": "node --test \"tests/**/*.test.ts\""
+    "prisma:studio": "prisma studio"
   },
   "keywords": [],
   "author": "quyetpm2004",
@@ -30,6 +29,7 @@
     "html-to-text": "^10.0.0",
     "isomorphic-dompurify": "^3.13.0",
     "jsonwebtoken": "9.0.3",
+    "mammoth": "^1.13.1",
     "multer": "^2.1.1",
     "redis": "^6.0.0",
     "resend": "^6.14.0",

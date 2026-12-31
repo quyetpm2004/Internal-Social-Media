@@ -7,6 +7,9 @@ dist/
 backend/.env
 frontend/.env
 
+# AI model (2.5 GB)
+/models/
+
 # OS / editor
 .DS_Store
 Thumbs.db

@@ -21,6 +21,7 @@ export function proposalAvatarKeys(rows: TaskProposalRow[]) {
   return rows.flatMap((row) => [
     row.proposer.profile?.avatarKey,
     row.proposedAssignee?.profile?.avatarKey,
+    row.proposedReviewer?.profile?.avatarKey,
   ]);
 }
 
@@ -41,6 +42,7 @@ export function mapTaskProposal(
     phase: row.phase,
     proposer: mapPerson(row.proposer, avatarUrls),
     proposedAssignee: mapPerson(row.proposedAssignee, avatarUrls),
+    proposedReviewer: mapPerson(row.proposedReviewer, avatarUrls),
     status: row.status,
     reviewedBy: row.reviewedBy,
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,

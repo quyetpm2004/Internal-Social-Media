@@ -205,6 +205,7 @@ export type ProjectWorkflowConfig = {
   projectRoles: ProjectWorkflowRole[];
   workflows: ProjectWorkflow[];
   taskTypes?: ProjectWorkflowTaskType[];
+  taskExtractionEnabled?: boolean;
 };
 
 export type SaveProjectWorkflowPayload = {

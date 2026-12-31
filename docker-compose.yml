@@ -49,6 +49,28 @@ services:
       timeout: 3s
       retries: 10
 
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13849
+    restart: unless-stopped
+    command: >
+      -m /models/model-q4_k_m-pilot5.gguf
+      -c 4096
+      -np 1
+      --load-mode none
+      --spec-type ngram-simple
+      --spec-ngram-simple-size-n 3
+      --spec-ngram-simple-size-m 5
+      --host 0.0.0.0
+      --port 8080
+    volumes:
+      - ./models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -71,6 +93,7 @@ services:
       CLICKHOUSE_PASSWORD: app
       CLICKHOUSE_DATABASE: collabnet
       URL_FRONTEND: http://localhost:5173
+      TASK_EXTRACTION_MODEL_URL: http://llm:8080
       NODE_ENV: production
     depends_on:
       db:

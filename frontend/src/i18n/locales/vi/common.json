@@ -2414,6 +2414,33 @@
       "due": "Hạn"
     }
   },
+  "taskExtraction": {
+    "open": "Trích xuất từ biên bản",
+    "back": "Quay lại danh sách đề xuất",
+    "meetingDate": "Ngày họp",
+    "chooseFile": "Chọn tệp .txt, .docx",
+    "source": "Nội dung biên bản",
+    "sourcePlaceholder": "Dán nội dung biên bản họp hoặc chọn tệp",
+    "extract": "Trích xuất",
+    "running": "Đang trích xuất công việc, có thể mất vài phút. Bạn có thể rời trang và quay lại sau.",
+    "discard": "Hủy lượt này",
+    "loadFailed": "Không tải được lượt trích xuất",
+    "incomplete": "Kết quả chưa đầy đủ: một phần biên bản chưa trích xuất được. Hãy đối chiếu với biên bản và tự thêm công việc còn thiếu.",
+    "reviewHint": "Kiểm tra lại từng công việc, bỏ chọn mục không cần rồi gửi thành đề xuất.",
+    "empty": "Không tìm thấy công việc nào trong biên bản. Bạn có thể tự thêm.",
+    "select": "Chọn công việc này",
+    "addDraft": "Thêm công việc",
+    "submit": "Gửi {{total}} đề xuất",
+    "submitted": "Đã gửi {{total}} đề xuất",
+    "fixErrors": "Hãy sửa các mục đang báo lỗi",
+    "warning": {
+      "ASSIGNEE_UNKNOWN": "\"{{name}}\" không khớp thành viên nào trong dự án",
+      "ASSIGNEE_AMBIGUOUS": "Có nhiều thành viên cùng tên \"{{name}}\", hãy chọn lại",
+      "REVIEWER_CHECK": "Biên bản ghi người duyệt: {{reviewers}}. Hãy kiểm tra lại ô người duyệt",
+      "TASK_TYPE_UNKNOWN": "Loại công việc không có trong dự án",
+      "EVIDENCE_NOT_FOUND": "Không tìm thấy câu này trong biên bản, hãy kiểm tra kỹ"
+    }
+  },
   "taskProposal": {
     "create": "Đề xuất task",
     "createTitle": "Đề xuất task mới",
@@ -2432,6 +2459,9 @@
     "noTaskType": "Chưa chọn",
     "proposedAssignee": "Người đề xuất thực hiện",
     "noAssignee": "Chưa đề xuất ai",
+    "proposedReviewer": "Người duyệt công việc",
+    "noReviewer": "Chưa đề xuất ai",
+    "reviewerIsAssignee": "Người duyệt không được là người thực hiện",
     "submit": "Gửi đề xuất",
     "save": "Lưu",
     "cancel": "Hủy",

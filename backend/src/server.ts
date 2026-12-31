@@ -10,6 +10,10 @@ import {
   startTaskDeadlineWorker,
   stopTaskDeadlineWorker,
 } from "@/modules/work/task-deadline.worker";
+import {
+  startTaskExtractionWorker,
+  stopTaskExtractionWorker,
+} from "@/modules/project/extraction/task-extraction.worker";
 
 const startServer = async () => {
   try {
@@ -19,6 +23,7 @@ const startServer = async () => {
     await connectRedis();
     startAuditOutboxWorker();
     startTaskDeadlineWorker();
+    await startTaskExtractionWorker();
 
     const httpServer = http.createServer(app);
 
@@ -37,6 +42,7 @@ const startServer = async () => {
 const shutdown = async () => {
   await stopAuditOutboxWorker();
   await stopTaskDeadlineWorker();
+  await stopTaskExtractionWorker();
   await closeClickhouse();
   await disconnectRedis();
   await prisma.$disconnect();

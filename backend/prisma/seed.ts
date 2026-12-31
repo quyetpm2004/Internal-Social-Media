@@ -13,6 +13,14 @@ async function main() {
   console.log("🚀 Start seeding...");
 
   try {
+    if (
+      process.env.SEED_ONLY_WHEN_EMPTY === "true" &&
+      (await prisma.project.count()) > 0
+    ) {
+      console.log("Database already has projects, skipping seed.");
+      return;
+    }
+
     // Thứ tự cực kỳ quan trọng do ràng buộc khóa ngoại (FK)
     await seedDepartments(prisma);
     await seedPositions(prisma);

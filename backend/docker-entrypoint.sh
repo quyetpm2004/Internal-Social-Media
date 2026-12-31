@@ -5,7 +5,7 @@ echo "Running database migrations..."
 npx prisma migrate deploy
 
 echo "Seeding database..."
-npx prisma db seed
+SEED_ONLY_WHEN_EMPTY=true npx prisma db seed
 
 echo "Starting server..."
 exec "$@"

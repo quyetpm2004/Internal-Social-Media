@@ -16,6 +16,7 @@ type TaskContext = {
   members: ProjectMemberItem[];
   canManage: boolean;
   isMember: boolean;
+  taskExtractionEnabled: boolean;
 };
 
 export function useProjectTaskContext(projectId: number) {
@@ -44,6 +45,8 @@ export function useProjectTaskContext(projectId: number) {
           members,
           canManage: memberResponse.data.canManage,
           isMember: memberResponse.data.myRoles.length > 0,
+          taskExtractionEnabled:
+            workflowResponse.data.taskExtractionEnabled ?? false,
         });
       } catch (error) {
         if (!cancelled) toastApiError(error);

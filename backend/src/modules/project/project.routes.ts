@@ -64,6 +64,13 @@ import {
   taskProposalListQuerySchema,
   taskProposalParamsSchema,
 } from "@/modules/project/task-proposal.schema";
+import { extractionUpload } from "@/modules/project/extraction/extraction-upload.middleware";
+import * as taskExtractionController from "@/modules/project/extraction/task-extraction.controller";
+import {
+  createTaskExtractionSchema,
+  submitTaskExtractionSchema,
+  taskExtractionParamsSchema,
+} from "@/modules/project/extraction/task-extraction.schema";
 
 const router = Router();
 
@@ -497,6 +504,39 @@ router.delete(
   "/:id/task-proposals/:proposalId",
   validateParams(taskProposalParamsSchema),
   asyncHandler(taskProposalController.withdrawTaskProposal),
+);
+
+router.post(
+  "/:id/task-extractions/read-file",
+  validateParams(projectIdParamsSchema),
+  extractionUpload,
+  asyncHandler(taskExtractionController.readExtractionFile),
+);
+
+router.post(
+  "/:id/task-extractions",
+  validateParams(projectIdParamsSchema),
+  validateBody(createTaskExtractionSchema),
+  asyncHandler(taskExtractionController.createExtraction),
+);
+
+router.get(
+  "/:id/task-extractions/current",
+  validateParams(projectIdParamsSchema),
+  asyncHandler(taskExtractionController.getCurrentExtraction),
+);
+
+router.post(
+  "/:id/task-extractions/:extractionId/submit",
+  validateParams(taskExtractionParamsSchema),
+  validateBody(submitTaskExtractionSchema),
+  asyncHandler(taskExtractionController.submitExtraction),
+);
+
+router.delete(
+  "/:id/task-extractions/:extractionId",
+  validateParams(taskExtractionParamsSchema),
+  asyncHandler(taskExtractionController.discardExtraction),
 );
 
 router.get(

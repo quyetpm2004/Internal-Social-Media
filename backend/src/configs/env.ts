@@ -21,6 +21,8 @@ interface EnvConfig {
   auditClickhouseRetentionDays: number;
   taskDeadlineWorkerEnabled: boolean;
   taskDeadlineNotifyHour: number;
+  taskExtractionEnabled: boolean;
+  taskExtractionModelUrl: string;
 }
 
 export const env: EnvConfig = {
@@ -44,4 +46,6 @@ export const env: EnvConfig = {
   taskDeadlineWorkerEnabled:
     process.env.TASK_DEADLINE_WORKER_ENABLED !== "false",
   taskDeadlineNotifyHour: Number(process.env.TASK_DEADLINE_NOTIFY_HOUR) || 8,
+  taskExtractionEnabled: Boolean(process.env.TASK_EXTRACTION_MODEL_URL),
+  taskExtractionModelUrl: process.env.TASK_EXTRACTION_MODEL_URL || "",
 };

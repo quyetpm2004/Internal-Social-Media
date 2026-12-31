@@ -15,15 +15,9 @@ import type {
   SaveTaskProposalPayload,
   TaskProposal,
 } from "@/features/project/types/task-proposal.type";
-import {
-  getApiErrorMessages,
-  toastApiError,
-} from "@/features/project-template/utils/api-error";
+import { toastApiError } from "@/features/project-template/utils/api-error";
+import { useDescriptionImageUpload } from "@/features/project/hooks/useDescriptionImageUpload";
 import { compactDescriptionImages } from "@/features/project/utils/compact-description-images";
-import {
-  TaskUploadError,
-  uploadTaskFiles,
-} from "@/features/project/utils/upload-task-file";
 import RichTextEditor from "@/features/new-feed/components/RichTextEditor";
 import {
   isRichTextEmpty,
@@ -52,9 +46,12 @@ type Draft = {
   dueDate: string;
   taskTypeId: string;
   proposedAssigneeId: string;
+  proposedReviewerId: string;
 };
 
-type Errors = Partial<Record<"title" | "dates" | "estimate", string>>;
+type Errors = Partial<
+  Record<"title" | "dates" | "estimate" | "reviewer", string>
+>;
 
 function initialDraft(proposal: TaskProposal | null): Draft {
   return {
@@ -70,6 +67,9 @@ function initialDraft(proposal: TaskProposal | null): Draft {
     taskTypeId: proposal?.taskType ? String(proposal.taskType.id) : "",
     proposedAssigneeId: proposal?.proposedAssignee
       ? String(proposal.proposedAssignee.id)
+      : "",
+    proposedReviewerId: proposal?.proposedReviewer
+      ? String(proposal.proposedReviewer.id)
       : "",
   };
 }
@@ -87,6 +87,7 @@ export default function ProposalFormModal({
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [descriptionUploading, setDescriptionUploading] = useState(false);
+  const uploadDescriptionImage = useDescriptionImageUpload();
 
   const patch = (partial: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...partial }));
@@ -97,6 +98,12 @@ export default function ProposalFormModal({
     if (!title) next.title = t("taskProposal.titleRequired");
     if (draft.startDate && draft.dueDate && draft.dueDate < draft.startDate) {
       next.dates = t("taskProposal.dateOrder");
+    }
+    if (
+      draft.proposedReviewerId &&
+      draft.proposedReviewerId === draft.proposedAssigneeId
+    ) {
+      next.reviewer = t("taskProposal.reviewerIsAssignee");
     }
     let estimate: number | null = null;
     if (draft.estimatedMinutes.trim() !== "") {
@@ -124,6 +131,9 @@ export default function ProposalFormModal({
       proposedAssigneeId: draft.proposedAssigneeId
         ? Number(draft.proposedAssigneeId)
         : null,
+      proposedReviewerId: draft.proposedReviewerId
+        ? Number(draft.proposedReviewerId)
+        : null,
     };
   };
 
@@ -147,27 +157,6 @@ export default function ProposalFormModal({
       toastApiError(error);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const uploadDescriptionImage = async (file: File) => {
-    try {
-      const [uploaded] = await uploadTaskFiles([file], "description");
-      if (!uploaded?.fileUrl || !uploaded.fileKey) {
-        throw new TaskUploadError("failed");
-      }
-      return {
-        src: uploaded.fileUrl,
-        fileKey: uploaded.fileKey,
-        alt: uploaded.fileName,
-      };
-    } catch (error) {
-      const message =
-        error instanceof TaskUploadError
-          ? t(`pages.projects.tasks.upload.${error.code}`, { max: error.maxMb })
-          : getApiErrorMessages(error)[0] ||
-            t("pages.projects.tasks.upload.failed");
-      throw new Error(message);
     }
   };
 
@@ -297,6 +286,27 @@ export default function ProposalFormModal({
               }
             >
               <option value="">{t("taskProposal.noAssignee")}</option>
+              {members.map((member) => (
+                <option key={member.userId} value={member.userId}>
+                  {member.fullName}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={t("taskProposal.proposedReviewer")}
+            htmlFor="proposal-reviewer"
+            error={errors.reviewer}
+          >
+            <Select
+              id="proposal-reviewer"
+              value={draft.proposedReviewerId}
+              aria-invalid={Boolean(errors.reviewer)}
+              onChange={(event) =>
+                patch({ proposedReviewerId: event.target.value })
+              }
+            >
+              <option value="">{t("taskProposal.noReviewer")}</option>
               {members.map((member) => (
                 <option key={member.userId} value={member.userId}>
                   {member.fullName}

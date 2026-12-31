@@ -21,6 +21,7 @@ export type TaskProposal = {
   phase: { id: number; name: string } | null;
   proposer: TaskProposalPerson | null;
   proposedAssignee: TaskProposalPerson | null;
+  proposedReviewer: TaskProposalPerson | null;
   status: TaskProposalStatus;
   reviewedBy: { id: number; fullName: string } | null;
   reviewedAt: string | null;
@@ -41,6 +42,7 @@ export type SaveTaskProposalPayload = {
   taskTypeId: number | null;
   phaseId: number | null;
   proposedAssigneeId: number | null;
+  proposedReviewerId: number | null;
 };
 
 export type ApproveTaskProposalPayload = {

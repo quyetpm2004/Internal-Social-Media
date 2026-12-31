@@ -24,6 +24,7 @@ export const taskProposalSelect = {
   createdAt: true,
   proposer: { select: personSelect },
   proposedAssignee: { select: personSelect },
+  proposedReviewer: { select: personSelect },
   reviewedBy: { select: { id: true, fullName: true } },
   taskType: { select: { id: true, name: true } },
   phase: { select: { id: true, name: true } },

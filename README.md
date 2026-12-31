@@ -73,7 +73,25 @@ npm run dev
 ## Cấu trúc Docker
 
 ```
-docker-compose.yml      # MariaDB + Redis + Backend + Frontend
-backend/Dockerfile      # API — tự migrate + seed khi khởi động
+docker-compose.yml      # MariaDB + Redis + ClickHouse + llama.cpp + Backend + Frontend
+backend/Dockerfile      # API — tự migrate khi khởi động, chỉ seed khi chưa có dự án nào
 frontend/Dockerfile     # Build React + nginx
 ```
+
+## Chạy mô hình trích xuất công việc
+
+### Bằng Docker
+
+Đặt file `model-q4_k_m-pilot5.gguf` (2,5 GB, xuất từ repo `do-an-ml`) vào thư mục `models/` ở gốc dự án rồi chạy `docker compose up -d --build`. Service `llm` tự nạp mô hình, backend gọi qua mạng nội bộ của Docker và bỏ qua `TASK_EXTRACTION_MODEL_URL` trong `backend/.env`.
+
+### Khi phát triển
+
+Mở một cửa sổ PowerShell riêng tại repo `do-an-ml`:
+
+```powershell
+.\tools\llama.cpp\llama-server.exe -m outputs/models/model-q4_k_m-pilot5.gguf -c 4096 -np 1 --spec-type ngram-simple --spec-ngram-simple-size-n 3 --spec-ngram-simple-size-m 5 --port 8081
+```
+
+Trong `backend/.env`, đặt `TASK_EXTRACTION_MODEL_URL=http://127.0.0.1:8081` rồi khởi động lại backend.
+
+Để trống `TASK_EXTRACTION_MODEL_URL` thì chức năng trích xuất bị tắt, giao diện ẩn nút "Trích xuất từ biên bản". Bản trên Render để trống biến này.

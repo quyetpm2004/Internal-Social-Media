@@ -1,4 +1,4 @@
-import { ProjectPriority, TaskProposalStatus } from "@prisma/client";
+import { Prisma, ProjectPriority, TaskProposalStatus } from "@prisma/client";
 import {
   assertDates,
   avatarUrlMap,
@@ -32,7 +32,7 @@ const FORBIDDEN = "Bạn không có quyền thực hiện thao tác này";
 const NOT_FOUND = "Không tìm thấy đề xuất";
 const ALREADY_HANDLED = "Đề xuất đã được xử lý";
 
-async function assertMember(projectId: number, userId: number) {
+export async function assertMember(projectId: number, userId: number) {
   await projectRepository.findVisibleProject(projectId, userId);
   const member = await projectTaskRepository.isProjectMember(projectId, userId);
   if (!member) throw new AppError(403, FORBIDDEN);
@@ -51,6 +51,18 @@ async function assertProposalInput(
     );
     if (!member) {
       throw new AppError(400, "Người được chọn không thuộc dự án");
+    }
+  }
+  if (input.proposedReviewerId != null) {
+    if (input.proposedReviewerId === input.proposedAssigneeId) {
+      throw new AppError(400, "Người duyệt không được là người phụ trách");
+    }
+    const member = await projectTaskRepository.isProjectMember(
+      projectId,
+      input.proposedReviewerId,
+    );
+    if (!member) {
+      throw new AppError(400, "Người duyệt không thuộc dự án");
     }
   }
   if (input.taskTypeId != null) {
@@ -80,6 +92,7 @@ function proposalData(input: SaveTaskProposalInput, description: string | null) 
     taskTypeId: input.taskTypeId ?? null,
     phaseId: input.phaseId ?? null,
     proposedAssigneeId: input.proposedAssigneeId ?? null,
+    proposedReviewerId: input.proposedReviewerId ?? null,
   };
 }
 
@@ -118,12 +131,11 @@ export async function loadOwnPendingProposal(
   return proposal;
 }
 
-export async function createTaskProposal(
+export async function prepareProposal(
   projectId: number,
   userId: number,
   input: SaveTaskProposalInput,
 ) {
-  await assertMember(projectId, userId);
   await assertProposalInput(projectId, input);
   const description = await storedDescription(
     prisma,
@@ -131,23 +143,44 @@ export async function createTaskProposal(
     null,
     input.description,
   );
+  return proposalData(input, description.html);
+}
 
-  const created = await prisma.$transaction(async (tx) => {
-    const row = await proposalRepository.createTaskProposal(tx, {
-      projectId,
-      proposerId: userId,
-      ...proposalData(input, description.html),
-    });
-    await recordEvent(tx, {
-      action: AUDIT_ACTIONS.TASK_PROPOSAL_CREATED,
-      actorId: userId,
-      entityType: "task_proposal",
-      entityId: row.id,
-      projectId,
-      data: { title: row.title, proposedAssigneeId: row.proposedAssignee?.id ?? null },
-    });
-    return row;
+export async function createProposalWithin(
+  tx: Prisma.TransactionClient,
+  projectId: number,
+  userId: number,
+  data: ReturnType<typeof proposalData>,
+) {
+  const row = await proposalRepository.createTaskProposal(tx, {
+    projectId,
+    proposerId: userId,
+    ...data,
   });
+  await recordEvent(tx, {
+    action: AUDIT_ACTIONS.TASK_PROPOSAL_CREATED,
+    actorId: userId,
+    entityType: "task_proposal",
+    entityId: row.id,
+    projectId,
+    data: {
+      title: row.title,
+      proposedAssigneeId: row.proposedAssignee?.id ?? null,
+    },
+  });
+  return row;
+}
+
+export async function createTaskProposal(
+  projectId: number,
+  userId: number,
+  input: SaveTaskProposalInput,
+) {
+  await assertMember(projectId, userId);
+  const data = await prepareProposal(projectId, userId, input);
+  const created = await prisma.$transaction((tx) =>
+    createProposalWithin(tx, projectId, userId, data),
+  );
 
   const [view] = await presentProposals([created], userId, false);
   return view;

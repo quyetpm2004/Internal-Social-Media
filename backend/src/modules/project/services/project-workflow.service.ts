@@ -2,6 +2,7 @@ import {
   Prisma,
   WorkflowStatusCategory,
 } from "@prisma/client";
+import { env } from "@/configs/env";
 import { AppError } from "@/shared/errors/app-error";
 import { AUDIT_ACTIONS, configEvent } from "@/shared/audit";
 import * as projectRepository from "@/modules/project/project.repository";
@@ -149,12 +150,15 @@ export async function getProjectWorkflows(projectId: number, userId: number) {
     projectRepository.canManageMembers(projectId, userId),
   ]);
 
-  return mapWorkflowConfig({
-    canConfigure,
-    projectRoles,
-    taskTypes,
-    workflows,
-  });
+  return {
+    ...mapWorkflowConfig({
+      canConfigure,
+      projectRoles,
+      taskTypes,
+      workflows,
+    }),
+    taskExtractionEnabled: env.taskExtractionEnabled,
+  };
 }
 
 export async function createWorkflow(
